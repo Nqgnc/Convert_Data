@@ -61,14 +61,43 @@ async function saveToIndexedDB() {
   };
 }
 
+function updateDbCheckButtonState(count) {
+  const btn = document.getElementById('btnRunDupCheckDb');
+  if (!btn) return;
+  if (count > 0) {
+    btn.disabled = false;
+    btn.style.opacity = '1';
+    btn.style.cursor = 'pointer';
+    btn.title = `Kiểm tra trùng lặp với ${count} khách sạn trong kho DB`;
+  } else {
+    btn.disabled = true;
+    btn.style.opacity = '0.5';
+    btn.style.cursor = 'not-allowed';
+    btn.title = 'Kho IndexedDB đang trống - Cần lưu dữ liệu vào kho trước khi kiểm tra!';
+  }
+}
+
 async function updateDbBadge() {
-  if (!dbInstance) return;
-  const tx = dbInstance.transaction(STORE_NAME, 'readonly');
-  const store = tx.objectStore(STORE_NAME);
-  const countReq = store.count();
-  countReq.onsuccess = () => {
-    document.getElementById('dbCountBadge').textContent = countReq.result;
-  };
+  if (!dbInstance) {
+    updateDbCheckButtonState(0);
+    return;
+  }
+  try {
+    const tx = dbInstance.transaction(STORE_NAME, 'readonly');
+    const store = tx.objectStore(STORE_NAME);
+    const countReq = store.count();
+    countReq.onsuccess = () => {
+      const count = countReq.result || 0;
+      const badge = document.getElementById('dbCountBadge');
+      if (badge) badge.textContent = count;
+      updateDbCheckButtonState(count);
+    };
+    countReq.onerror = () => {
+      updateDbCheckButtonState(0);
+    };
+  } catch (err) {
+    updateDbCheckButtonState(0);
+  }
 }
 
 async function openDbModal() {

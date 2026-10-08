@@ -21,11 +21,14 @@ function onDupCriteriaChange() {
   });
   if (dupCheckPerformed) {
     const statusElem = document.getElementById('dupCheckStatus');
-    if (statusElem) statusElem.textContent = 'Đã đổi tiêu chí (Bấm "Kiểm tra dữ liệu" để áp dụng lại)';
+    if (statusElem) statusElem.textContent = 'Đã đổi tiêu chí (Bấm "Kiểm tra trong tệp" hoặc "Kiểm tra trong DB" để áp dụng lại)';
   }
 }
 
-function runDuplicateCheck() {
+// ========================================================
+// 1. KIỂM TRA TRÙNG LẶP TRONG TỆP (GIỮ NGUYÊN ĐÁNH DẤU GỐC)
+// ========================================================
+function runDuplicateCheckFile() {
   if (hotelDataset.length === 0) {
     showToast('Chưa có dữ liệu để kiểm tra trùng lặp! Vui lòng nạp tệp trước.', 'warning');
     return;
@@ -40,20 +43,26 @@ function runDuplicateCheck() {
     return;
   }
 
+  dupCheckMode = 'file';
+
   // 1. Reset all duplicate flags
   hotelDataset.forEach((item, idx) => {
     if (!item.originalStt) item.originalStt = idx + 1;
     item.isDup = false;
     item.isDupFirst = false;
+    item.isDupDb = false;
     item.dupNameFirstStt = null;
     item.dupPhoneFirstStt = null;
     item.dupEmailFirstStt = null;
     item.hasDupNameFollowers = false;
     item.hasDupPhoneFollowers = false;
     item.hasDupEmailFollowers = false;
+    item.dupDbName = false;
+    item.dupDbPhone = false;
+    item.dupDbEmail = false;
   });
 
-  // 2. Build maps of first occurrence and counts
+  // 2. Build maps of first occurrence and counts trong tệp
   const nameMap = new Map();
   const phoneMap = new Map();
   const emailMap = new Map();
@@ -162,20 +171,162 @@ function runDuplicateCheck() {
     total: totalDupRows,
     name: dupNameCount,
     phone: dupPhoneCount,
-    email: dupEmailCount
+    email: dupEmailCount,
+    mode: 'file'
   };
 
   updateGeneralStats();
   updateDupUIStats();
 
-  // Hiển thị kết quả trùng lặp ngay sau khi tích và kiểm tra
   if (totalDupRows > 0) {
     setFilter('duplicate');
-    showToast(`Đã phát hiện ${totalDupRows} dòng trùng lặp! (Tên: ${dupNameCount}, Phone: ${dupPhoneCount}, Email: ${dupEmailCount})`, 'warning');
+    showToast(`Đã phát hiện ${totalDupRows} dòng trùng lặp trong tệp! (Tên: ${dupNameCount}, Phone: ${dupPhoneCount}, Email: ${dupEmailCount})`, 'warning');
   } else {
     applyFilters();
-    showToast('Tuyệt vời! Không phát hiện dữ liệu trùng lặp nào theo các tiêu chí đã chọn.', 'success');
+    showToast('Tuyệt vời! Không phát hiện dữ liệu trùng lặp nào trong tệp theo các tiêu chí đã chọn.', 'success');
   }
+}
+
+// Giữ runDuplicateCheck làm bí danh tương thích
+const runDuplicateCheck = runDuplicateCheckFile;
+
+// ========================================================
+// 2. KIỂM TRA TRÙNG LẶP VỚI KHO DB (KHÔNG ĐÁNH DẤU GỐC)
+// ========================================================
+async function runDuplicateCheckDb() {
+  if (hotelDataset.length === 0) {
+    showToast('Chưa có dữ liệu để kiểm tra trùng lặp! Vui lòng nạp tệp trước.', 'warning');
+    return;
+  }
+
+  if (!dbInstance) await initIndexedDB();
+  if (!dbInstance) {
+    showToast('Không thể kết nối kho IndexedDB!', 'error');
+    return;
+  }
+
+  const checkName = document.getElementById('chkDupName').checked;
+  const checkPhone = document.getElementById('chkDupPhone').checked;
+  const checkEmail = document.getElementById('chkDupEmail').checked;
+
+  if (!checkName && !checkPhone && !checkEmail) {
+    showToast('Vui lòng tích chọn ít nhất 1 tiêu chí (Tên, Phone hoặc Email) để kiểm tra!', 'warning');
+    return;
+  }
+
+  showToast('Đang kiểm tra trùng lặp dữ liệu với kho IndexedDB...', 'info');
+
+  const tx = dbInstance.transaction(STORE_NAME, 'readonly');
+  const store = tx.objectStore(STORE_NAME);
+  const getAllReq = store.getAll();
+
+  getAllReq.onsuccess = () => {
+    const dbRecords = getAllReq.result || [];
+    if (dbRecords.length === 0) {
+      showToast('Kho dữ liệu IndexedDB đang trống, không thể tương tác!', 'warning');
+      if (typeof updateDbCheckButtonState === 'function') updateDbCheckButtonState(0);
+      return;
+    }
+
+    dupCheckMode = 'db';
+
+    // 1. Reset all duplicate flags (Không đánh dấu theo gốc)
+    hotelDataset.forEach((item, idx) => {
+      if (!item.originalStt) item.originalStt = idx + 1;
+      item.isDup = false;
+      item.isDupFirst = false; // Không đánh dấu gốc theo yêu cầu
+      item.isDupDb = false;
+      item.dupNameFirstStt = null;
+      item.dupPhoneFirstStt = null;
+      item.dupEmailFirstStt = null;
+      item.hasDupNameFollowers = false;
+      item.hasDupPhoneFollowers = false;
+      item.hasDupEmailFollowers = false;
+      item.dupDbName = false;
+      item.dupDbPhone = false;
+      item.dupDbEmail = false;
+    });
+
+    // 2. Build Set tra cứu từ các bản ghi kho DB
+    const dbNameSet = new Set();
+    const dbPhoneSet = new Set();
+    const dbEmailSet = new Set();
+
+    dbRecords.forEach(rec => {
+      const name = String((rec.cells && rec.cells[0]) || rec.hotelName || '').trim().toLowerCase();
+      const phone = String((rec.cells && rec.cells[2]) || rec.phone || '').replace(/[^\d]/g, '');
+      const email = String((rec.cells && rec.cells[1]) || rec.email || '').trim().toLowerCase();
+
+      if (name) dbNameSet.add(name);
+      if (phone && phone.length >= 8) dbPhoneSet.add(phone);
+      if (email && email.includes('@')) dbEmailSet.add(email);
+    });
+
+    // 3. So khớp tệp hiện tại với kho DB (Đánh dấu cảnh báo những dữ liệu bị trùng với kho)
+    let dupNameCount = 0;
+    let dupPhoneCount = 0;
+    let dupEmailCount = 0;
+    let totalDupRows = 0;
+
+    hotelDataset.forEach(item => {
+      const name = String(item.cells[0] || '').trim().toLowerCase();
+      const phone = String(item.cells[2] || '').replace(/[^\d]/g, '');
+      const email = String(item.cells[1] || '').trim().toLowerCase();
+
+      let isRowDup = false;
+
+      // So Tên với kho DB
+      if (checkName && name && dbNameSet.has(name)) {
+        item.dupDbName = true;
+        isRowDup = true;
+        dupNameCount++;
+      }
+
+      // So Phone với kho DB
+      if (checkPhone && phone && phone.length >= 8 && dbPhoneSet.has(phone)) {
+        item.dupDbPhone = true;
+        isRowDup = true;
+        dupPhoneCount++;
+      }
+
+      // So Email với kho DB
+      if (checkEmail && email && email.includes('@') && dbEmailSet.has(email)) {
+        item.dupDbEmail = true;
+        isRowDup = true;
+        dupEmailCount++;
+      }
+
+      if (isRowDup) {
+        item.isDup = true;
+        item.isDupDb = true;
+        totalDupRows++;
+      }
+    });
+
+    dupCheckPerformed = true;
+    dupStats = {
+      total: totalDupRows,
+      name: dupNameCount,
+      phone: dupPhoneCount,
+      email: dupEmailCount,
+      mode: 'db'
+    };
+
+    updateGeneralStats();
+    updateDupUIStats();
+
+    if (totalDupRows > 0) {
+      setFilter('duplicate');
+      showToast(`Đã phát hiện ${totalDupRows} dòng trùng lặp với kho DB! (Tên: ${dupNameCount}, Phone: ${dupPhoneCount}, Email: ${dupEmailCount})`, 'warning');
+    } else {
+      applyFilters();
+      showToast(`Tuyệt vời! Không có dòng nào trong tệp bị trùng với ${dbRecords.length} cơ sở trong kho DB.`, 'success');
+    }
+  };
+
+  getAllReq.onerror = (e) => {
+    showToast('Lỗi khi truy xuất dữ liệu kho IndexedDB: ' + e.target.error, 'error');
+  };
 }
 
 function updateDupUIStats() {
@@ -194,10 +345,11 @@ function updateDupUIStats() {
     return;
   }
 
+  const modeLabel = dupStats.mode === 'db' ? ' (với kho DB)' : ' (trong tệp)';
   if (statusElem) {
     statusElem.textContent = dupStats.total > 0
-      ? `Đã phát hiện ${dupStats.total} dòng trùng lặp`
-      : 'Không phát hiện trùng lặp';
+      ? `Đã phát hiện ${dupStats.total} dòng trùng lặp${modeLabel}`
+      : `Không phát hiện trùng lặp${modeLabel}`;
   }
   if (totalNumElem) totalNumElem.textContent = dupStats.total.toLocaleString();
   if (nameNumElem) nameNumElem.textContent = `Tên: ${dupStats.name}`;
@@ -207,7 +359,7 @@ function updateDupUIStats() {
 
 function toggleShowOnlyDuplicates() {
   if (!dupCheckPerformed) {
-    showToast('Vui lòng bấm nút "Kiểm tra dữ liệu" trước để quét trùng lặp!', 'info');
+    showToast('Vui lòng bấm nút "Kiểm tra trong tệp" hoặc "Kiểm tra trong DB" trước để quét trùng!', 'info');
     return;
   }
   const btn = document.getElementById('btnToggleDupFilter');
@@ -222,16 +374,21 @@ function toggleShowOnlyDuplicates() {
 
 function resetDupCheckState() {
   dupCheckPerformed = false;
-  dupStats = { total: 0, name: 0, phone: 0, email: 0 };
+  dupCheckMode = 'file';
+  dupStats = { total: 0, name: 0, phone: 0, email: 0, mode: 'file' };
   hotelDataset.forEach(i => {
     i.isDup = false;
     i.isDupFirst = false;
+    i.isDupDb = false;
     i.dupNameFirstStt = null;
     i.dupPhoneFirstStt = null;
     i.dupEmailFirstStt = null;
     i.hasDupNameFollowers = false;
     i.hasDupPhoneFollowers = false;
     i.hasDupEmailFollowers = false;
+    i.dupDbName = false;
+    i.dupDbPhone = false;
+    i.dupDbEmail = false;
   });
   updateGeneralStats();
   updateDupUIStats();

@@ -163,8 +163,11 @@
             <span>📑</span> Khối Quản Lý Trùng Lặp
           </div>
           <div class="dup-manager-actions">
-            <button type="button" class="btn btn-primary" id="btnRunDupCheck" onclick="runDuplicateCheck()">
-              🔍 Kiểm tra dữ liệu
+            <button type="button" class="btn btn-primary" id="btnRunDupCheckFile" onclick="runDuplicateCheckFile()" title="So sánh và phát hiện dữ liệu trùng lặp trong nội bộ tệp">
+              🔍 Kiểm tra trong tệp
+            </button>
+            <button type="button" class="btn btn-primary" id="btnRunDupCheckDb" onclick="runDuplicateCheckDb()" disabled title="Kho IndexedDB chưa có dữ liệu để kiểm tra trùng" style="opacity: 0.5; cursor: not-allowed;">
+              🗄️ Kiểm tra trong DB
             </button>
             <button type="button" class="btn btn-danger" id="btnOpenDupDeleteModal" onclick="openDupDeleteModal()">
               🗑️ Xóa dữ liệu
@@ -177,7 +180,7 @@
 
         <div class="dup-criteria-wrapper">
           <div class="dup-criteria-title">
-            <span>🎯</span> Chọn các tiêu chí bạn muốn kiểm tra trùng lặp (Tích chọn rồi bấm "Kiểm tra dữ liệu"):
+            <span>🎯</span> Chọn các tiêu chí bạn muốn kiểm tra trùng lặp (Tích chọn rồi bấm "Kiểm tra trong tệp" hoặc "Kiểm tra trong DB"):
           </div>
           <div class="dup-checkbox-grid">
             <!-- Nút tích 1: Tên nhà cung cấp -->

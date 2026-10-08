@@ -203,15 +203,21 @@ function renderTable() {
     // Cảnh báo trùng lặp ở ô STT
     let dupSttWarning = '';
     if (row.isDup) {
-      const firstRef = row.dupNameFirstStt || row.dupPhoneFirstStt || row.dupEmailFirstStt || '';
-      dupSttWarning = `<span class="stt-dup-warning" title="Dòng trùng lặp (Đứng sau cơ sở gốc #${firstRef})">⚠️ Trùng${firstRef ? ' #' + firstRef : ''}</span>`;
+      if (row.isDupDb) {
+        dupSttWarning = `<span class="stt-dup-warning stt-dup-db-warning" title="⚠️ Dữ liệu này bị trùng với bản ghi trong kho IndexedDB">⚠️ Trùng kho DB</span>`;
+      } else {
+        const firstRef = row.dupNameFirstStt || row.dupPhoneFirstStt || row.dupEmailFirstStt || '';
+        dupSttWarning = `<span class="stt-dup-warning" title="Dòng trùng lặp (Đứng sau cơ sở gốc #${firstRef})">⚠️ Trùng${firstRef ? ' #' + firstRef : ''}</span>`;
+      }
     } else if (row.isDupFirst) {
       dupSttWarning = `<span class="stt-dup-first" title="Cơ sở gốc đầu tiên (Có các dòng trùng đứng sau)">⭐ Gốc #${displayStt}</span>`;
     }
 
     // Nhãn trùng lặp đằng sau Tên nhà cung cấp
     let nameDupTag = '';
-    if (row.dupNameFirstStt && row.isDup) {
+    if (row.isDup && row.isDupDb && row.dupDbName) {
+      nameDupTag = ` <span class="badge-dup-tag badge-dup-db-tag" title="Trùng Tên cơ sở với dữ liệu trong kho DB">[Trùng kho DB]</span>`;
+    } else if (row.dupNameFirstStt && row.isDup) {
       nameDupTag = ` <span class="badge-dup-tag" title="Trùng Tên cơ sở với cơ sở gốc tại STT #${row.dupNameFirstStt}">[Trùng #${row.dupNameFirstStt}]</span>`;
     } else if (row.hasDupNameFollowers) {
       nameDupTag = ` <span class="badge-dup-orig-tag" title="Tên cơ sở gốc đầu tiên tại STT #${displayStt}">[Gốc #${displayStt}]</span>`;
@@ -247,7 +253,9 @@ function renderTable() {
 
       if (colDef.type === 'phone') {
         let phoneDupTag = '';
-        if (row.dupPhoneFirstStt && row.isDup) {
+        if (row.isDup && row.isDupDb && row.dupDbPhone) {
+          phoneDupTag = ` <span class="badge-dup-tag badge-dup-db-tag" title="Trùng số Phone với dữ liệu trong kho DB">[Trùng kho DB]</span>`;
+        } else if (row.dupPhoneFirstStt && row.isDup) {
           phoneDupTag = ` <span class="badge-dup-tag" title="Trùng số Phone với cơ sở gốc tại STT #${row.dupPhoneFirstStt}">[Trùng #${row.dupPhoneFirstStt}]</span>`;
         } else if (row.hasDupPhoneFollowers) {
           phoneDupTag = ` <span class="badge-dup-orig-tag" title="Số Phone gốc đầu tiên tại STT #${displayStt}">[Gốc #${displayStt}]</span>`;
@@ -255,7 +263,9 @@ function renderTable() {
         rowHtml += `<td><span class="cell-phone">${escapeHtml(val)}</span>${phoneDupTag}</td>`;
       } else if (colDef.type === 'email') {
         let emailDupTag = '';
-        if (row.dupEmailFirstStt && row.isDup) {
+        if (row.isDup && row.isDupDb && row.dupDbEmail) {
+          emailDupTag = ` <span class="badge-dup-tag badge-dup-db-tag" title="Trùng Email với dữ liệu trong kho DB">[Trùng kho DB]</span>`;
+        } else if (row.dupEmailFirstStt && row.isDup) {
           emailDupTag = ` <span class="badge-dup-tag" title="Trùng Email với cơ sở gốc tại STT #${row.dupEmailFirstStt}">[Trùng #${row.dupEmailFirstStt}]</span>`;
         } else if (row.hasDupEmailFollowers) {
           emailDupTag = ` <span class="badge-dup-orig-tag" title="Email gốc đầu tiên tại STT #${displayStt}">[Gốc #${displayStt}]</span>`;

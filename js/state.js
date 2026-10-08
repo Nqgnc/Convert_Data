@@ -24,7 +24,8 @@ let smartProtectKeywords = [];
 let originalDatasetSnapshot = null;
 let originalDbSnapshot = null;
 let dupCheckPerformed = false;
-let dupStats = { total: 0, name: 0, phone: 0, email: 0 };
+let dupCheckMode = 'file'; // 'file' or 'db'
+let dupStats = { total: 0, name: 0, phone: 0, email: 0, mode: 'file' };
 
 // INDEXED DB STATE
 let dbInstance = null;
