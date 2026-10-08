@@ -151,12 +151,13 @@ function renderTable() {
   thead.innerHTML = headerHtml;
 
   const totalRows = displayedDataset.length;
-  const totalPages = Math.ceil(totalRows / pageSize) || 1;
+  const currentLimit = (pageSize === 'all' || pageSize >= 999999) ? (totalRows || 1) : pageSize;
+  const totalPages = Math.max(1, Math.ceil(totalRows / currentLimit));
   if (currentPage > totalPages) currentPage = totalPages;
   if (currentPage < 1) currentPage = 1;
 
-  const startIndex = (currentPage - 1) * pageSize;
-  const endIndex = Math.min(startIndex + pageSize, totalRows);
+  const startIndex = (currentPage - 1) * currentLimit;
+  const endIndex = Math.min(startIndex + currentLimit, totalRows);
   const pageRows = displayedDataset.slice(startIndex, endIndex);
 
   tbody.innerHTML = pageRows.map((row, idx) => {
@@ -301,17 +302,102 @@ function renderTable() {
     return rowHtml;
   }).join('');
 
-  document.getElementById('pageStart').textContent = (startIndex + 1).toLocaleString();
-  document.getElementById('pageEnd').textContent = endIndex.toLocaleString();
-  document.getElementById('pageTotal').textContent = totalRows.toLocaleString();
-  document.getElementById('pageCurrent').textContent = `${currentPage} / ${totalPages}`;
-  document.getElementById('btnPrevPage').disabled = currentPage <= 1;
-  document.getElementById('btnNextPage').disabled = currentPage >= totalPages;
+  const pageStartEl = document.getElementById('pageStart');
+  if (pageStartEl) pageStartEl.textContent = totalRows === 0 ? '0' : (startIndex + 1).toLocaleString();
+
+  const pageEndEl = document.getElementById('pageEnd');
+  if (pageEndEl) pageEndEl.textContent = endIndex.toLocaleString();
+
+  const pageTotalEl = document.getElementById('pageTotal');
+  if (pageTotalEl) pageTotalEl.textContent = totalRows.toLocaleString();
+
+  const pageCurrentEl = document.getElementById('pageCurrent');
+  if (pageCurrentEl) pageCurrentEl.textContent = `${currentPage} / ${totalPages}`;
+
+  const pageJumpInput = document.getElementById('pageJumpInput');
+  if (pageJumpInput) {
+    pageJumpInput.value = currentPage;
+    pageJumpInput.max = totalPages;
+  }
+
+  const pageTotalPages = document.getElementById('pageTotalPages');
+  if (pageTotalPages) pageTotalPages.textContent = totalPages.toLocaleString();
+
+  const pageSizeSelect = document.getElementById('pageSizeSelect');
+  if (pageSizeSelect) {
+    if (pageSize >= 999999) {
+      pageSizeSelect.value = 'all';
+    } else {
+      pageSizeSelect.value = String(pageSize);
+    }
+  }
+
+  const btnFirstPage = document.getElementById('btnFirstPage');
+  if (btnFirstPage) btnFirstPage.disabled = currentPage <= 1;
+
+  const btnPrevPage = document.getElementById('btnPrevPage');
+  if (btnPrevPage) btnPrevPage.disabled = currentPage <= 1;
+
+  const btnNextPage = document.getElementById('btnNextPage');
+  if (btnNextPage) btnNextPage.disabled = currentPage >= totalPages;
+
+  const btnLastPage = document.getElementById('btnLastPage');
+  if (btnLastPage) btnLastPage.disabled = currentPage >= totalPages;
 }
 
 function changePage(delta) {
+  const totalRows = displayedDataset.length;
+  if (totalRows === 0) return;
+  const currentLimit = (pageSize === 'all' || pageSize >= 999999) ? (totalRows || 1) : pageSize;
+  const totalPages = Math.max(1, Math.ceil(totalRows / currentLimit));
   currentPage += delta;
+  if (currentPage < 1) currentPage = 1;
+  if (currentPage > totalPages) currentPage = totalPages;
   renderTable();
+  const tableContainer = document.getElementById('tableContainer');
+  if (tableContainer) tableContainer.scrollTop = 0;
+}
+
+function goToPage(targetPage) {
+  const totalRows = displayedDataset.length;
+  if (totalRows === 0) return;
+  const currentLimit = (pageSize === 'all' || pageSize >= 999999) ? (totalRows || 1) : pageSize;
+  const totalPages = Math.max(1, Math.ceil(totalRows / currentLimit));
+  let p = parseInt(targetPage, 10);
+  if (isNaN(p)) {
+    const input = document.getElementById('pageJumpInput');
+    if (input) input.value = currentPage;
+    return;
+  }
+  if (p < 1) p = 1;
+  if (p > totalPages) p = totalPages;
+  currentPage = p;
+  renderTable();
+  const tableContainer = document.getElementById('tableContainer');
+  if (tableContainer) tableContainer.scrollTop = 0;
+}
+
+function goToLastPage() {
+  const totalRows = displayedDataset.length;
+  if (totalRows === 0) return;
+  const currentLimit = (pageSize === 'all' || pageSize >= 999999) ? (totalRows || 1) : pageSize;
+  const totalPages = Math.max(1, Math.ceil(totalRows / currentLimit));
+  goToPage(totalPages);
+}
+
+function changePageSize(val) {
+  if (val === 'all') {
+    pageSize = 999999;
+  } else {
+    pageSize = parseInt(val, 10) || 50;
+  }
+  try {
+    localStorage.setItem('preferred_page_size', String(val));
+  } catch (e) {}
+  currentPage = 1;
+  renderTable();
+  const tableContainer = document.getElementById('tableContainer');
+  if (tableContainer) tableContainer.scrollTop = 0;
 }
 
 // ROW DETAIL MODAL
@@ -362,6 +448,7 @@ function clearCurrentData() {
   if (confirm('Bạn có chắc chắn muốn xóa toàn bộ bảng dữ liệu hiện tại?')) {
     hotelDataset = [];
     displayedDataset = [];
+    currentPage = 1;
     originalDatasetSnapshot = null;
     dupCheckPerformed = false;
     dupStats = { total: 0, name: 0, phone: 0, email: 0 };

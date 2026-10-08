@@ -106,7 +106,16 @@ const EXPORT_HEADERS = SCHEMA_26.map(col => col.name);
 
 
 // CẤU HÌNH PHÂN TRANG
-const pageSize = 50;
+let pageSize = 50;
+try {
+  const savedPageSize = localStorage.getItem('preferred_page_size');
+  if (savedPageSize === 'all') {
+    pageSize = 999999;
+  } else if (savedPageSize) {
+    const parsedSize = parseInt(savedPageSize, 10);
+    if (!isNaN(parsedSize) && parsedSize > 0) pageSize = parsedSize;
+  }
+} catch (e) {}
 
 // CẤU HÌNH INDEXEDDB LƯU TRỮ
 const DB_NAME = 'Hotel26DataDB';

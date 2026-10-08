@@ -381,33 +381,64 @@
         </div>
       </div>
 
-      <!-- DATA TABLE CONTAINER -->
-      <div class="table-container table-sticky" id="tableContainer">
-        <!-- EMPTY STATE -->
-        <div class="empty-state" id="emptyState">
-          <div class="empty-state-icon">📂</div>
-          <div style="font-weight: 700; color: var(--text-main); font-size: 1.05rem;">Chưa có dữ liệu hiển thị.</div>
-          <div>Vui lòng kéo thả hoặc nạp tệp Excel/CSV có 26 cột (hoặc tệp bất kỳ) để bắt đầu.</div>
-          <button class="btn btn-outline-blue" style="margin-top: 6px;" onclick="loadSampleIntoTable()">
-            ✨ Tải dữ liệu mẫu 26 Cột để xem giao diện chuẩn
-          </button>
+      <!-- DATA TABLE CARD WRAPPER -->
+      <div class="table-card-wrapper" id="tableCardWrapper">
+        <div class="table-container table-sticky" id="tableContainer">
+          <!-- EMPTY STATE -->
+          <div class="empty-state" id="emptyState">
+            <div class="empty-state-icon">📂</div>
+            <div style="font-weight: 700; color: var(--text-main); font-size: 1.05rem;">Chưa có dữ liệu hiển thị.</div>
+            <div>Vui lòng kéo thả hoặc nạp tệp Excel/CSV có 26 cột (hoặc tệp bất kỳ) để bắt đầu.</div>
+            <button class="btn btn-outline-blue" style="margin-top: 6px;" onclick="loadSampleIntoTable()">
+              ✨ Tải dữ liệu mẫu 26 Cột để xem giao diện chuẩn
+            </button>
+          </div>
+
+          <!-- TABLE -->
+          <table id="dataTable" style="display: none;">
+            <thead id="tableHead"></thead>
+            <tbody id="tableBody"></tbody>
+          </table>
         </div>
 
-        <!-- TABLE -->
-        <table id="dataTable" style="display: none;">
-          <thead id="tableHead"></thead>
-          <tbody id="tableBody"></tbody>
-        </table>
-
-        <!-- PAGINATION -->
+        <!-- CỐ ĐỊNH PAGINATION BAR (LUÔN HIỂN THỊ DƯỚI BẢNG, CHỌN SỐ DÒNG HIỂN THỊ) -->
         <div class="pagination-bar" id="paginationBar" style="display: none;">
-          <div>
-            Hiển thị <span id="pageStart" style="font-weight: 700; color: var(--primary);">0</span> - <span id="pageEnd" style="font-weight: 700; color: var(--primary);">0</span> trong <span id="pageTotal" style="font-weight: 700;">0</span> khách sạn
+          <div class="pagination-left">
+            <span>Hiển thị</span>
+            <span id="pageStart" class="page-num-highlight">0</span>
+            <span>-</span>
+            <span id="pageEnd" class="page-num-highlight">0</span>
+            <span>trong</span>
+            <span id="pageTotal" class="page-num-total">0</span>
+            <span>khách sạn</span>
           </div>
+
+          <div class="pagination-center">
+            <label class="pagination-size-label" for="pageSizeSelect">
+              <span>Số dòng / trang:</span>
+              <select id="pageSizeSelect" class="pagination-size-select" onchange="changePageSize(this.value)">
+                <option value="10">10 dòng</option>
+                <option value="25">25 dòng</option>
+                <option value="50" selected>50 dòng</option>
+                <option value="100">100 dòng</option>
+                <option value="200">200 dòng</option>
+                <option value="500">500 dòng</option>
+                <option value="all">Tất cả</option>
+              </select>
+            </label>
+          </div>
+
           <div class="pagination-controls">
-            <button class="page-btn" id="btnPrevPage" onclick="changePage(-1)">‹ Trước</button>
-            <span style="font-weight: 700; padding: 0 8px;" id="pageCurrent">1 / 1</span>
-            <button class="page-btn" id="btnNextPage" onclick="changePage(1)">Sau ›</button>
+            <button type="button" class="page-btn page-btn-nav" id="btnFirstPage" onclick="goToPage(1)" title="Trang đầu">« Đầu</button>
+            <button type="button" class="page-btn page-btn-nav" id="btnPrevPage" onclick="changePage(-1)" title="Trang trước">‹ Trước</button>
+            <div class="pagination-current-page">
+              <span>Trang</span>
+              <input type="number" id="pageJumpInput" class="page-jump-input" min="1" value="1" onchange="goToPage(this.value)" onkeydown="if(event.key==='Enter') goToPage(this.value)" title="Nhập số trang và bấm Enter để nhảy tới">
+              <span>/ <strong id="pageTotalPages">1</strong></span>
+            </div>
+            <span style="display: none;" id="pageCurrent">1 / 1</span>
+            <button type="button" class="page-btn page-btn-nav" id="btnNextPage" onclick="changePage(1)" title="Trang sau">Sau ›</button>
+            <button type="button" class="page-btn page-btn-nav" id="btnLastPage" onclick="goToLastPage()" title="Trang cuối">Cuối »</button>
           </div>
         </div>
       </div>

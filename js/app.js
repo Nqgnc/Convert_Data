@@ -45,4 +45,14 @@ window.addEventListener('DOMContentLoaded', () => {
     const themeBtn = document.getElementById('themeBtn');
     if (themeBtn) themeBtn.textContent = '☀️';
   }
+
+  // Khôi phục lựa chọn số dòng / trang
+  const pageSizeSelect = document.getElementById('pageSizeSelect');
+  if (pageSizeSelect) {
+    if (pageSize >= 999999) {
+      pageSizeSelect.value = 'all';
+    } else {
+      pageSizeSelect.value = String(pageSize);
+    }
+  }
 });
