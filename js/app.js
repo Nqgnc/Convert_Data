@@ -1,0 +1,48 @@
+/**
+ * APPLICATION ENTRY POINT & EVENT LISTENERS
+ * Khởi động ứng dụng, thiết lập lắng nghe sự kiện kéo thả và giao diện
+ */
+
+function initDropzone() {
+  const dropzone = document.getElementById('dropzone');
+  if (!dropzone) return;
+
+  ['dragenter', 'dragover'].forEach(eventName => {
+    dropzone.addEventListener(eventName, (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      dropzone.classList.add('drag-over');
+    }, false);
+  });
+
+  ['dragleave', 'drop'].forEach(eventName => {
+    dropzone.addEventListener(eventName, (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      dropzone.classList.remove('drag-over');
+    }, false);
+  });
+
+  dropzone.addEventListener('drop', (e) => {
+    const dt = e.dataTransfer;
+    const files = dt.files;
+    if (files.length > 0) {
+      processUploadedFile(files[0]);
+    }
+  });
+}
+
+// KHỞI CHẠY KHI DOM SẴN SÀNG
+window.addEventListener('DOMContentLoaded', () => {
+  initIndexedDB();
+  initProvinceList();
+  initDropzone();
+
+  // Khôi phục trạng thái Giao diện Sáng / Tối đã lưu
+  const savedTheme = localStorage.getItem('theme');
+  if (savedTheme === 'dark') {
+    document.body.setAttribute('data-theme', 'dark');
+    const themeBtn = document.getElementById('themeBtn');
+    if (themeBtn) themeBtn.textContent = '☀️';
+  }
+});
