@@ -192,6 +192,21 @@ function deleteWarnedRows() {
   const totalSmartProtected = hotelDataset.filter(i => i.isSmartProtected).length;
   const msg = `Bạn có chắc chắn muốn xóa ${warnedItems.length} nhà cung cấp bị cảnh báo?\n\n* LƯU Ý BẢO VỆ TỐI CAO:\n- Toàn bộ ${totalPassiveProtected} cơ sở có Khiên bảo vệ thụ động (🛡️ tại STT) và ${totalSmartProtected} cơ sở bảo vệ theo từ khóa sẽ được BẢO TỒN NGUYÊN VẸN, tuyệt đối không bị xóa!`;
   if (confirm(msg)) {
+    // Ghi nhận các dòng bị xóa vào Lịch sử lọc (filterHistoryList)
+    warnedItems.forEach(item => {
+      let reason = 'Khớp từ khóa cảnh báo';
+      if (item.matchedWarnKw) {
+        reason = `Khớp từ khóa: "${item.matchedWarnKw}"`;
+      }
+      filterHistoryList.push({
+        id: 'hist_' + Date.now() + '_' + Math.random().toString(36).substr(2, 7),
+        item: JSON.parse(JSON.stringify(item)),
+        sourceType: 'smart',
+        reason: reason,
+        timestamp: new Date().toLocaleTimeString('vi-VN')
+      });
+    });
+
     const beforeCount = hotelDataset.length;
     // Giữ lại các dòng không bị cảnh báo HOẶC được bảo vệ (từ khóa hoặc thụ động)
     hotelDataset = hotelDataset.filter(i => !i.isSmartWarned || i.isSmartProtected || i.isPassiveProtected);
@@ -203,6 +218,7 @@ function deleteWarnedRows() {
     evaluateSmartFiltersOnDataset();
     populateDropdownFilters();
     applyFilters();
+    if (typeof updateFilterHistoryButtons === 'function') updateFilterHistoryButtons();
 
     showToast(`Đã xóa thành công ${deletedCount} dòng bị cảnh báo! (Tất cả dòng có khiên 🛡️ được giữ lại an toàn)`, 'success');
   }
@@ -525,6 +541,9 @@ function applyFilters() {
   const hasSmartKeywordActive = smartTitleKeywords.length > 0 || smartCategoryKeywords.length > 0 || smartProtectKeywords.length > 0;
 
   displayedDataset = hotelDataset.filter(item => {
+    // Nếu dòng này được chỉ định khôi phục hiển thị trực tiếp từ lịch sử
+    if (item._forceVisible) return true;
+
     // Smart Filter mode: "keep_only"
     if (hasSmartKeywordActive && smartFilterMode === 'keep_only') {
       // In keep_only mode: only show items that are warned OR protected
@@ -542,16 +561,11 @@ function applyFilters() {
     if (filterStaffVal && item.cells[6] !== filterStaffVal) return false;
     if (filterCategoryVal && item.cells[3] !== filterCategoryVal) return false;
 
-    // 63 Provinces filter
+    // 63 Provinces filter (Chỉ tập trung duy nhất vào cột Address, trích xuất phần tỉnh thành)
     if (selectedProvinces.size > 0) {
-      const address = String(item.cells[24] || '').toLowerCase();
-      const hotelName = String(item.cells[0] || '').toLowerCase();
-      const fullLocationText = (address + ' ' + hotelName).trim();
-
+      const address = String(item.cells[24] || '').trim();
       const matchesAnyProvince = Array.from(selectedProvinces).some(pName => {
-        const pDef = PROVINCES_63.find(p => p.name === pName);
-        if (!pDef) return false;
-        return pDef.aliases.some(alias => fullLocationText.includes(alias));
+        return isAddressMatchingProvince(address, pName);
       });
 
       if (!matchesAnyProvince) return false;
@@ -568,5 +582,6 @@ function applyFilters() {
 
   document.getElementById('smartStatDisplay').textContent = displayedDataset.length.toLocaleString();
   renderTable();
+  if (typeof updateFilterHistoryButtons === 'function') updateFilterHistoryButtons();
 }
 

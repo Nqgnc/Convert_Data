@@ -2063,3 +2063,293 @@ textarea.form-control {
     width: 100%;
   }
 }
+
+/* ========================================================
+   FILTER HISTORY MODAL & TABLE STYLES (LỊCH SỬ LỌC)
+   ======================================================== */
+.history-modal-dialog {
+  max-width: 1050px !important;
+  width: 95% !important;
+  max-height: 90vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.history-modal-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 20px;
+  background: var(--bg-card-subtle);
+  border-bottom: 1px solid var(--border-color);
+}
+
+.history-tabs {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.history-tab-btn {
+  padding: 6px 14px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  border-radius: var(--radius-full);
+  border: 1px solid var(--border-color);
+  background: var(--bg-card);
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: all 0.2s;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.history-tab-btn:hover {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+.history-tab-btn.active {
+  background: var(--primary);
+  color: white;
+  border-color: var(--primary);
+  box-shadow: 0 2px 8px rgba(37, 99, 235, 0.25);
+}
+
+.history-search-wrapper {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: 5px 12px;
+  min-width: 300px;
+  flex: 1;
+  max-width: 450px;
+}
+
+.history-search-input {
+  border: none;
+  background: transparent;
+  width: 100%;
+  font-size: 0.82rem;
+  color: var(--text-main);
+  outline: none;
+}
+
+.history-modal-body {
+  padding: 0 !important;
+  max-height: calc(85vh - 200px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.history-table-container {
+  overflow: auto;
+  max-height: 480px;
+  width: 100%;
+  position: relative;
+}
+
+.history-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 0.82rem;
+  text-align: left;
+}
+
+.history-table th {
+  background: var(--bg-card-subtle);
+  color: var(--text-muted);
+  font-weight: 700;
+  padding: 10px 14px;
+  border-bottom: 2px solid var(--border-color);
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  white-space: nowrap;
+}
+
+.history-table td {
+  padding: 9px 14px;
+  border-bottom: 1px solid var(--border-color);
+  color: var(--text-main);
+  vertical-align: middle;
+  background: var(--bg-card);
+}
+
+.history-table tr:hover td {
+  background-color: var(--bg-card-subtle);
+}
+
+/* CỘT CỐ ĐỊNH "TÊN KHÁCH SẠN" KHI CUỘN NGANG */
+.history-table th:first-child,
+.history-table td:first-child,
+.history-col-sticky {
+  position: sticky !important;
+  left: 0 !important;
+  z-index: 5 !important;
+  background: var(--bg-card) !important;
+  border-right: 2px solid var(--border-color);
+}
+
+.history-table th:first-child {
+  z-index: 8 !important;
+  background: var(--bg-card-subtle) !important;
+}
+
+.history-table tr:hover td:first-child,
+.history-table tr:hover .history-col-sticky {
+  background: var(--bg-card-subtle) !important;
+}
+
+/* HUY HIỆU NGUYÊN NHÂN LỌC */
+.badge-reason {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: var(--radius-sm);
+  font-size: 0.76rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.badge-reason-name {
+  background: #fee2e2;
+  color: #991b1b;
+  border: 1px solid #fca5a5;
+}
+
+.badge-reason-phone {
+  background: #ffedd5;
+  color: #9a3412;
+  border: 1px solid #fdba74;
+}
+
+.badge-reason-email {
+  background: #fef3c7;
+  color: #92400e;
+  border: 1px solid #fcd34d;
+}
+
+.badge-reason-province {
+  background: #e0e7ff;
+  color: #3730a3;
+  border: 1px solid #a5b4fc;
+}
+
+.badge-reason-smart {
+  background: #fdf4ff;
+  color: #86198f;
+  border: 1px solid #f0abfc;
+}
+
+.badge-reason-generic {
+  background: #f1f5f9;
+  color: #475569;
+  border: 1px solid #cbd5e1;
+}
+
+[data-theme="dark"] .badge-reason-name {
+  background: #450a0a;
+  color: #fca5a5;
+  border-color: #7f1d1d;
+}
+[data-theme="dark"] .badge-reason-phone {
+  background: #431407;
+  color: #fdba74;
+  border-color: #7c2d12;
+}
+[data-theme="dark"] .badge-reason-email {
+  background: #451a03;
+  color: #fcd34d;
+  border-color: #78350f;
+}
+[data-theme="dark"] .badge-reason-province {
+  background: #1e1b4b;
+  color: #a5b4fc;
+  border-color: #312e81;
+}
+[data-theme="dark"] .badge-reason-smart {
+  background: #4a044e;
+  color: #f0abfc;
+  border-color: #701a75;
+}
+
+/* NÚT THAO TÁC TRÊN DÒNG ACTION */
+.btn-action-restore {
+  padding: 4px 10px;
+  font-size: 0.76rem;
+  font-weight: 600;
+  border-radius: var(--radius-sm);
+  background: #ecfdf5;
+  color: #059669;
+  border: 1px solid #6ee7b7;
+  cursor: pointer;
+  transition: all 0.15s;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.btn-action-restore:hover {
+  background: #059669;
+  color: white;
+}
+
+.btn-action-delete {
+  padding: 4px 10px;
+  font-size: 0.76rem;
+  font-weight: 600;
+  border-radius: var(--radius-sm);
+  background: #fef2f2;
+  color: #dc2626;
+  border: 1px solid #fca5a5;
+  cursor: pointer;
+  transition: all 0.15s;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.btn-action-delete:hover {
+  background: #dc2626;
+  color: white;
+}
+
+.badge-history-count {
+  font-size: 0.76rem;
+  padding: 2px 8px;
+  background: var(--primary);
+  color: white;
+  border-radius: var(--radius-full);
+  font-weight: 600;
+}
+
+.history-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 50px 20px;
+  gap: 8px;
+  text-align: center;
+}
+
+.btn-history-table {
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  padding: 6px 14px;
+  border-radius: var(--radius-md);
+  font-size: 0.82rem;
+  color: var(--text-main);
+  transition: all 0.2s;
+}
+.btn-history-table:not(:disabled):hover {
+  border-color: var(--primary);
+  color: var(--primary);
+}

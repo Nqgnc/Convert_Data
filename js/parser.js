@@ -211,6 +211,7 @@ function parseJsonTo26Columns(jsonContent, fileName) {
 
   hotelDataset = parsedItems;
   originalDatasetSnapshot = JSON.parse(JSON.stringify(hotelDataset));
+  filterHistoryList = [];
   dupCheckPerformed = false;
   dupStats = { total: 0, name: 0, phone: 0, email: 0 };
   updateCurrentFileNameDisplay(fileName || 'Du_Lieu_JSON.json');
@@ -294,6 +295,7 @@ function parseSheetTo26Columns(workbook, fileName) {
     item.isDupFirst = false;
   });
   originalDatasetSnapshot = JSON.parse(JSON.stringify(hotelDataset));
+  filterHistoryList = [];
   dupCheckPerformed = false;
   dupStats = { total: 0, name: 0, phone: 0, email: 0 };
   updateCurrentFileNameDisplay(fileName || 'Tệp_Khách_Sạn.xlsx');
@@ -522,6 +524,7 @@ function loadSampleIntoTable() {
     item.isDupFirst = false;
   });
   originalDatasetSnapshot = JSON.parse(JSON.stringify(hotelDataset));
+  filterHistoryList = [];
   dupCheckPerformed = false;
   dupStats = { total: 0, name: 0, phone: 0, email: 0 };
 

@@ -169,3 +169,98 @@ function escapeHtml(text) {
   return String(text).replace(/[&<>"']/g, m => map[m]);
 }
 
+
+// ========================================================
+// TRÍCH XUẤT VÀ SO KHỚP TỈNH THÀNH CHUẨN XÁC TỪ CỘT ADDRESS
+// ========================================================
+/**
+ * Trích xuất phần Tỉnh/Thành phố từ cột Address:
+ * - Cấu trúc chuẩn: [phần phường xã/quận huyện], [phần tỉnh thành], [phần quốc gia (Vietnam)]
+ * - Ngăn cách bằng dấu phẩy, tính từ "Vietnam" trở về trước -> phần ngay trước quốc gia chính là phần tỉnh thành
+ * - Tự động loại bỏ các con số (mã bưu chính zip code như 560000, 70000, ...)
+ */
+function extractProvinceFromAddress(addressStr) {
+  if (!addressStr) return '';
+  const str = String(addressStr).trim();
+  if (!str) return '';
+
+  const rawParts = str.split(',').map(p => p.trim()).filter(Boolean);
+  if (rawParts.length === 0) return '';
+
+  let provinceSegment = '';
+
+  // Nhận diện nếu phần tử cuối cùng là tên quốc gia (Vietnam, Việt Nam, VN...)
+  const lastPart = rawParts[rawParts.length - 1].toLowerCase();
+  const isCountry = lastPart === 'vietnam' || lastPart === 'việt nam' || lastPart === 'viet nam' || lastPart === 'vn';
+
+  if (isCountry) {
+    if (rawParts.length >= 2) {
+      // Lấy phần tử đứng ngay trước quốc gia
+      provinceSegment = rawParts[rawParts.length - 2];
+      // Nếu phần tử này chỉ chứa toàn số (mã zip bị tách riêng bằng dấu phẩy: "... Đà Nẵng, 560000, Vietnam")
+      if (provinceSegment.replace(/[\d\s]/g, '') === '' && rawParts.length >= 3) {
+        provinceSegment = rawParts[rawParts.length - 3];
+      }
+    } else {
+      provinceSegment = rawParts[0];
+    }
+  } else {
+    // Không có tên quốc gia ở cuối: lấy phần tử cuối cùng
+    provinceSegment = rawParts[rawParts.length - 1];
+    // Nếu phần tử cuối cùng chỉ chứa toàn số: lấy phần tử kế cuối
+    if (provinceSegment.replace(/[\d\s]/g, '') === '' && rawParts.length >= 2) {
+      provinceSegment = rawParts[rawParts.length - 2];
+    }
+  }
+
+  // Loại bỏ các con số (như mã bưu điện 560000, 70000, ...) và khoảng trắng thừa
+  provinceSegment = provinceSegment.replace(/\d+/g, '').trim();
+
+  return provinceSegment;
+}
+
+function normalizeProvinceName(nameStr) {
+  if (!nameStr) return '';
+  return String(nameStr)
+    .toLowerCase()
+    .replace(/^(thành phố|tỉnh|tp\.?)\s+/i, '')
+    .trim();
+}
+
+/**
+ * So khớp địa chỉ cột Address với một tỉnh thành được chọn
+ * Chỉ so sánh phần tỉnh thành được trích xuất (KHÔNG xét tên khách sạn, phường xã, đường phố)
+ */
+function isAddressMatchingProvince(addressStr, targetProvinceName) {
+  if (!addressStr || !targetProvinceName) return false;
+
+  const provinceSegment = extractProvinceFromAddress(addressStr);
+  if (!provinceSegment) return false;
+
+  const cleanSeg = normalizeProvinceName(provinceSegment);
+  const pDef = (typeof PROVINCES_63 !== 'undefined') ? PROVINCES_63.find(p => p.name === targetProvinceName) : null;
+  const cleanTargetName = pDef ? normalizeProvinceName(pDef.name) : normalizeProvinceName(targetProvinceName);
+
+  // 1. So khớp với tên tỉnh chính (hoặc dạng rút gọn "tỉnh X", "thành phố X")
+  if (cleanSeg === cleanTargetName || cleanSeg.includes(cleanTargetName) || cleanTargetName.includes(cleanSeg)) {
+    return true;
+  }
+
+  // 2. So khớp các tên gọi thông dụng / bí danh đặc thù của tỉnh thành
+  const specialProvinceAliases = {
+    "TP. Hồ Chí Minh": ["hồ chí minh", "ho chi minh", "tp.hcm", "tphcm", "sài gòn", "sai gon", "hcm"],
+    "Bà Rịa - Vũng Tàu": ["bà rịa", "ba ria", "vũng tàu", "vung tau", "bà rịa - vũng tàu"],
+    "Thừa Thiên Huế": ["thừa thiên huế", "thua thien hue", "huế", "hue"],
+    "Khánh Hòa": ["khánh hòa", "khanh hoa", "nha trang"],
+    "Kiên Giang": ["kiên giang", "kien giang", "phú quốc", "phu quoc"],
+    "Lâm Đồng": ["lâm đồng", "lam dong", "đà lạt", "da lat"]
+  };
+
+  const aliases = specialProvinceAliases[targetProvinceName];
+  if (aliases && aliases.some(a => cleanSeg === a || cleanSeg.includes(a))) {
+    return true;
+  }
+
+  return false;
+}
+

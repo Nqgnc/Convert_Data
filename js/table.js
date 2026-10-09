@@ -448,6 +448,7 @@ function clearCurrentData() {
   if (confirm('Bạn có chắc chắn muốn xóa toàn bộ bảng dữ liệu hiện tại?')) {
     hotelDataset = [];
     displayedDataset = [];
+    filterHistoryList = [];
     currentPage = 1;
     originalDatasetSnapshot = null;
     dupCheckPerformed = false;

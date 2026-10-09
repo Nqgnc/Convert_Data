@@ -81,12 +81,6 @@
         </div>
 
         <div class="action-toolbar">
-          <button class="btn btn-outline-blue" onclick="document.getElementById('fileInput').click()">
-            📥 Nạp Tệp Mới
-          </button>
-          <button class="btn btn-outline-blue" onclick="checkDuplicates()">
-            🔍 Kiểm tra trùng lặp
-          </button>
           <button class="btn btn-primary" onclick="saveToIndexedDB()">
             💾 Lưu kho IndexedDB
           </button>
@@ -175,17 +169,20 @@
             <button type="button" class="btn btn-subtle" id="btnRestoreOriginal" onclick="restoreOriginalData()">
               🔄 Đưa dữ liệu về ban đầu
             </button>
+            <button type="button" class="btn btn-subtle" id="btnHistoryDup" onclick="openFilterHistoryModal('dup')" disabled title="Chưa có dữ liệu bị xóa từ Khối trùng lặp" style="opacity: 0.45; cursor: not-allowed;">
+              📜 Lịch sử lọc
+            </button>
           </div>
         </div>
 
         <div class="dup-criteria-wrapper">
           <div class="dup-criteria-title">
-            <span>🎯</span> Chọn các tiêu chí bạn muốn kiểm tra trùng lặp (Tích chọn rồi bấm "Kiểm tra trong tệp" hoặc "Kiểm tra trong DB"):
+            <span>🎯</span> Chọn tiêu chí kiểm tra trùng lặp (Chỉ chọn duy nhất 1 tiêu chí tại 1 thời điểm: Tên HOẶC Phone HOẶC Email):
           </div>
           <div class="dup-checkbox-grid">
             <!-- Nút tích 1: Tên nhà cung cấp -->
             <label class="dup-checkbox-card active" id="labelDupName">
-              <input type="checkbox" id="chkDupName" checked onchange="onDupCriteriaChange()">
+              <input type="checkbox" id="chkDupName" checked onchange="onDupCriteriaChange('name')">
               <div class="dup-checkbox-info">
                 <span class="dup-checkbox-name">🏨 Tên nhà cung cấp (Cột Tên khách sạn)</span>
                 <span class="dup-checkbox-desc">Đánh dấu số thứ tự [Trùng #STT] của cơ sở gốc đầu tiên sau tên các cơ sở trùng lặp</span>
@@ -193,8 +190,8 @@
             </label>
 
             <!-- Nút tích 2: Số điện thoại -->
-            <label class="dup-checkbox-card active" id="labelDupPhone">
-              <input type="checkbox" id="chkDupPhone" checked onchange="onDupCriteriaChange()">
+            <label class="dup-checkbox-card" id="labelDupPhone">
+              <input type="checkbox" id="chkDupPhone" onchange="onDupCriteriaChange('phone')">
               <div class="dup-checkbox-info">
                 <span class="dup-checkbox-name">📞 Số điện thoại (Cột Phone)</span>
                 <span class="dup-checkbox-desc">Đánh dấu số thứ tự [Trùng #STT] của cơ sở gốc đầu tiên sau các số điện thoại trùng lặp</span>
@@ -202,8 +199,8 @@
             </label>
 
             <!-- Nút tích 3: Email -->
-            <label class="dup-checkbox-card active" id="labelDupEmail">
-              <input type="checkbox" id="chkDupEmail" checked onchange="onDupCriteriaChange()">
+            <label class="dup-checkbox-card" id="labelDupEmail">
+              <input type="checkbox" id="chkDupEmail" onchange="onDupCriteriaChange('email')">
               <div class="dup-checkbox-info">
                 <span class="dup-checkbox-name">✉️ Email (Cột Email)</span>
                 <span class="dup-checkbox-desc">Đánh dấu số thứ tự [Trùng #STT] của cơ sở gốc đầu tiên sau các địa chỉ email trùng lặp</span>
@@ -297,6 +294,9 @@
             <button type="button" class="btn btn-subtle" style="padding: 6px 14px; font-size: 0.8rem;" onclick="clearSmartKeywords()">
               🧹 Xóa từ khóa lọc
             </button>
+            <button type="button" class="btn btn-subtle" style="padding: 6px 14px; font-size: 0.8rem; opacity: 0.45; cursor: not-allowed;" id="btnHistorySmart" onclick="openFilterHistoryModal('smart')" disabled title="Chưa có dữ liệu bị xóa từ Bộ lọc thông minh">
+              📜 Lịch sử lọc
+            </button>
           </div>
         </div>
       </div>
@@ -354,6 +354,11 @@
               </div>
             </div>
           </div>
+
+          <!-- NÚT LỊCH SỬ LỌC Ở KHỐI TƯƠNG TÁC VỚI BẢNG -->
+          <button type="button" class="filter-select btn-history-table" id="btnHistoryTable" onclick="openFilterHistoryModal('table')" disabled title="Chưa có dữ liệu bị ẩn/lọc trên bảng" style="opacity: 0.45; cursor: not-allowed; display: inline-flex; align-items: center; gap: 5px; font-weight: 600;">
+            <span>📜</span> Lịch sử lọc (<span id="historyTableCount">0</span>)
+          </button>
         </div>
 
         <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; width: 100%; margin-top: 4px;">
@@ -630,6 +635,91 @@
     </div>
   </div>
 
+  <!-- ========================================================
+       MODAL LỊCH SỬ LỌC (FILTER & DELETION HISTORY MODAL)
+       ======================================================== -->
+  <div class="modal-backdrop" id="filterHistoryModal">
+    <div class="modal-dialog history-modal-dialog">
+      <div class="modal-header">
+        <div class="modal-title" style="display: flex; align-items: center; gap: 8px;">
+          <span>📜</span>
+          <span>Lịch Sử Lọc &amp; Dữ Liệu Đã Loại Bỏ</span>
+          <span class="badge-history-count" id="historyModalCountBadge">0 mục</span>
+        </div>
+        <button class="close-btn" onclick="closeFilterHistoryModal()">✕</button>
+      </div>
+
+      <!-- THANH CÔNG CỤ TÌM KIẾM VÀ TABS PHÂN LOẠI -->
+      <div class="history-modal-toolbar">
+        <div class="history-tabs">
+          <button type="button" class="history-tab-btn active" data-source="all" onclick="setHistorySourceFilter('all')">
+            Tất cả (<span id="histCountAll">0</span>)
+          </button>
+          <button type="button" class="history-tab-btn" data-source="dup" onclick="setHistorySourceFilter('dup')">
+            📑 Trùng lặp (<span id="histCountDup">0</span>)
+          </button>
+          <button type="button" class="history-tab-btn" data-source="smart" onclick="setHistorySourceFilter('smart')">
+            🔍 Bộ lọc thông minh (<span id="histCountSmart">0</span>)
+          </button>
+          <button type="button" class="history-tab-btn" data-source="table" onclick="setHistorySourceFilter('table')">
+            📍 Bị ẩn do lọc bảng (<span id="histCountTable">0</span>)
+          </button>
+        </div>
+
+        <div class="history-search-wrapper">
+          <span>🔍</span>
+          <input type="text" id="historySearchInput" class="history-search-input" placeholder="Tìm theo Tên khách sạn, email, Phone, Category, Address, Nguyên nhân..." oninput="renderFilterHistoryTable()">
+        </div>
+      </div>
+
+      <!-- THÂN BẢNG LỊCH SỬ -->
+      <div class="modal-body history-modal-body">
+        <div class="history-table-container">
+          <table class="history-table" id="historyTable">
+            <thead>
+              <tr>
+                <th style="min-width: 220px;">Tên khách sạn</th>
+                <th style="min-width: 190px;">email</th>
+                <th style="min-width: 130px;">Phone</th>
+                <th style="min-width: 150px;">CategoryName</th>
+                <th style="min-width: 240px;">Address</th>
+                <th style="min-width: 170px;">Nguyên nhân</th>
+                <th style="min-width: 190px; text-align: center;">Action</th>
+              </tr>
+            </thead>
+            <tbody id="historyTableBody">
+              <!-- RENDER DYNAMIC BY JS -->
+            </tbody>
+          </table>
+
+          <div class="history-empty" id="historyEmptyState" style="display: none;">
+            <span style="font-size: 2.2rem;">📂</span>
+            <div style="font-weight: 700; color: var(--text-main); font-size: 1rem;">Không có dữ liệu trong lịch sử lọc.</div>
+            <div style="font-size: 0.82rem; color: var(--text-muted);">Các dữ liệu đã bị xóa do trùng lặp hoặc ẩn bởi bộ lọc sẽ xuất hiện tại đây.</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- FOOTER THAO TÁC HÀNG LOẠT -->
+      <div class="modal-footer" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+        <div style="font-size: 0.84rem; color: var(--text-muted);">
+          Đang hiển thị: <strong id="historyShowingCount" style="color: var(--accent);">0</strong> mục
+        </div>
+        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+          <button type="button" class="btn btn-outline-blue" id="btnHistoryRestoreAll" onclick="restoreAllHistoryItems()" title="Khôi phục toàn bộ các dòng đang hiển thị trở lại bảng chính">
+            ↩️ Khôi phục tất cả
+          </button>
+          <button type="button" class="btn btn-danger" id="btnHistoryClearAll" onclick="clearAllHistoryItems()" title="Xóa bỏ vĩnh viễn toàn bộ các dòng này khỏi lịch sử">
+            🗑️ Loại bỏ tất cả
+          </button>
+          <button type="button" class="btn btn-subtle" onclick="closeFilterHistoryModal()">
+            Đóng
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- MODAL CHỌN PHƯƠNG ÁN XÓA DỮ LIỆU TRÙNG LẶP -->
   <div class="modal-backdrop" id="dupDeleteModal">
     <div class="modal-dialog" style="max-width: 580px;">
@@ -711,6 +801,7 @@
   <script src="js/utils.js"></script>
   <script src="js/sample-data.js"></script>
   <script src="js/db.js"></script>
+  <script src="js/history.js"></script>
   <script src="js/filters.js"></script>
   <script src="js/duplicates.js"></script>
   <script src="js/parser.js"></script>
