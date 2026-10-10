@@ -4,6 +4,31 @@
  */
 
 let currentHistorySource = 'all'; // 'all' | 'dup' | 'smart' | 'table'
+let isHistoryStickyEnabled = true;
+
+function toggleHistoryStickyMode() {
+  isHistoryStickyEnabled = !isHistoryStickyEnabled;
+  const container = document.getElementById('historyTableContainer');
+  const btn = document.getElementById('btnHistoryStickyToggle');
+
+  if (container) {
+    container.classList.toggle('table-sticky', isHistoryStickyEnabled);
+  }
+
+  if (btn) {
+    if (isHistoryStickyEnabled) {
+      btn.textContent = '📌 Ghim cột Tên: BẬT';
+      btn.classList.remove('btn-danger');
+      btn.classList.add('btn-subtle');
+      showToast('Đã BẬT ghim cố định cột Tên trong bảng lịch sử', 'info');
+    } else {
+      btn.textContent = '🔓 Ghim cột Tên: TẮT';
+      btn.classList.remove('btn-subtle');
+      btn.classList.add('btn-danger');
+      showToast('Đã TẮT ghim cột Tên. Bạn có thể cuộn ngang bảng tự do', 'info');
+    }
+  }
+}
 
 // ========================================================
 // 1. LẤY DANH SÁCH DỮ LIỆU ĐANG BỊ ẨN BỞI BỘ LỌC BẢNG
@@ -69,20 +94,24 @@ function updateFilterHistoryButtons() {
       : 'Chưa có dữ liệu bị xóa từ Bộ lọc thông minh';
   }
 
-  // Khối tương tác với bảng: Chỉ tương tác khi có sự biến đổi về số lượng dữ liệu (như lọc địa chỉ, phân loại, tìm kiếm)
+  // Khối tương tác với bảng: Chỉ tương tác khi có sự biến đổi về số lượng dữ liệu (như lọc địa chỉ, phân loại, tìm kiếm) hoặc có dữ liệu bị xóa chủ động
+  const hasTableDeleted = filterHistoryList.some(h => h.sourceType === 'table');
   const isTableReduced = (hotelDataset.length > 0 && displayedDataset.length < hotelDataset.length);
-  const hiddenCount = hotelDataset.length - displayedDataset.length;
+  const tableDeletedCount = filterHistoryList.filter(h => h.sourceType === 'table').length;
+  const hiddenCount = (hotelDataset.length > 0 ? hotelDataset.length - displayedDataset.length : 0) + tableDeletedCount;
+  const canInteractTable = isTableReduced || hasTableDeleted;
+
   const countSpan = document.getElementById('historyTableCount');
   if (countSpan) {
     countSpan.textContent = hiddenCount > 0 ? hiddenCount.toLocaleString() : '0';
   }
 
   if (btnTable) {
-    btnTable.disabled = !isTableReduced;
-    btnTable.style.opacity = isTableReduced ? '1' : '0.45';
-    btnTable.style.cursor = isTableReduced ? 'pointer' : 'not-allowed';
-    btnTable.title = isTableReduced
-      ? `Xem danh sách ${hiddenCount} dữ liệu đang bị ẩn/loại bỏ bởi bộ lọc bảng (địa chỉ, phân loại...)`
+    btnTable.disabled = !canInteractTable;
+    btnTable.style.opacity = canInteractTable ? '1' : '0.45';
+    btnTable.style.cursor = canInteractTable ? 'pointer' : 'not-allowed';
+    btnTable.title = canInteractTable
+      ? `Xem danh sách ${hiddenCount} dữ liệu bị ẩn/loại bỏ bởi bộ lọc bảng hoặc xóa chủ động`
       : 'Không có dữ liệu bị ẩn/lọc trên bảng';
   }
 }
@@ -133,7 +162,9 @@ function renderFilterHistoryTable() {
   // Thu thập các mục
   const dupList = filterHistoryList.filter(h => h.sourceType === 'dup');
   const smartList = filterHistoryList.filter(h => h.sourceType === 'smart');
-  const tableList = getTableFilteredOutItems();
+  const tableDeleted = filterHistoryList.filter(h => h.sourceType === 'table');
+  const tableHidden = getTableFilteredOutItems();
+  const tableList = [...tableDeleted, ...tableHidden];
 
   // Cập nhật số lượng trên các tab
   const countAllElem = document.getElementById('histCountAll');
@@ -142,7 +173,7 @@ function renderFilterHistoryTable() {
   const countTableElem = document.getElementById('histCountTable');
   const modalBadge = document.getElementById('historyModalCountBadge');
 
-  const totalAll = dupList.length + smartList.length + tableList.length;
+  const totalAll = filterHistoryList.length + tableHidden.length;
   if (countAllElem) countAllElem.textContent = totalAll.toLocaleString();
   if (countDupElem) countDupElem.textContent = dupList.length.toLocaleString();
   if (countSmartElem) countSmartElem.textContent = smartList.length.toLocaleString();
@@ -158,7 +189,7 @@ function renderFilterHistoryTable() {
   } else if (currentHistorySource === 'table') {
     activeItems = tableList;
   } else {
-    activeItems = [...filterHistoryList, ...tableList];
+    activeItems = [...filterHistoryList, ...tableHidden];
   }
 
   // Lọc theo từ khóa tìm kiếm trong popup
@@ -197,6 +228,18 @@ function renderFilterHistoryTable() {
   if (emptyState) emptyState.style.display = 'none';
   if (table) table.style.display = 'table';
 
+  // Đồng bộ trạng thái ghim cột tên
+  const container = document.getElementById('historyTableContainer');
+  if (container) {
+    container.classList.toggle('table-sticky', isHistoryStickyEnabled);
+  }
+  const stickyBtn = document.getElementById('btnHistoryStickyToggle');
+  if (stickyBtn) {
+    stickyBtn.textContent = isHistoryStickyEnabled ? '📌 Ghim cột Tên: BẬT' : '🔓 Ghim cột Tên: TẮT';
+    stickyBtn.classList.toggle('btn-subtle', isHistoryStickyEnabled);
+    stickyBtn.classList.toggle('btn-danger', !isHistoryStickyEnabled);
+  }
+
   // Render các dòng của bảng (ĐÚNG 7 CỘT THEO YÊU CẦU: Tên khách sạn, email, Phone, CategoryName, Address, Nguyên nhân, Action)
   tbody.innerHTML = activeItems.map(entry => {
     const it = entry.item;
@@ -217,7 +260,7 @@ function renderFilterHistoryTable() {
 
     return `
       <tr>
-        <td class="history-col-sticky font-semibold" title="${hotelName}">${hotelName}</td>
+        <td class="history-col-name font-semibold" title="${hotelName}">${hotelName}</td>
         <td title="${email}">${email}</td>
         <td>${phone}</td>
         <td><span class="badge-cat-tag">${category}</span></td>
@@ -320,13 +363,15 @@ function removeHistoryItem(id) {
 function restoreAllHistoryItems() {
   const dupList = filterHistoryList.filter(h => h.sourceType === 'dup');
   const smartList = filterHistoryList.filter(h => h.sourceType === 'smart');
-  const tableList = getTableFilteredOutItems();
+  const tableDeleted = filterHistoryList.filter(h => h.sourceType === 'table');
+  const tableHidden = getTableFilteredOutItems();
+  const tableList = [...tableDeleted, ...tableHidden];
 
   let targetList = [];
   if (currentHistorySource === 'dup') targetList = dupList;
   else if (currentHistorySource === 'smart') targetList = smartList;
   else if (currentHistorySource === 'table') targetList = tableList;
-  else targetList = [...filterHistoryList, ...tableList];
+  else targetList = [...filterHistoryList, ...tableHidden];
 
   if (targetList.length === 0) {
     showToast('Không có dữ liệu nào để khôi phục!', 'info');
@@ -372,13 +417,15 @@ function restoreAllHistoryItems() {
 function clearAllHistoryItems() {
   const dupList = filterHistoryList.filter(h => h.sourceType === 'dup');
   const smartList = filterHistoryList.filter(h => h.sourceType === 'smart');
-  const tableList = getTableFilteredOutItems();
+  const tableDeleted = filterHistoryList.filter(h => h.sourceType === 'table');
+  const tableHidden = getTableFilteredOutItems();
+  const tableList = [...tableDeleted, ...tableHidden];
 
   let targetList = [];
   if (currentHistorySource === 'dup') targetList = dupList;
   else if (currentHistorySource === 'smart') targetList = smartList;
   else if (currentHistorySource === 'table') targetList = tableList;
-  else targetList = [...filterHistoryList, ...tableList];
+  else targetList = [...filterHistoryList, ...tableHidden];
 
   if (targetList.length === 0) {
     showToast('Danh sách lịch sử hiện đang trống!', 'info');

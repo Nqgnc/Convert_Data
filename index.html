@@ -118,6 +118,14 @@
           </div>
           <div class="stat-icon">📞</div>
         </div>
+        <!-- Thống kê mới 1: Tổng đã gọi (cột Ngày tương tác) -->
+        <div class="stat-card" style="border-left: 3px solid #6366f1;">
+          <div>
+            <div class="stat-title">Tổng Đã Gọi</div>
+            <div class="stat-value" id="statCalled" style="color: #6366f1;">0</div>
+          </div>
+          <div class="stat-icon" style="background: rgba(99, 102, 241, 0.12); color: #6366f1;">📱</div>
+        </div>
         <div class="stat-card">
           <div>
             <div class="stat-title">Đã Gửi Email (x)</div>
@@ -125,12 +133,44 @@
           </div>
           <div class="stat-icon">✉️</div>
         </div>
+        <!-- Thống kê mới 2: Tổng gửi mail (cột Gửi email) -->
+        <div class="stat-card" style="border-left: 3px solid #0284c7;">
+          <div>
+            <div class="stat-title">Tổng Gửi Mail</div>
+            <div class="stat-value" id="statMailSend" style="color: #0284c7;">0</div>
+          </div>
+          <div class="stat-icon" style="background: rgba(2, 132, 199, 0.12); color: #0284c7;">📤</div>
+        </div>
+        <!-- Thống kê mới 3: Tổng HĐ mail (cột Ngày nhận Báo giá, Hợp đồng email) -->
+        <div class="stat-card" style="border-left: 3px solid #059669;">
+          <div>
+            <div class="stat-title">Tổng HĐ Mail</div>
+            <div class="stat-value" id="statMailContract" style="color: #059669;">0</div>
+          </div>
+          <div class="stat-icon" style="background: rgba(5, 150, 105, 0.12); color: #059669;">📋</div>
+        </div>
         <div class="stat-card">
           <div>
             <div class="stat-title">Đã Gửi Zalo (x)</div>
             <div class="stat-value" id="statZalo" style="color: #0d9488;">0</div>
           </div>
           <div class="stat-icon">💬</div>
+        </div>
+        <!-- Thống kê mới 4: Tổng gửi zalo (cột Gửi Zalo) -->
+        <div class="stat-card" style="border-left: 3px solid #0d9488;">
+          <div>
+            <div class="stat-title">Tổng Gửi Zalo</div>
+            <div class="stat-value" id="statZaloSend" style="color: #0d9488;">0</div>
+          </div>
+          <div class="stat-icon" style="background: rgba(13, 148, 136, 0.12); color: #0d9488;">📲</div>
+        </div>
+        <!-- Thống kê mới 5: Tổng HĐ zalo (cột Ngày nhận Báo giá, Hợp đồng zalo) -->
+        <div class="stat-card" style="border-left: 3px solid #10b981;">
+          <div>
+            <div class="stat-title">Tổng HĐ Zalo</div>
+            <div class="stat-value" id="statZaloContract" style="color: #10b981;">0</div>
+          </div>
+          <div class="stat-icon" style="background: rgba(16, 185, 129, 0.12); color: #10b981;">📑</div>
         </div>
         <div class="stat-card" style="border-left: 3px solid #0284c7;">
           <div>
@@ -602,6 +642,54 @@
     </div>
   </div>
 
+  <!-- MODAL XÁC NHẬN XÓA CHỦ ĐỘNG TỪNG NHÀ CUNG CẤP (CẢNH BÁO CHO NƠI CÓ KHIÊN BẢO VỆ) -->
+  <div class="modal-backdrop" id="confirmDeleteRowModal">
+    <div class="modal-dialog" style="max-width: 520px;">
+      <div class="modal-header" style="border-bottom: 1px solid var(--border-color);">
+        <div class="modal-title" id="confirmDeleteModalTitle" style="display: flex; align-items: center; gap: 8px; color: var(--danger);">
+          <span>⚠️</span> Xác Nhận Xóa Nhà Cung Cấp
+        </div>
+        <button class="close-btn" onclick="closeConfirmDeleteModal()">✕</button>
+      </div>
+
+      <div class="modal-body" style="padding: 18px 22px; display: flex; flex-direction: column; gap: 14px;">
+        <!-- Banner cảnh báo khi cơ sở có khiên bảo vệ -->
+        <div id="deleteShieldWarningBanner" style="display: none; background: #fff1f2; border: 1.5px solid #fda4af; border-radius: var(--radius-sm); padding: 12px 14px; font-size: 0.84rem; color: #9f1239;">
+          <div style="display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 0.92rem; margin-bottom: 5px;">
+            <span style="font-size: 1.25rem;">🛡️</span> CẢNH BÁO: CƠ SỞ ĐANG CÓ KHIÊN BẢO VỆ!
+          </div>
+          <div id="deleteShieldReasonText" style="line-height: 1.5; font-size: 0.82rem; margin-bottom: 6px;">
+            Cơ sở này được bảo vệ bởi quyền hạn tối cao.
+          </div>
+          <div style="font-weight: 700; font-size: 0.8rem; color: #be123c;">
+            ⚡ Quyền hạn xóa chủ động sẽ loại bỏ cơ sở này ra khỏi bảng. Vui lòng xác nhận kỹ để tránh xóa nhầm dữ liệu!
+          </div>
+        </div>
+
+        <div style="font-size: 0.88rem; color: var(--text-main); line-height: 1.5;">
+          Bạn có chắc chắn muốn xóa nhà cung cấp sau khỏi bảng dữ liệu không?
+        </div>
+
+        <div style="background: var(--bg-card-subtle); border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; font-size: 0.84rem;">
+          <div>🏨 <strong>Tên cơ sở:</strong> <span id="deleteConfirmHotelName" style="color: var(--primary); font-weight: 700;">-</span></div>
+          <div>📞 <strong>Phone:</strong> <span id="deleteConfirmHotelPhone">-</span></div>
+          <div>✉️ <strong>Email:</strong> <span id="deleteConfirmHotelEmail">-</span></div>
+        </div>
+
+        <div style="background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: var(--radius-sm); padding: 9px 12px; font-size: 0.78rem; color: #166534;">
+          💡 <em>An toàn: Dữ liệu sau khi xóa sẽ được lưu vào <strong>📜 Lịch sử lọc</strong>, bạn luôn có thể khôi phục lại bất cứ lúc nào!</em>
+        </div>
+      </div>
+
+      <div class="modal-footer" style="display: flex; justify-content: flex-end; gap: 8px;">
+        <button type="button" class="btn btn-subtle" onclick="closeConfirmDeleteModal()">Hủy bỏ</button>
+        <button type="button" class="btn btn-danger" id="btnExecuteSingleDelete" onclick="executeDeleteSingleRow()">
+          🗑️ Xác nhận xóa
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- INDEXED DB MODAL -->
   <div class="modal-backdrop" id="dbModal">
     <div class="modal-dialog">
@@ -666,19 +754,24 @@
           </button>
         </div>
 
-        <div class="history-search-wrapper">
-          <span>🔍</span>
-          <input type="text" id="historySearchInput" class="history-search-input" placeholder="Tìm theo Tên khách sạn, email, Phone, Category, Address, Nguyên nhân..." oninput="renderFilterHistoryTable()">
+        <div class="history-toolbar-actions">
+          <div class="history-search-wrapper" title="Tìm theo Tên khách sạn, email, Phone, Category, Address, Nguyên nhân...">
+            <span class="history-search-icon">🔍</span>
+            <input type="text" id="historySearchInput" class="history-search-input" placeholder="Tìm theo Tên KS, Email, Phone..." oninput="renderFilterHistoryTable()">
+          </div>
+          <button type="button" class="btn btn-subtle btn-history-sticky" id="btnHistoryStickyToggle" onclick="toggleHistoryStickyMode()" title="Bật/Tắt ghim cố định cột Tên khách sạn khi cuộn ngang">
+            📌 Ghim cột Tên: BẬT
+          </button>
         </div>
       </div>
 
       <!-- THÂN BẢNG LỊCH SỬ -->
       <div class="modal-body history-modal-body">
-        <div class="history-table-container">
+        <div class="history-table-container table-sticky" id="historyTableContainer">
           <table class="history-table" id="historyTable">
             <thead>
               <tr>
-                <th style="min-width: 220px;">Tên khách sạn</th>
+                <th class="history-col-name" style="width: 250px; min-width: 250px; max-width: 250px;">Tên khách sạn</th>
                 <th style="min-width: 190px;">email</th>
                 <th style="min-width: 130px;">Phone</th>
                 <th style="min-width: 150px;">CategoryName</th>

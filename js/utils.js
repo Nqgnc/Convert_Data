@@ -174,10 +174,33 @@ function escapeHtml(text) {
 // TRÍCH XUẤT VÀ SO KHỚP TỈNH THÀNH CHUẨN XÁC TỪ CỘT ADDRESS
 // ========================================================
 /**
+ * Chuyển đổi chuỗi tiếng Việt có dấu thành không dấu (chữ thường)
+ * Ví dụ: "Đà Nẵng" -> "da nang", "Việt Nam" -> "viet nam"
+ */
+function removeVietnameseTones(str) {
+  if (!str) return '';
+  let s = String(str);
+  s = s.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  s = s.replace(/[đĐ]/g, 'd');
+  return s.toLowerCase().trim();
+}
+
+/**
+ * Kiểm tra xem một đoạn văn bản có phải là tên quốc gia Việt Nam hay không
+ * Nhận diện: Vietnam, Việt Nam, Viêt Nam, Viet Nam, VN (không phân biệt hoa/thường, có dấu hay không dấu)
+ */
+function isCountrySegment(part) {
+  if (!part) return false;
+  const noTones = removeVietnameseTones(part).replace(/[^a-z]/g, '');
+  return noTones === 'vietnam' || noTones === 'vn';
+}
+
+/**
  * Trích xuất phần Tỉnh/Thành phố từ cột Address:
- * - Cấu trúc chuẩn: [phần phường xã/quận huyện], [phần tỉnh thành], [phần quốc gia (Vietnam)]
- * - Ngăn cách bằng dấu phẩy, tính từ "Vietnam" trở về trước -> phần ngay trước quốc gia chính là phần tỉnh thành
- * - Tự động loại bỏ các con số (mã bưu chính zip code như 560000, 70000, ...)
+ * - Cấu trúc chuẩn: [phần phường xã/quận huyện], [phần tỉnh thành], [phần quốc gia (Vietnam/Việt Nam/Viet Nam...)]
+ * - Nhận diện quốc gia: có dấu hoặc không dấu ("Viet Nam" = "Việt Nam")
+ * - Lọc bỏ mọi số bưu chính zip code (ở đầu, ở cuối hoặc ở giữa: ví dụ "560000 Đà Nẵng" hay "Đà Nẵng 560000")
+ * - Hỗ trợ cả chữ hoa, chữ thường (lower) và không dấu ("da nang", "Da Nang" = "Đà Nẵng")
  */
 function extractProvinceFromAddress(addressStr) {
   if (!addressStr) return '';
@@ -189,11 +212,11 @@ function extractProvinceFromAddress(addressStr) {
 
   let provinceSegment = '';
 
-  // Nhận diện nếu phần tử cuối cùng là tên quốc gia (Vietnam, Việt Nam, VN...)
-  const lastPart = rawParts[rawParts.length - 1].toLowerCase();
-  const isCountry = lastPart === 'vietnam' || lastPart === 'việt nam' || lastPart === 'viet nam' || lastPart === 'vn';
+  // Nhận diện nếu phần tử cuối cùng là tên quốc gia (Vietnam, Việt Nam, Viêt Nam, Viet Nam, VN...)
+  const lastPart = rawParts[rawParts.length - 1];
+  const hasCountryAtEnd = isCountrySegment(lastPart);
 
-  if (isCountry) {
+  if (hasCountryAtEnd) {
     if (rawParts.length >= 2) {
       // Lấy phần tử đứng ngay trước quốc gia
       provinceSegment = rawParts[rawParts.length - 2];
@@ -213,23 +236,29 @@ function extractProvinceFromAddress(addressStr) {
     }
   }
 
-  // Loại bỏ các con số (như mã bưu điện 560000, 70000, ...) và khoảng trắng thừa
+  // Tự động lọc bỏ số bưu chính dù nằm ở đầu ("560000 Đà Nẵng"), ở cuối ("Đà Nẵng 560000") hay ở giữa
   provinceSegment = provinceSegment.replace(/\d+/g, '').trim();
+
+  // Trường hợp chuỗi địa chỉ không dùng dấu phẩy nhưng có đuôi Vietnam ở cuối
+  if (!provinceSegment && hasCountryAtEnd && rawParts.length === 1) {
+    provinceSegment = rawParts[0].replace(/\s*(viet\s*nam|việt\s*nam|viêt\s*nam|vietnam|vn)$/i, '').replace(/\d+/g, '').trim();
+  }
 
   return provinceSegment;
 }
 
 function normalizeProvinceName(nameStr) {
   if (!nameStr) return '';
-  return String(nameStr)
-    .toLowerCase()
-    .replace(/^(thành phố|tỉnh|tp\.?)\s+/i, '')
+  return removeVietnameseTones(nameStr)
+    .replace(/^(thanh pho|tinh|tp\.?)\s+/i, '')
     .trim();
 }
 
 /**
  * So khớp địa chỉ cột Address với một tỉnh thành được chọn
- * Chỉ so sánh phần tỉnh thành được trích xuất (KHÔNG xét tên khách sạn, phường xã, đường phố)
+ * - Chỉ tập trung vào phần tỉnh thành được trích xuất từ cột Address
+ * - Tự động nhận diện chữ thường, không dấu (Da Nang = Đà Nẵng, Viet Nam = Việt Nam)
+ * - Lọc bỏ số bưu chính ở đầu hoặc cuối
  */
 function isAddressMatchingProvince(addressStr, targetProvinceName) {
   if (!addressStr || !targetProvinceName) return false;
@@ -237,27 +266,30 @@ function isAddressMatchingProvince(addressStr, targetProvinceName) {
   const provinceSegment = extractProvinceFromAddress(addressStr);
   if (!provinceSegment) return false;
 
-  const cleanSeg = normalizeProvinceName(provinceSegment);
+  const cleanSegNoTones = normalizeProvinceName(provinceSegment);
   const pDef = (typeof PROVINCES_63 !== 'undefined') ? PROVINCES_63.find(p => p.name === targetProvinceName) : null;
-  const cleanTargetName = pDef ? normalizeProvinceName(pDef.name) : normalizeProvinceName(targetProvinceName);
+  const targetCleanNoTones = normalizeProvinceName(pDef ? pDef.name : targetProvinceName);
 
-  // 1. So khớp với tên tỉnh chính (hoặc dạng rút gọn "tỉnh X", "thành phố X")
-  if (cleanSeg === cleanTargetName || cleanSeg.includes(cleanTargetName) || cleanTargetName.includes(cleanSeg)) {
+  // 1. So khớp trực tiếp (không phân biệt hoa/thường, không dấu/có dấu)
+  if (cleanSegNoTones === targetCleanNoTones || cleanSegNoTones.includes(targetCleanNoTones) || targetCleanNoTones.includes(cleanSegNoTones)) {
     return true;
   }
 
-  // 2. So khớp các tên gọi thông dụng / bí danh đặc thù của tỉnh thành
+  // 2. So khớp các tên gọi thông dụng / bí danh đặc thù của các tỉnh thành (không dấu)
   const specialProvinceAliases = {
-    "TP. Hồ Chí Minh": ["hồ chí minh", "ho chi minh", "tp.hcm", "tphcm", "sài gòn", "sai gon", "hcm"],
-    "Bà Rịa - Vũng Tàu": ["bà rịa", "ba ria", "vũng tàu", "vung tau", "bà rịa - vũng tàu"],
-    "Thừa Thiên Huế": ["thừa thiên huế", "thua thien hue", "huế", "hue"],
-    "Khánh Hòa": ["khánh hòa", "khanh hoa", "nha trang"],
-    "Kiên Giang": ["kiên giang", "kien giang", "phú quốc", "phu quoc"],
-    "Lâm Đồng": ["lâm đồng", "lam dong", "đà lạt", "da lat"]
+    "TP. Hồ Chí Minh": ["ho chi minh", "tp.hcm", "tphcm", "sai gon", "hcm"],
+    "Bà Rịa - Vũng Tàu": ["ba ria", "vung tau", "ba ria - vung tau"],
+    "Thừa Thiên Huế": ["thua thien hue", "hue"],
+    "Khánh Hòa": ["khanh hoa", "nha trang"],
+    "Kiên Giang": ["kien giang", "phu quoc"],
+    "Lâm Đồng": ["lam dong", "da lat"]
   };
 
   const aliases = specialProvinceAliases[targetProvinceName];
-  if (aliases && aliases.some(a => cleanSeg === a || cleanSeg.includes(a))) {
+  if (aliases && aliases.some(a => {
+    const normA = removeVietnameseTones(a);
+    return cleanSegNoTones === normA || cleanSegNoTones.includes(normA);
+  })) {
     return true;
   }
 
