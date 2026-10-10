@@ -274,6 +274,7 @@ function filterProvinceCheckboxList() {
 }
 
 function onProvinceCheckboxChange(event) {
+  clearForceVisibleFlags();
   const pName = event.target.value;
   if (event.target.checked) {
     selectedProvinces.add(pName);
@@ -285,6 +286,7 @@ function onProvinceCheckboxChange(event) {
 }
 
 function selectAllProvinces(select) {
+  clearForceVisibleFlags();
   const checkboxes = document.querySelectorAll('#provinceCheckboxList input[type="checkbox"]');
   selectedProvinces.clear();
   checkboxes.forEach(cb => {
@@ -341,6 +343,21 @@ function populateDropdownFilters() {
 
   catSelect.innerHTML = '<option value="">-- Loại hình Category --</option>' + 
     Array.from(cats).sort().map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
+}
+
+// ========================================================
+// HÀM DỌN DẸP CỜ KHÔI PHỤC KHI NGƯỜI DÙNG CHỦ ĐỘNG LỌC BẢNG
+// ========================================================
+function clearForceVisibleFlags() {
+  if (hotelDataset && hotelDataset.length > 0) {
+    hotelDataset.forEach(item => {
+      if (item._forceVisible) delete item._forceVisible;
+    });
+  }
+}
+
+function onDropdownFilterChange() {
+  applyFilters();
 }
 
 function setFilter(filterType) {

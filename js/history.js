@@ -219,7 +219,7 @@ function toggleProvinceSubmenu(e) {
     submenu.style.display = isProvinceSubmenuExpanded ? 'block' : 'none';
   }
   if (btn) {
-    const totalProv = Object.keys(lastComputedProvinceCounts).length;
+    const totalProv = Object.keys(lastComputedProvinceCounts).filter(p => (lastComputedProvinceCounts[p] || 0) > 0).length;
     btn.innerHTML = `${isProvinceSubmenuExpanded ? '▼' : '▶'} ${totalProv} tỉnh`;
   }
 }
@@ -229,7 +229,7 @@ function renderProvinceSubmenuList() {
   if (!listContainer) return;
 
   const prevScroll = listContainer.scrollTop;
-  const allProvinces = Object.keys(lastComputedProvinceCounts);
+  const allProvinces = Object.keys(lastComputedProvinceCounts).filter(p => (lastComputedProvinceCounts[p] || 0) > 0);
   let filtered = allProvinces;
   if (provinceSearchFilterQuery) {
     filtered = allProvinces.filter(p => p.toLowerCase().includes(provinceSearchFilterQuery));
@@ -243,7 +243,8 @@ function renderProvinceSubmenuList() {
   const sorted = filtered.sort((a, b) => (lastComputedProvinceCounts[b] || 0) - (lastComputedProvinceCounts[a] || 0));
 
   listContainer.innerHTML = sorted.map((prov, idx) => {
-    const isChecked = (selectedHistoryProvinces === null) || selectedHistoryProvinces.has(prov);
+    const isParentActive = selectedHistoryReasons ? selectedHistoryReasons.has('Khác tỉnh thành') : true;
+    const isChecked = isParentActive && ((selectedHistoryProvinces === null) || selectedHistoryProvinces.has(prov));
     const count = (lastComputedProvinceCounts[prov] || 0).toLocaleString();
     const safeProvId = `chkProv_${idx}_${encodeURIComponent(prov).replace(/%/g, '_')}`;
 
@@ -270,9 +271,9 @@ function toggleProvinceFilter(prov, isChecked, event) {
   if (event) {
     event.stopPropagation();
   }
-  const allProvinces = Object.keys(lastComputedProvinceCounts);
+  const validProvinces = Object.keys(lastComputedProvinceCounts).filter(p => (lastComputedProvinceCounts[p] || 0) > 0);
   if (selectedHistoryProvinces === null) {
-    selectedHistoryProvinces = new Set(allProvinces);
+    selectedHistoryProvinces = new Set(validProvinces);
   }
 
   if (isChecked) {
@@ -284,7 +285,12 @@ function toggleProvinceFilter(prov, isChecked, event) {
   if (!selectedHistoryReasons) {
     selectedHistoryReasons = new Set(Object.keys(lastComputedReasonCounts));
   }
-  selectedHistoryReasons.add('Khác tỉnh thành');
+
+  if (selectedHistoryProvinces.size === 0) {
+    selectedHistoryReasons.delete('Khác tỉnh thành');
+  } else {
+    selectedHistoryReasons.add('Khác tỉnh thành');
+  }
 
   renderFilterHistoryTable();
 }
@@ -294,8 +300,8 @@ function selectAllHistoryProvinces(e) {
     e.stopPropagation();
     e.preventDefault();
   }
-  const allProvinces = Object.keys(lastComputedProvinceCounts);
-  selectedHistoryProvinces = new Set(allProvinces);
+  const validProvinces = Object.keys(lastComputedProvinceCounts).filter(p => (lastComputedProvinceCounts[p] || 0) > 0);
+  selectedHistoryProvinces = new Set(validProvinces);
   if (!selectedHistoryReasons) {
     selectedHistoryReasons = new Set(Object.keys(lastComputedReasonCounts));
   }
@@ -312,7 +318,7 @@ function deselectAllHistoryProvinces(e) {
   if (!selectedHistoryReasons) {
     selectedHistoryReasons = new Set(Object.keys(lastComputedReasonCounts));
   }
-  selectedHistoryReasons.add('Khác tỉnh thành');
+  selectedHistoryReasons.delete('Khác tỉnh thành');
   renderFilterHistoryTable();
 }
 
@@ -332,17 +338,29 @@ function updateReasonDropdownUI(reasonCounts, provinceCounts) {
   const selectedCount = allKeys.filter(k => selectedHistoryReasons.has(k)).length;
   const totalKeys = allKeys.length;
 
-  const totalProvinces = Object.keys(lastComputedProvinceCounts).length;
-  const selProvincesCount = (selectedHistoryProvinces === null) 
-    ? totalProvinces 
-    : (selectedHistoryReasons.has('Khác tỉnh thành') ? selectedHistoryProvinces.size : 0);
+  const validProvinces = Object.keys(lastComputedProvinceCounts).filter(p => (lastComputedProvinceCounts[p] || 0) > 0);
+  const totalProvinces = validProvinces.length;
+
+  // Dọn dẹp các tỉnh không còn dữ liệu trong selectedHistoryProvinces (nếu có)
+  if (selectedHistoryProvinces !== null && selectedHistoryProvinces.size > 0) {
+    Array.from(selectedHistoryProvinces).forEach(p => {
+      if (!lastComputedProvinceCounts[p] || lastComputedProvinceCounts[p] <= 0) {
+        selectedHistoryProvinces.delete(p);
+      }
+    });
+  }
+
+  const isReasonActive = selectedHistoryReasons.has('Khác tỉnh thành');
+  const selProvincesCount = !isReasonActive 
+    ? 0 
+    : (selectedHistoryProvinces === null ? totalProvinces : selectedHistoryProvinces.size);
 
   if (btnText) {
-    if (totalKeys === 0) {
-      btnText.textContent = '🏷️ Nguyên nhân: Trống ▾';
+    if (totalKeys === 0 || selectedCount === 0) {
+      btnText.textContent = `🏷️ Nguyên nhân: 0/${totalKeys} ▾`;
     } else if (selectedCount === totalKeys && (selectedHistoryProvinces === null || selProvincesCount === totalProvinces)) {
       btnText.textContent = `🏷️ Nguyên nhân: Tất cả (${totalKeys}) ▾`;
-    } else if (totalProvinces > 0 && selectedCount === 1 && selectedHistoryReasons.has('Khác tỉnh thành') && selProvincesCount < totalProvinces) {
+    } else if (totalProvinces > 0 && selectedCount === 1 && isReasonActive && selProvincesCount < totalProvinces) {
       btnText.textContent = `🏷️ Nguyên nhân: ${selProvincesCount}/${totalProvinces} tỉnh ▾`;
     } else {
       btnText.textContent = `🏷️ Nguyên nhân: ${selectedCount}/${totalKeys} ▾`;
@@ -353,16 +371,22 @@ function updateReasonDropdownUI(reasonCounts, provinceCounts) {
     let totalLines = 0;
     allKeys.forEach(k => {
       if (selectedHistoryReasons.has(k)) {
-        if (k === 'Khác tỉnh thành' && selectedHistoryProvinces !== null) {
-          selectedHistoryProvinces.forEach(p => {
-            totalLines += (lastComputedProvinceCounts[p] || 0);
-          });
+        if (k === 'Khác tỉnh thành') {
+          if (selectedHistoryProvinces !== null) {
+            selectedHistoryProvinces.forEach(p => {
+              totalLines += (lastComputedProvinceCounts[p] || 0);
+            });
+          } else {
+            totalLines += (reasonCounts[k] || 0);
+          }
         } else {
           totalLines += (reasonCounts[k] || 0);
         }
       }
     });
-    if (totalProvinces > 0 && selectedHistoryReasons.has('Khác tỉnh thành') && selProvincesCount < totalProvinces) {
+    if (selectedCount === 0) {
+      summaryText.innerHTML = `Đang chọn: <strong>0/${totalKeys}</strong> lý do (<strong>0</strong> dòng)`;
+    } else if (totalProvinces > 0 && selectedCount === 1 && isReasonActive && selProvincesCount < totalProvinces) {
       summaryText.innerHTML = `Đang chọn: <strong>${selProvincesCount}/${totalProvinces}</strong> tỉnh (<strong>${totalLines.toLocaleString()}</strong> dòng)`;
     } else {
       summaryText.innerHTML = `Đang chọn: <strong>${selectedCount}/${totalKeys}</strong> lý do (<strong>${totalLines.toLocaleString()}</strong> dòng)`;
@@ -448,33 +472,39 @@ function updateReasonDropdownUI(reasonCounts, provinceCounts) {
       renderProvinceSubmenuList();
     }
   } else {
-    // Đã có DOM: đồng bộ checked trạng thái để không làm mất vị trí cuộn
-    container.querySelectorAll('input[data-reason]').forEach(cb => {
-      const k = cb.dataset.reason;
-      cb.checked = selectedHistoryReasons.has(k);
+    // Đã có DOM: cập nhật số lượng dòng và trạng thái checkbox cho từng nguyên nhân
+    container.querySelectorAll('.history-reason-item').forEach(itemEl => {
+      const cb = itemEl.querySelector('input[data-reason]');
+      if (cb) {
+        const k = cb.dataset.reason;
+        if (k !== 'Khác tỉnh thành') {
+          cb.checked = selectedHistoryReasons.has(k);
+        }
+        const countBadge = itemEl.querySelector('.history-reason-count-badge');
+        if (countBadge) {
+          countBadge.textContent = `${(reasonCounts[k] || 0).toLocaleString()} dòng`;
+        }
+      }
     });
 
-    const subList = document.getElementById('historyProvinceSubList');
-    if (subList) {
-      subList.querySelectorAll('input[data-prov]').forEach(cb => {
-        const prov = cb.dataset.prov;
-        cb.checked = (selectedHistoryProvinces === null) || selectedHistoryProvinces.has(prov);
-      });
+    // Luôn cập nhật lại danh sách tỉnh trong submenu để hiển thị số lượng mới nhất
+    if (totalProvinces > 0) {
+      renderProvinceSubmenuList();
     }
   }
 
-  // Cập nhật trạng thái indeterminate của checkbox cha "Khác tỉnh thành"
+  // Cập nhật trạng thái indeterminate & checked của checkbox cha "Khác tỉnh thành"
   if (totalProvinces > 0) {
     const parentCb = container.querySelector('input[data-reason="Khác tỉnh thành"]');
     if (parentCb) {
-      if (selProvincesCount > 0 && selProvincesCount < totalProvinces) {
-        parentCb.indeterminate = true;
+      if (!isReasonActive || selProvincesCount === 0) {
+        parentCb.indeterminate = false;
         parentCb.checked = false;
       } else if (selProvincesCount === totalProvinces) {
         parentCb.indeterminate = false;
         parentCb.checked = true;
       } else {
-        parentCb.indeterminate = false;
+        parentCb.indeterminate = true;
         parentCb.checked = false;
       }
     }
@@ -497,7 +527,8 @@ function toggleReasonFilter(key, isChecked, e) {
   if (isChecked) {
     selectedHistoryReasons.add(key);
     if (key === 'Khác tỉnh thành') {
-      selectedHistoryProvinces = null;
+      const validProvinces = Object.keys(lastComputedProvinceCounts).filter(p => (lastComputedProvinceCounts[p] || 0) > 0);
+      selectedHistoryProvinces = new Set(validProvinces);
     }
   } else {
     selectedHistoryReasons.delete(key);
@@ -761,7 +792,7 @@ function restoreHistoryItem(id) {
   if (idx !== -1) {
     const entry = filterHistoryList[idx];
     const restoredItem = entry.item;
-    delete restoredItem._forceVisible;
+    restoredItem._forceVisible = true;
 
     // Đưa lại vào hotelDataset
     hotelDataset.push(restoredItem);
@@ -834,7 +865,7 @@ function restoreAllHistoryItems() {
   // Khôi phục các dòng từ filterHistoryList
   const toRestoreFromHist = targetList.filter(t => !t.id.startsWith('tbl_'));
   toRestoreFromHist.forEach(entry => {
-    delete entry.item._forceVisible;
+    entry.item._forceVisible = true;
     hotelDataset.push(entry.item);
     const idx = filterHistoryList.findIndex(h => h.id === entry.id);
     if (idx !== -1) filterHistoryList.splice(idx, 1);
@@ -850,13 +881,17 @@ function restoreAllHistoryItems() {
     }
   });
 
+  // Reset bộ lọc trong modal để tự động chuyển sang hiển thị các dữ liệu còn lại
+  selectedHistoryReasons = null;
+  selectedHistoryProvinces = null;
+  lastRenderedDropdownTab = null;
+
   // Áp dụng lại toàn bộ hệ thống
   analyzeAndCheckDuplicates();
   evaluatePassiveProtectionOnDataset();
   evaluateSmartFiltersOnDataset();
   populateDropdownFilters();
   applyFilters();
-  lastRenderedDropdownTab = null;
   renderFilterHistoryTable();
   updateFilterHistoryButtons();
 
@@ -895,9 +930,13 @@ function clearAllHistoryItems() {
     }
   });
 
+  // Reset bộ lọc trong modal để tự động hiển thị dữ liệu còn lại
+  selectedHistoryReasons = null;
+  selectedHistoryProvinces = null;
+  lastRenderedDropdownTab = null;
+
   applyFilters();
   updateGeneralStats();
-  lastRenderedDropdownTab = null;
   renderFilterHistoryTable();
   updateFilterHistoryButtons();
 
