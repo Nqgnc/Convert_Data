@@ -523,6 +523,37 @@ function resetSortOrder() {
 
 
 // ========================================================
+// GHIM CÁC DÒNG CÓ KHIÊN BẢO VỆ KHI LỌC BẢNG (IMMUNITY PIN)
+// ========================================================
+function updateProtectPinUI() {
+  const statusText = document.getElementById('protectPinStatusText');
+  const btn = document.getElementById('btnToggleProtectPin');
+  if (statusText) {
+    statusText.textContent = isProtectedPinned ? 'BẬT' : 'TẮT';
+    statusText.style.color = isProtectedPinned ? '#10b981' : '#ef4444';
+  }
+  if (btn) {
+    btn.title = isProtectedPinned
+      ? 'Đang BẬT: Các cơ sở có khiên bảo vệ 🛡️ luôn được ghim hiển thị trên bảng, không bị bộ lọc ẩn. Nhấp để tắt.'
+      : 'Đang TẮT: Các cơ sở có khiên bảo vệ sẽ tuân theo bộ lọc tỉnh/nhân viên để xem riêng từng nhóm. Nhấp để bật ghim.';
+  }
+}
+
+function toggleProtectPinMode() {
+  isProtectedPinned = !isProtectedPinned;
+  try {
+    localStorage.setItem('protect_pin_mode', String(isProtectedPinned));
+  } catch (e) {}
+  updateProtectPinUI();
+  applyFilters();
+  if (isProtectedPinned) {
+    showToast('Đã BẬT ghim: Toàn bộ cơ sở có khiên bảo vệ 🛡️ sẽ luôn hiển thị trên bảng!', 'success');
+  } else {
+    showToast('Đã TẮT ghim: Bảng hiển thị theo bộ lọc tỉnh/nhân viên đã chọn.', 'info');
+  }
+}
+
+// ========================================================
 // ÁP DỤNG TẤT CẢ BỘ LỌC (SMART KEYWORDS + TỈNH THÀNH + PILLS)
 // ========================================================
 function applyFilters() {
@@ -543,6 +574,12 @@ function applyFilters() {
   displayedDataset = hotelDataset.filter(item => {
     // Nếu dòng này được chỉ định khôi phục hiển thị trực tiếp từ lịch sử
     if (item._forceVisible) return true;
+
+    // NGUYÊN TẮC BẢO VỆ: Nếu bật chế độ ghim bảo vệ, dòng có khiên LUÔN LUÔN được giữ lại hiển thị
+    const isProtected = !!(item.isPassiveProtected || item.isSmartProtected);
+    if (isProtectedPinned && isProtected) {
+      return true;
+    }
 
     // Smart Filter mode: "keep_only"
     if (hasSmartKeywordActive && smartFilterMode === 'keep_only') {

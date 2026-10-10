@@ -147,7 +147,7 @@ function renderTable() {
     `;
   }
 
-  headerHtml += `<th style="width: 80px; min-width: 80px; text-align: center;">Thao tác</th></tr>`;
+  headerHtml += `<th style="width: 125px; min-width: 125px; text-align: center;">Thao tác</th></tr>`;
   thead.innerHTML = headerHtml;
 
   const totalRows = displayedDataset.length;
@@ -292,10 +292,15 @@ function renderTable() {
     }
 
     rowHtml += `
-      <td style="text-align: center;">
-        <button class="btn-view-row" onclick="openRowDetail(${row.id})" title="Xem đầy đủ 26 trường">
-          👁️ Xem
-        </button>
+      <td style="text-align: center; white-space: nowrap;">
+        <div style="display: inline-flex; gap: 5px; justify-content: center; align-items: center;">
+          <button type="button" class="btn-view-row" onclick="openRowDetail(${row.id})" title="Xem đầy đủ 26 trường">
+            👁️ Xem
+          </button>
+          <button type="button" class="btn-delete-row" onclick="deleteTableRow(${row.id})" title="Xóa dòng này khỏi bảng dữ liệu">
+            🗑️ Xóa
+          </button>
+        </div>
       </td>
     </tr>`;
 
@@ -437,6 +442,58 @@ function openRowDetail(rowId) {
 
 function closeDetailModal() {
   document.getElementById('detailModal').classList.remove('open');
+}
+
+// ========================================================
+// XÓA TỪNG DÒNG TRỰC TIẾP TRÊN BẢNG CHÍNH
+// ========================================================
+function deleteTableRow(rowId) {
+  const itemIndex = hotelDataset.findIndex(i => i.id === rowId);
+  if (itemIndex === -1) {
+    showToast('Không tìm thấy dòng dữ liệu cần xóa!', 'warning');
+    return;
+  }
+
+  const targetItem = hotelDataset[itemIndex];
+  const hotelName = (targetItem.cells && targetItem.cells[0]) ? targetItem.cells[0] : 'Cơ sở này';
+
+  let confirmMsg = `Bạn có chắc chắn muốn xóa cơ sở "${hotelName}" khỏi bảng?`;
+  if (targetItem.isPassiveProtected || targetItem.isSmartProtected) {
+    confirmMsg = `⚠️ LƯU Ý: Cơ sở "${hotelName}" đang có KHIÊN BẢO VỆ 🛡️.\n\nBạn có chắc chắn muốn chủ động xóa cơ sở này khỏi bảng?`;
+  }
+  if (!confirm(confirmMsg)) return;
+
+  // Ghi nhận vào Lịch sử lọc (filterHistoryList) để có thể xem lại và khôi phục
+  filterHistoryList.push({
+    id: 'hist_' + Date.now() + '_' + Math.random().toString(36).substr(2, 7),
+    item: JSON.parse(JSON.stringify(targetItem)),
+    sourceType: 'table',
+    reason: 'Xóa thủ công tại bảng',
+    timestamp: new Date().toLocaleTimeString('vi-VN')
+  });
+
+  // Xóa khỏi hotelDataset
+  hotelDataset.splice(itemIndex, 1);
+
+  // Xóa khỏi originalDatasetSnapshot nếu có
+  if (originalDatasetSnapshot && Array.isArray(originalDatasetSnapshot)) {
+    const origIdx = originalDatasetSnapshot.findIndex(i => i.id === rowId);
+    if (origIdx !== -1) originalDatasetSnapshot.splice(origIdx, 1);
+  }
+
+  // Đồng bộ toàn bộ dữ liệu & thống kê
+  analyzeAndCheckDuplicates();
+  evaluatePassiveProtectionOnDataset();
+  evaluateSmartFiltersOnDataset();
+  populateDropdownFilters();
+  applyFilters();
+  updateGeneralStats();
+  updateDupUIStats();
+  if (typeof updateFilterHistoryButtons === 'function') {
+    updateFilterHistoryButtons();
+  }
+
+  showToast(`Đã xóa cơ sở "${hotelName}". Bạn có thể xem và khôi phục trong Lịch sử lọc.`, 'info');
 }
 
 
