@@ -29,9 +29,26 @@ let dupStats = { total: 0, name: 0, phone: 0, email: 0, mode: 'file' };
 
 // FILTER HISTORY STATE
 let filterHistoryList = [];
+let isHistoryStickyEnabled = true;
+try {
+  const savedHistorySticky = localStorage.getItem('history_sticky_name');
+  if (savedHistorySticky !== null) {
+    isHistoryStickyEnabled = savedHistorySticky === 'true';
+  }
+} catch (e) { }
 
 // INDEXED DB STATE
 let dbInstance = null;
 
 // MULTI FILE MERGE STATE
 let mergeFilesArray = [];
+
+// PROTECTED RECORDS PINNING STATE (Mặc định BẬT: Ghim các dòng bảo vệ luôn hiển thị trên bảng)
+let isProtectedPinned = true;
+try {
+  const savedPin = localStorage.getItem('protect_pin_mode');
+  if (savedPin !== null) {
+    isProtectedPinned = savedPin === 'true';
+  }
+} catch (e) {}
+

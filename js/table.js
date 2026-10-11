@@ -329,10 +329,10 @@ function renderTable() {
     rowHtml += `
       <td style="text-align: center; white-space: nowrap;">
         <div style="display: inline-flex; align-items: center; justify-content: center; gap: 6px;">
-          <button class="btn-view-row" onclick="openRowDetail(${row.id})" title="Xem đầy đủ 26 trường">
+          <button type="button" class="btn-view-row" onclick="openRowDetail(${row.id})" title="Xem đầy đủ 26 trường">
             👁️ Xem
           </button>
-          <button class="btn-delete-row" onclick="deleteSingleRow(${row.id})" title="Chủ động xóa dữ liệu nhà cung cấp này">
+          <button type="button" class="btn-delete-row" onclick="deleteSingleRow(${row.id})" title="Chủ động xóa dữ liệu nhà cung cấp này">
             🗑️ Xóa
           </button>
         </div>
@@ -487,7 +487,10 @@ let pendingDeleteRowId = null;
 
 function deleteSingleRow(rowId) {
   const item = hotelDataset.find(r => r.id === rowId);
-  if (!item) return;
+  if (!item) {
+    showToast('Không tìm thấy dòng dữ liệu cần xóa!', 'warning');
+    return;
+  }
 
   pendingDeleteRowId = rowId;
 
@@ -530,6 +533,9 @@ function deleteSingleRow(rowId) {
   if (modal) modal.classList.add('open');
 }
 
+// Alias tương thích với Ngot_Huy
+const deleteTableRow = deleteSingleRow;
+
 function closeConfirmDeleteModal() {
   const modal = document.getElementById('confirmDeleteRowModal');
   if (modal) modal.classList.remove('open');
@@ -567,6 +573,10 @@ function executeDeleteSingleRow() {
   // Xóa khỏi bảng dữ liệu chính (hotelDataset)
   hotelDataset.splice(itemIndex, 1);
 
+  if (typeof lastRenderedDropdownTab !== 'undefined') {
+    lastRenderedDropdownTab = null;
+  }
+
   closeConfirmDeleteModal();
 
   // Đánh giá lại toàn bộ và cập nhật giao diện
@@ -582,8 +592,6 @@ function executeDeleteSingleRow() {
   const hotelName = targetItem.cells[0] || 'Cơ sở';
   showToast(`Đã xóa chủ động cơ sở: "${hotelName}"`, 'success');
 }
-
-
 
 // ========================================================
 // XÓA TRẮNG DỮ LIỆU HIỆN TẠI

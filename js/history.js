@@ -4,30 +4,54 @@
  */
 
 let currentHistorySource = 'all'; // 'all' | 'dup' | 'smart' | 'table'
-let isHistoryStickyEnabled = true;
+let selectedHistoryReasons = null; // null = chọn tất cả; hoặc Set các lý do được chọn
+let lastComputedReasonCounts = {};
+let selectedHistoryProvinces = null; // null = chọn tất cả tỉnh; hoặc Set các tỉnh được chọn
+let lastComputedProvinceCounts = {};
+let isProvinceSubmenuExpanded = false;
+let provinceSearchFilterQuery = '';
+let currentHistoryFilteredItems = []; // Lưu danh sách các dòng đang hiển thị thực tế sau khi lọc
+let lastRenderedDropdownTab = null;
+let lastRenderedDropdownKeys = '';
+let lastRenderedTotalProvinces = -1;
 
-function toggleHistoryStickyMode() {
-  isHistoryStickyEnabled = !isHistoryStickyEnabled;
-  const container = document.getElementById('historyTableContainer');
-  const btn = document.getElementById('btnHistoryStickyToggle');
+const REASON_METADATA = {
+  'Trùng tên': { label: 'Trùng tên', icon: '🏷️' },
+  'Trùng SĐT': { label: 'Trùng Số điện thoại', icon: '📞' },
+  'Trùng Email': { label: 'Trùng Email', icon: '✉️' },
+  'Trùng lặp': { label: 'Trùng lặp khác', icon: '📑' },
+  'Khác tỉnh thành': { label: 'Khác tỉnh thành', icon: '📍' },
+  'Từ khóa Smart Filter': { label: 'Từ khóa (Smart Filter)', icon: '🔍' },
+  'Khác phân loại': { label: 'Khác phân loại', icon: '📂' },
+  'Khác NV gọi': { label: 'Khác NV gọi', icon: '👤' },
+  'Không khớp tab': { label: 'Không khớp tab', icon: '📑' },
+  'Không khớp tìm kiếm': { label: 'Không khớp tìm kiếm', icon: '🔎' },
+  'Ẩn bởi bộ lọc': { label: 'Ẩn bởi bộ lọc', icon: '⚡' },
+  'Xóa thủ công tại bảng': { label: 'Xóa chủ động / tại bảng', icon: '🗑️' },
+  'Khác': { label: 'Nguyên nhân khác', icon: '⚙️' }
+};
 
-  if (container) {
-    container.classList.toggle('table-sticky', isHistoryStickyEnabled);
-  }
+function getHistoryReasonKey(reason) {
+  const r = String(reason || '').trim();
+  if (r.includes('Trùng tên')) return 'Trùng tên';
+  if (r.includes('Trùng SĐT')) return 'Trùng SĐT';
+  if (r.includes('Trùng Email')) return 'Trùng Email';
+  if (r.includes('Trùng lặp')) return 'Trùng lặp';
+  if (r.includes('tỉnh thành')) return 'Khác tỉnh thành';
+  if (r.includes('từ khóa') || r.includes('cảnh báo')) return 'Từ khóa Smart Filter';
+  if (r.includes('phân loại')) return 'Khác phân loại';
+  if (r.includes('NV gọi')) return 'Khác NV gọi';
+  if (r.includes('Không khớp tab')) return 'Không khớp tab';
+  if (r.includes('tìm kiếm')) return 'Không khớp tìm kiếm';
+  if (r.includes('Ẩn bởi bộ lọc')) return 'Ẩn bởi bộ lọc';
+  if (r.includes('Xóa thủ công') || r.includes('Xóa tại bảng') || r.includes('Xóa chủ động')) return 'Xóa thủ công tại bảng';
+  return r || 'Khác';
+}
 
-  if (btn) {
-    if (isHistoryStickyEnabled) {
-      btn.textContent = '📌 Ghim cột Tên: BẬT';
-      btn.classList.remove('btn-danger');
-      btn.classList.add('btn-subtle');
-      showToast('Đã BẬT ghim cố định cột Tên trong bảng lịch sử', 'info');
-    } else {
-      btn.textContent = '🔓 Ghim cột Tên: TẮT';
-      btn.classList.remove('btn-subtle');
-      btn.classList.add('btn-danger');
-      showToast('Đã TẮT ghim cột Tên. Bạn có thể cuộn ngang bảng tự do', 'info');
-    }
-  }
+function extractProvinceFromReason(reason) {
+  const m = String(reason || '').match(/Khác tỉnh thành \((.+?)\)/i);
+  if (m && m[1]) return m[1].trim();
+  return 'Khác / Không rõ';
 }
 
 // ========================================================
@@ -94,27 +118,457 @@ function updateFilterHistoryButtons() {
       : 'Chưa có dữ liệu bị xóa từ Bộ lọc thông minh';
   }
 
-  // Khối tương tác với bảng: Chỉ tương tác khi có sự biến đổi về số lượng dữ liệu (như lọc địa chỉ, phân loại, tìm kiếm) hoặc có dữ liệu bị xóa chủ động
-  const hasTableDeleted = filterHistoryList.some(h => h.sourceType === 'table');
-  const isTableReduced = (hotelDataset.length > 0 && displayedDataset.length < hotelDataset.length);
-  const tableDeletedCount = filterHistoryList.filter(h => h.sourceType === 'table').length;
-  const hiddenCount = (hotelDataset.length > 0 ? hotelDataset.length - displayedDataset.length : 0) + tableDeletedCount;
-  const canInteractTable = isTableReduced || hasTableDeleted;
-
+  // Khối tương tác với bảng: Hiển thị số lượng dữ liệu bị ẩn bởi bộ lọc HOẶC xóa chủ động tại bảng
+  const manualTableCount = filterHistoryList.filter(h => h.sourceType === 'table').length;
+  const hiddenTableCount = Math.max(0, hotelDataset.length - displayedDataset.length);
+  const totalTableHistoryCount = hiddenTableCount + manualTableCount;
+  const isTableReduced = (hotelDataset.length > 0 && hiddenTableCount > 0) || manualTableCount > 0;
   const countSpan = document.getElementById('historyTableCount');
   if (countSpan) {
-    countSpan.textContent = hiddenCount > 0 ? hiddenCount.toLocaleString() : '0';
+    countSpan.textContent = totalTableHistoryCount > 0 ? totalTableHistoryCount.toLocaleString() : '0';
   }
 
   if (btnTable) {
-    btnTable.disabled = !canInteractTable;
-    btnTable.style.opacity = canInteractTable ? '1' : '0.45';
-    btnTable.style.cursor = canInteractTable ? 'pointer' : 'not-allowed';
-    btnTable.title = canInteractTable
-      ? `Xem danh sách ${hiddenCount} dữ liệu bị ẩn/loại bỏ bởi bộ lọc bảng hoặc xóa chủ động`
+    btnTable.disabled = !isTableReduced;
+    btnTable.style.opacity = isTableReduced ? '1' : '0.45';
+    btnTable.style.cursor = isTableReduced ? 'pointer' : 'not-allowed';
+    btnTable.title = isTableReduced
+      ? `Xem danh sách ${totalTableHistoryCount} dữ liệu đang bị ẩn/loại bỏ bởi bộ lọc hoặc xóa chủ động`
       : 'Không có dữ liệu bị ẩn/lọc trên bảng';
   }
 }
+
+// ========================================================
+// 2.5. GHIM CỐ ĐỊNH CỘT TÊN TRONG LỊCH SỬ LỌC (STICKY MODE)
+// ========================================================
+function updateHistoryStickyUI() {
+  const container = document.getElementById('historyTableContainer');
+  const btn = document.getElementById('historyStickyToggleBtn');
+  const pinHeader = document.getElementById('historyPinIcon');
+
+  if (container) {
+    if (isHistoryStickyEnabled) {
+      container.classList.add('table-sticky');
+    } else {
+      container.classList.remove('table-sticky');
+    }
+  }
+
+  if (btn) {
+    if (isHistoryStickyEnabled) {
+      btn.innerHTML = '📌 Cố định tên: <strong style="color: #10b981;">BẬT</strong>';
+      btn.title = 'Đang cố định cột Tên khách sạn khi cuộn ngang. Nhấp để tắt cố định';
+      btn.classList.remove('btn-danger');
+      btn.classList.add('btn-subtle');
+    } else {
+      btn.innerHTML = '🔓 Cố định tên: <strong style="color: #ef4444;">TẮT</strong>';
+      btn.title = 'Đang không cố định cột Tên khách sạn khi cuộn ngang. Nhấp để bật cố định';
+      btn.classList.remove('btn-subtle');
+      btn.classList.add('btn-danger');
+    }
+  }
+
+  if (pinHeader) {
+    pinHeader.textContent = isHistoryStickyEnabled ? '📌' : '🔓';
+    pinHeader.title = isHistoryStickyEnabled
+      ? 'Đang cố định cột Tên (Nhấp để tắt cố định)'
+      : 'Không cố định cột Tên (Nhấp để bật cố định)';
+  }
+}
+
+function toggleHistoryStickyMode() {
+  isHistoryStickyEnabled = !isHistoryStickyEnabled;
+  try {
+    localStorage.setItem('history_sticky_name', String(isHistoryStickyEnabled));
+  } catch (e) {}
+
+  updateHistoryStickyUI();
+
+  if (isHistoryStickyEnabled) {
+    showToast('Đã BẬT ghim cố định cột Tên khách sạn trong Lịch sử lọc', 'info');
+  } else {
+    showToast('Đã TẮT cố định cột Tên. Bạn có thể cuộn toàn bộ bảng tự do', 'info');
+  }
+}
+
+// ========================================================
+// 2.6. DROPDOWN TỔNG HỢP VÀ LỌC NGUYÊN NHÂN BỊ LOẠI BỎ
+// ========================================================
+function toggleHistoryReasonDropdown(e) {
+  if (e) e.stopPropagation();
+  const menu = document.getElementById('historyReasonDropdownMenu');
+  if (!menu) return;
+  const isHidden = menu.style.display === 'none' || !menu.style.display;
+  menu.style.display = isHidden ? 'flex' : 'none';
+}
+
+function closeHistoryReasonDropdown() {
+  const menu = document.getElementById('historyReasonDropdownMenu');
+  if (menu) menu.style.display = 'none';
+}
+
+function toggleProvinceSubmenu(e) {
+  if (e) {
+    e.stopPropagation();
+    e.preventDefault();
+  }
+  isProvinceSubmenuExpanded = !isProvinceSubmenuExpanded;
+  const submenu = document.getElementById('historyProvinceSubmenu');
+  const btn = document.getElementById('btnProvinceAccordion');
+  if (submenu) {
+    submenu.style.display = isProvinceSubmenuExpanded ? 'block' : 'none';
+  }
+  if (btn) {
+    const totalProv = Object.keys(lastComputedProvinceCounts).filter(p => (lastComputedProvinceCounts[p] || 0) > 0).length;
+    btn.innerHTML = `${isProvinceSubmenuExpanded ? '▼' : '▶'} ${totalProv} tỉnh`;
+  }
+}
+
+function renderProvinceSubmenuList() {
+  const listContainer = document.getElementById('historyProvinceSubList');
+  if (!listContainer) return;
+
+  const prevScroll = listContainer.scrollTop;
+  const allProvinces = Object.keys(lastComputedProvinceCounts).filter(p => (lastComputedProvinceCounts[p] || 0) > 0);
+  let filtered = allProvinces;
+  if (provinceSearchFilterQuery) {
+    filtered = allProvinces.filter(p => p.toLowerCase().includes(provinceSearchFilterQuery));
+  }
+
+  if (filtered.length === 0) {
+    listContainer.innerHTML = '<div style="padding: 8px; text-align: center; color: var(--text-muted); font-size: 0.74rem;">Không tìm thấy tỉnh</div>';
+    return;
+  }
+
+  const sorted = filtered.sort((a, b) => (lastComputedProvinceCounts[b] || 0) - (lastComputedProvinceCounts[a] || 0));
+
+  listContainer.innerHTML = sorted.map((prov, idx) => {
+    const isParentActive = selectedHistoryReasons ? selectedHistoryReasons.has('Khác tỉnh thành') : true;
+    const isChecked = isParentActive && ((selectedHistoryProvinces === null) || selectedHistoryProvinces.has(prov));
+    const count = (lastComputedProvinceCounts[prov] || 0).toLocaleString();
+    const safeProvId = `chkProv_${idx}_${encodeURIComponent(prov).replace(/%/g, '_')}`;
+
+    return `
+      <div class="history-province-item">
+        <label for="${safeProvId}" style="display: flex; align-items: center; gap: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; flex: 1; user-select: none;">
+          <input type="checkbox" id="${safeProvId}" data-prov="${escapeHtml(prov)}" ${isChecked ? 'checked' : ''} onchange="toggleProvinceFilter(this.dataset.prov, this.checked, event)">
+          <span>${escapeHtml(prov)}</span>
+        </label>
+        <span class="history-province-badge">${count} dòng</span>
+      </div>
+    `;
+  }).join('');
+
+  listContainer.scrollTop = prevScroll;
+}
+
+function onProvinceSearchInput(val) {
+  provinceSearchFilterQuery = String(val || '').trim().toLowerCase();
+  renderProvinceSubmenuList();
+}
+
+function toggleProvinceFilter(prov, isChecked, event) {
+  if (event) {
+    event.stopPropagation();
+  }
+  const validProvinces = Object.keys(lastComputedProvinceCounts).filter(p => (lastComputedProvinceCounts[p] || 0) > 0);
+  if (selectedHistoryProvinces === null) {
+    selectedHistoryProvinces = new Set(validProvinces);
+  }
+
+  if (isChecked) {
+    selectedHistoryProvinces.add(prov);
+  } else {
+    selectedHistoryProvinces.delete(prov);
+  }
+
+  if (!selectedHistoryReasons) {
+    selectedHistoryReasons = new Set(Object.keys(lastComputedReasonCounts));
+  }
+
+  if (selectedHistoryProvinces.size === 0) {
+    selectedHistoryReasons.delete('Khác tỉnh thành');
+  } else {
+    selectedHistoryReasons.add('Khác tỉnh thành');
+  }
+
+  renderFilterHistoryTable();
+}
+
+function selectAllHistoryProvinces(e) {
+  if (e) {
+    e.stopPropagation();
+    e.preventDefault();
+  }
+  const validProvinces = Object.keys(lastComputedProvinceCounts).filter(p => (lastComputedProvinceCounts[p] || 0) > 0);
+  selectedHistoryProvinces = new Set(validProvinces);
+  if (!selectedHistoryReasons) {
+    selectedHistoryReasons = new Set(Object.keys(lastComputedReasonCounts));
+  }
+  selectedHistoryReasons.add('Khác tỉnh thành');
+  renderFilterHistoryTable();
+}
+
+function deselectAllHistoryProvinces(e) {
+  if (e) {
+    e.stopPropagation();
+    e.preventDefault();
+  }
+  selectedHistoryProvinces = new Set();
+  if (!selectedHistoryReasons) {
+    selectedHistoryReasons = new Set(Object.keys(lastComputedReasonCounts));
+  }
+  selectedHistoryReasons.delete('Khác tỉnh thành');
+  renderFilterHistoryTable();
+}
+
+function updateReasonDropdownUI(reasonCounts, provinceCounts) {
+  lastComputedReasonCounts = reasonCounts;
+  lastComputedProvinceCounts = provinceCounts || {};
+  const container = document.getElementById('historyReasonList');
+  const btnText = document.getElementById('historyReasonBtnText');
+  const summaryText = document.getElementById('historyReasonSummaryText');
+  if (!container) return;
+
+  const allKeys = Object.keys(reasonCounts);
+  if (!selectedHistoryReasons) {
+    selectedHistoryReasons = new Set(allKeys);
+  }
+
+  const selectedCount = allKeys.filter(k => selectedHistoryReasons.has(k)).length;
+  const totalKeys = allKeys.length;
+
+  const validProvinces = Object.keys(lastComputedProvinceCounts).filter(p => (lastComputedProvinceCounts[p] || 0) > 0);
+  const totalProvinces = validProvinces.length;
+
+  // Dọn dẹp các tỉnh không còn dữ liệu trong selectedHistoryProvinces (nếu có)
+  if (selectedHistoryProvinces !== null && selectedHistoryProvinces.size > 0) {
+    Array.from(selectedHistoryProvinces).forEach(p => {
+      if (!lastComputedProvinceCounts[p] || lastComputedProvinceCounts[p] <= 0) {
+        selectedHistoryProvinces.delete(p);
+      }
+    });
+  }
+
+  const isReasonActive = selectedHistoryReasons.has('Khác tỉnh thành');
+  const selProvincesCount = !isReasonActive 
+    ? 0 
+    : (selectedHistoryProvinces === null ? totalProvinces : selectedHistoryProvinces.size);
+
+  if (btnText) {
+    if (totalKeys === 0 || selectedCount === 0) {
+      btnText.textContent = `🏷️ Nguyên nhân: 0/${totalKeys} ▾`;
+    } else if (selectedCount === totalKeys && (selectedHistoryProvinces === null || selProvincesCount === totalProvinces)) {
+      btnText.textContent = `🏷️ Nguyên nhân: Tất cả (${totalKeys}) ▾`;
+    } else if (totalProvinces > 0 && selectedCount === 1 && isReasonActive && selProvincesCount < totalProvinces) {
+      btnText.textContent = `🏷️ Nguyên nhân: ${selProvincesCount}/${totalProvinces} tỉnh ▾`;
+    } else {
+      btnText.textContent = `🏷️ Nguyên nhân: ${selectedCount}/${totalKeys} ▾`;
+    }
+  }
+
+  if (summaryText) {
+    let totalLines = 0;
+    allKeys.forEach(k => {
+      if (selectedHistoryReasons.has(k)) {
+        if (k === 'Khác tỉnh thành') {
+          if (selectedHistoryProvinces !== null) {
+            selectedHistoryProvinces.forEach(p => {
+              totalLines += (lastComputedProvinceCounts[p] || 0);
+            });
+          } else {
+            totalLines += (reasonCounts[k] || 0);
+          }
+        } else {
+          totalLines += (reasonCounts[k] || 0);
+        }
+      }
+    });
+    if (selectedCount === 0) {
+      summaryText.innerHTML = `Đang chọn: <strong>0/${totalKeys}</strong> lý do (<strong>0</strong> dòng)`;
+    } else if (totalProvinces > 0 && selectedCount === 1 && isReasonActive && selProvincesCount < totalProvinces) {
+      summaryText.innerHTML = `Đang chọn: <strong>${selProvincesCount}/${totalProvinces}</strong> tỉnh (<strong>${totalLines.toLocaleString()}</strong> dòng)`;
+    } else {
+      summaryText.innerHTML = `Đang chọn: <strong>${selectedCount}/${totalKeys}</strong> lý do (<strong>${totalLines.toLocaleString()}</strong> dòng)`;
+    }
+  }
+
+  if (allKeys.length === 0) {
+    container.innerHTML = '<div style="padding: 12px; text-align: center; color: var(--text-muted); font-size: 0.8rem;">Không có nguyên nhân nào trong mục này</div>';
+    lastRenderedDropdownTab = currentHistorySource;
+    lastRenderedDropdownKeys = '';
+    lastRenderedTotalProvinces = 0;
+    return;
+  }
+
+  const sortedKeys = allKeys.sort((a, b) => (reasonCounts[b] || 0) - (reasonCounts[a] || 0));
+  const currentKeysKey = sortedKeys.join('|');
+  const isDOMValid = container.children.length > 0 &&
+                     lastRenderedDropdownTab === currentHistorySource &&
+                     lastRenderedDropdownKeys === currentKeysKey &&
+                     lastRenderedTotalProvinces === totalProvinces;
+
+  if (!isDOMValid) {
+    const prevScroll = container.scrollTop;
+    container.innerHTML = sortedKeys.map((key, kIdx) => {
+      const isChecked = selectedHistoryReasons.has(key);
+      const meta = REASON_METADATA[key] || { label: key, icon: '🏷️' };
+      const count = (reasonCounts[key] || 0).toLocaleString();
+      const safeKeyId = `chkReason_${kIdx}_${encodeURIComponent(key).replace(/%/g, '_')}`;
+
+      if (key === 'Khác tỉnh thành' && totalProvinces > 0) {
+        return `
+          <div class="history-reason-group">
+            <div class="history-reason-item">
+              <div class="history-reason-item-left">
+                <input type="checkbox" id="${safeKeyId}" data-reason="${escapeHtml(key)}" ${isChecked ? 'checked' : ''} onchange="toggleReasonFilter(this.dataset.reason, this.checked, event)">
+                <label for="${safeKeyId}" style="display: inline-flex; align-items: center; gap: 6px; cursor: pointer; user-select: none;">
+                  <span>${meta.icon}</span>
+                  <span style="font-weight: 600;">${escapeHtml(meta.label)}</span>
+                </label>
+                <button type="button" class="btn-accordion-toggle" id="btnProvinceAccordion" onclick="toggleProvinceSubmenu(event)" title="Xem danh sách chi tiết các tỉnh thành và số lượng dòng">
+                  ${isProvinceSubmenuExpanded ? '▼' : '▶'} ${totalProvinces} tỉnh
+                </button>
+              </div>
+              <span class="history-reason-count-badge">${count} dòng</span>
+            </div>
+
+            <div class="history-province-submenu" id="historyProvinceSubmenu" style="display: ${isProvinceSubmenuExpanded ? 'block' : 'none'};">
+              <div class="history-province-sub-header">
+                <input type="text" class="history-province-search" placeholder="🔍 Tìm tỉnh..." value="${escapeHtml(provinceSearchFilterQuery)}" oninput="onProvinceSearchInput(this.value)">
+                <div style="display: flex; gap: 4px;">
+                  <button type="button" class="btn-tiny" onclick="selectAllHistoryProvinces(event)">Tất cả</button>
+                  <button type="button" class="btn-tiny btn-tiny-muted" onclick="deselectAllHistoryProvinces(event)">Bỏ chọn</button>
+                </div>
+              </div>
+              <div class="history-province-sub-list" id="historyProvinceSubList">
+                <!-- RENDER PROVINCES -->
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      return `
+        <div class="history-reason-item">
+          <div class="history-reason-item-left">
+            <input type="checkbox" id="${safeKeyId}" data-reason="${escapeHtml(key)}" ${isChecked ? 'checked' : ''} onchange="toggleReasonFilter(this.dataset.reason, this.checked, event)">
+            <label for="${safeKeyId}" style="display: inline-flex; align-items: center; gap: 6px; cursor: pointer; user-select: none;">
+              <span>${meta.icon}</span>
+              <span style="font-weight: 600;">${escapeHtml(meta.label)}</span>
+            </label>
+          </div>
+          <span class="history-reason-count-badge">${count} dòng</span>
+        </div>
+      `;
+    }).join('');
+
+    container.scrollTop = prevScroll;
+    lastRenderedDropdownTab = currentHistorySource;
+    lastRenderedDropdownKeys = currentKeysKey;
+    lastRenderedTotalProvinces = totalProvinces;
+
+    if (totalProvinces > 0) {
+      renderProvinceSubmenuList();
+    }
+  } else {
+    // Đã có DOM: cập nhật số lượng dòng và trạng thái checkbox cho từng nguyên nhân
+    container.querySelectorAll('.history-reason-item').forEach(itemEl => {
+      const cb = itemEl.querySelector('input[data-reason]');
+      if (cb) {
+        const k = cb.dataset.reason;
+        if (k !== 'Khác tỉnh thành') {
+          cb.checked = selectedHistoryReasons.has(k);
+        }
+        const countBadge = itemEl.querySelector('.history-reason-count-badge');
+        if (countBadge) {
+          countBadge.textContent = `${(reasonCounts[k] || 0).toLocaleString()} dòng`;
+        }
+      }
+    });
+
+    // Luôn cập nhật lại danh sách tỉnh trong submenu để hiển thị số lượng mới nhất
+    if (totalProvinces > 0) {
+      renderProvinceSubmenuList();
+    }
+  }
+
+  // Cập nhật trạng thái indeterminate & checked của checkbox cha "Khác tỉnh thành"
+  if (totalProvinces > 0) {
+    const parentCb = container.querySelector('input[data-reason="Khác tỉnh thành"]');
+    if (parentCb) {
+      if (!isReasonActive || selProvincesCount === 0) {
+        parentCb.indeterminate = false;
+        parentCb.checked = false;
+      } else if (selProvincesCount === totalProvinces) {
+        parentCb.indeterminate = false;
+        parentCb.checked = true;
+      } else {
+        parentCb.indeterminate = true;
+        parentCb.checked = false;
+      }
+    }
+    const btn = document.getElementById('btnProvinceAccordion');
+    if (btn) {
+      btn.innerHTML = `${isProvinceSubmenuExpanded ? '▼' : '▶'} ${totalProvinces} tỉnh`;
+    }
+    const submenu = document.getElementById('historyProvinceSubmenu');
+    if (submenu) {
+      submenu.style.display = isProvinceSubmenuExpanded ? 'block' : 'none';
+    }
+  }
+}
+
+function toggleReasonFilter(key, isChecked, e) {
+  if (e) e.stopPropagation();
+  if (!selectedHistoryReasons) {
+    selectedHistoryReasons = new Set(Object.keys(lastComputedReasonCounts));
+  }
+  if (isChecked) {
+    selectedHistoryReasons.add(key);
+    if (key === 'Khác tỉnh thành') {
+      const validProvinces = Object.keys(lastComputedProvinceCounts).filter(p => (lastComputedProvinceCounts[p] || 0) > 0);
+      selectedHistoryProvinces = new Set(validProvinces);
+    }
+  } else {
+    selectedHistoryReasons.delete(key);
+    if (key === 'Khác tỉnh thành') {
+      selectedHistoryProvinces = new Set();
+    }
+  }
+  renderFilterHistoryTable();
+}
+
+function selectAllHistoryReasons(e) {
+  if (e) {
+    e.stopPropagation();
+    e.preventDefault();
+  }
+  selectedHistoryReasons = new Set(Object.keys(lastComputedReasonCounts));
+  selectedHistoryProvinces = null;
+  renderFilterHistoryTable();
+}
+
+function deselectAllHistoryReasons(e) {
+  if (e) {
+    e.stopPropagation();
+    e.preventDefault();
+  }
+  selectedHistoryReasons = new Set();
+  selectedHistoryProvinces = new Set();
+  renderFilterHistoryTable();
+}
+
+// Đóng dropdown khi nhấp ra ngoài
+document.addEventListener('click', (e) => {
+  const wrapper = document.getElementById('historyReasonDropdownWrapper');
+  const menu = document.getElementById('historyReasonDropdownMenu');
+  if (!wrapper || !menu) return;
+  if (e.target && (wrapper.contains(e.target) || (e.target.closest && e.target.closest('#historyReasonDropdownWrapper')))) {
+    return;
+  }
+  menu.style.display = 'none';
+});
 
 // ========================================================
 // 3. MỞ VÀ ĐÓNG MODAL LỊCH SỬ LỌC
@@ -128,11 +582,19 @@ function openFilterHistoryModal(source) {
   const searchInput = document.getElementById('historySearchInput');
   if (searchInput) searchInput.value = '';
 
+  selectedHistoryReasons = null;
+  selectedHistoryProvinces = null;
+  isProvinceSubmenuExpanded = false;
+  provinceSearchFilterQuery = '';
+  lastRenderedDropdownTab = null;
+  closeHistoryReasonDropdown();
+
   // Đánh dấu tab đang chọn
   document.querySelectorAll('.history-tab-btn').forEach(btn => {
     btn.classList.toggle('active', btn.getAttribute('data-source') === currentHistorySource);
   });
 
+  updateHistoryStickyUI();
   renderFilterHistoryTable();
   modal.classList.add('open');
 }
@@ -140,10 +602,17 @@ function openFilterHistoryModal(source) {
 function closeFilterHistoryModal() {
   const modal = document.getElementById('filterHistoryModal');
   if (modal) modal.classList.remove('open');
+  closeHistoryReasonDropdown();
 }
 
 function setHistorySourceFilter(source) {
   currentHistorySource = source;
+  selectedHistoryReasons = null;
+  selectedHistoryProvinces = null;
+  isProvinceSubmenuExpanded = false;
+  provinceSearchFilterQuery = '';
+  lastRenderedDropdownTab = null;
+  closeHistoryReasonDropdown();
   document.querySelectorAll('.history-tab-btn').forEach(btn => {
     btn.classList.toggle('active', btn.getAttribute('data-source') === currentHistorySource);
   });
@@ -162,9 +631,9 @@ function renderFilterHistoryTable() {
   // Thu thập các mục
   const dupList = filterHistoryList.filter(h => h.sourceType === 'dup');
   const smartList = filterHistoryList.filter(h => h.sourceType === 'smart');
-  const tableDeleted = filterHistoryList.filter(h => h.sourceType === 'table');
+  const manualTableList = filterHistoryList.filter(h => h.sourceType === 'table');
   const tableHidden = getTableFilteredOutItems();
-  const tableList = [...tableDeleted, ...tableHidden];
+  const allTableList = [...manualTableList, ...tableHidden];
 
   // Cập nhật số lượng trên các tab
   const countAllElem = document.getElementById('histCountAll');
@@ -177,7 +646,7 @@ function renderFilterHistoryTable() {
   if (countAllElem) countAllElem.textContent = totalAll.toLocaleString();
   if (countDupElem) countDupElem.textContent = dupList.length.toLocaleString();
   if (countSmartElem) countSmartElem.textContent = smartList.length.toLocaleString();
-  if (countTableElem) countTableElem.textContent = tableList.length.toLocaleString();
+  if (countTableElem) countTableElem.textContent = allTableList.length.toLocaleString();
   if (modalBadge) modalBadge.textContent = `${totalAll.toLocaleString()} mục`;
 
   // Lọc theo nguồn (tab)
@@ -187,9 +656,35 @@ function renderFilterHistoryTable() {
   } else if (currentHistorySource === 'smart') {
     activeItems = smartList;
   } else if (currentHistorySource === 'table') {
-    activeItems = tableList;
+    activeItems = allTableList;
   } else {
     activeItems = [...filterHistoryList, ...tableHidden];
+  }
+
+  // TỔNG HỢP VÀ ĐẾM NGUYÊN NHÂN & TỈNH THÀNH THEO TAB HIỆN TẠI
+  const reasonCounts = {};
+  const provinceCounts = {};
+  activeItems.forEach(entry => {
+    const k = getHistoryReasonKey(entry.reason);
+    reasonCounts[k] = (reasonCounts[k] || 0) + 1;
+    if (k === 'Khác tỉnh thành') {
+      const prov = extractProvinceFromReason(entry.reason);
+      provinceCounts[prov] = (provinceCounts[prov] || 0) + 1;
+    }
+  });
+  updateReasonDropdownUI(reasonCounts, provinceCounts);
+
+  // LỌC THEO CÁC NGUYÊN NHÂN VÀ TỈNH THÀNH ĐƯỢC CHỌN
+  if (selectedHistoryReasons) {
+    activeItems = activeItems.filter(entry => {
+      const k = getHistoryReasonKey(entry.reason);
+      if (!selectedHistoryReasons.has(k)) return false;
+      if (k === 'Khác tỉnh thành' && selectedHistoryProvinces !== null) {
+        const prov = extractProvinceFromReason(entry.reason);
+        if (!selectedHistoryProvinces.has(prov)) return false;
+      }
+      return true;
+    });
   }
 
   // Lọc theo từ khóa tìm kiếm trong popup
@@ -214,6 +709,9 @@ function renderFilterHistoryTable() {
     });
   }
 
+  // LƯU LẠI DANH SÁCH DÒNG ĐANG HIỂN THỊ THỰC TẾ
+  currentHistoryFilteredItems = activeItems;
+
   const showingCountElem = document.getElementById('historyShowingCount');
   if (showingCountElem) showingCountElem.textContent = activeItems.length.toLocaleString();
 
@@ -229,16 +727,7 @@ function renderFilterHistoryTable() {
   if (table) table.style.display = 'table';
 
   // Đồng bộ trạng thái ghim cột tên
-  const container = document.getElementById('historyTableContainer');
-  if (container) {
-    container.classList.toggle('table-sticky', isHistoryStickyEnabled);
-  }
-  const stickyBtn = document.getElementById('btnHistoryStickyToggle');
-  if (stickyBtn) {
-    stickyBtn.textContent = isHistoryStickyEnabled ? '📌 Ghim cột Tên: BẬT' : '🔓 Ghim cột Tên: TẮT';
-    stickyBtn.classList.toggle('btn-subtle', isHistoryStickyEnabled);
-    stickyBtn.classList.toggle('btn-danger', !isHistoryStickyEnabled);
-  }
+  updateHistoryStickyUI();
 
   // Render các dòng của bảng (ĐÚNG 7 CỘT THEO YÊU CẦU: Tên khách sạn, email, Phone, CategoryName, Address, Nguyên nhân, Action)
   tbody.innerHTML = activeItems.map(entry => {
@@ -292,6 +781,7 @@ function restoreHistoryItem(id) {
     if (found && found.item) {
       found.item._forceVisible = true;
       applyFilters();
+      lastRenderedDropdownTab = null;
       renderFilterHistoryTable();
       updateFilterHistoryButtons();
       const name = found.item.cells ? found.item.cells[0] : 'nhà cung cấp';
@@ -305,7 +795,7 @@ function restoreHistoryItem(id) {
   if (idx !== -1) {
     const entry = filterHistoryList[idx];
     const restoredItem = entry.item;
-    delete restoredItem._forceVisible;
+    restoredItem._forceVisible = true;
 
     // Đưa lại vào hotelDataset
     hotelDataset.push(restoredItem);
@@ -317,6 +807,7 @@ function restoreHistoryItem(id) {
     evaluateSmartFiltersOnDataset();
     populateDropdownFilters();
     applyFilters();
+    lastRenderedDropdownTab = null;
     renderFilterHistoryTable();
     updateFilterHistoryButtons();
 
@@ -339,6 +830,7 @@ function removeHistoryItem(id) {
         hotelDataset.splice(idx, 1);
         applyFilters();
         updateGeneralStats();
+        lastRenderedDropdownTab = null;
         renderFilterHistoryTable();
         updateFilterHistoryButtons();
         showToast('Đã xóa vĩnh viễn cơ sở này!', 'info');
@@ -351,6 +843,7 @@ function removeHistoryItem(id) {
   const idx = filterHistoryList.findIndex(h => h.id === id);
   if (idx !== -1) {
     filterHistoryList.splice(idx, 1);
+    lastRenderedDropdownTab = null;
     renderFilterHistoryTable();
     updateFilterHistoryButtons();
     showToast('Đã xóa bỏ dòng này khỏi danh sách lịch sử!', 'info');
@@ -358,23 +851,15 @@ function removeHistoryItem(id) {
 }
 
 // ========================================================
-// 7. KHÔI PHỤC TẤT CẢ (↩️ Khôi phục tất cả)
+// 7. KHÔI PHỤC TẤT CẢ (↩️ Khôi phục tất cả theo bộ lọc đang chọn)
 // ========================================================
 function restoreAllHistoryItems() {
-  const dupList = filterHistoryList.filter(h => h.sourceType === 'dup');
-  const smartList = filterHistoryList.filter(h => h.sourceType === 'smart');
-  const tableDeleted = filterHistoryList.filter(h => h.sourceType === 'table');
-  const tableHidden = getTableFilteredOutItems();
-  const tableList = [...tableDeleted, ...tableHidden];
-
-  let targetList = [];
-  if (currentHistorySource === 'dup') targetList = dupList;
-  else if (currentHistorySource === 'smart') targetList = smartList;
-  else if (currentHistorySource === 'table') targetList = tableList;
-  else targetList = [...filterHistoryList, ...tableHidden];
+  const targetList = (currentHistoryFilteredItems && currentHistoryFilteredItems.length > 0)
+    ? currentHistoryFilteredItems
+    : [];
 
   if (targetList.length === 0) {
-    showToast('Không có dữ liệu nào để khôi phục!', 'info');
+    showToast('Không có dữ liệu nào phù hợp với bộ lọc để khôi phục!', 'info');
     return;
   }
 
@@ -383,7 +868,7 @@ function restoreAllHistoryItems() {
   // Khôi phục các dòng từ filterHistoryList
   const toRestoreFromHist = targetList.filter(t => !t.id.startsWith('tbl_'));
   toRestoreFromHist.forEach(entry => {
-    delete entry.item._forceVisible;
+    entry.item._forceVisible = true;
     hotelDataset.push(entry.item);
     const idx = filterHistoryList.findIndex(h => h.id === entry.id);
     if (idx !== -1) filterHistoryList.splice(idx, 1);
@@ -399,6 +884,11 @@ function restoreAllHistoryItems() {
     }
   });
 
+  // Reset bộ lọc trong modal để tự động chuyển sang hiển thị các dữ liệu còn lại
+  selectedHistoryReasons = null;
+  selectedHistoryProvinces = null;
+  lastRenderedDropdownTab = null;
+
   // Áp dụng lại toàn bộ hệ thống
   analyzeAndCheckDuplicates();
   evaluatePassiveProtectionOnDataset();
@@ -408,31 +898,23 @@ function restoreAllHistoryItems() {
   renderFilterHistoryTable();
   updateFilterHistoryButtons();
 
-  showToast(`Đã khôi phục thành công ${restoredCount} nhà cung cấp trở lại bảng chính!`, 'success');
+  showToast(`Đã khôi phục thành công ${restoredCount} nhà cung cấp theo bộ lọc trở lại bảng chính!`, 'success');
 }
 
 // ========================================================
-// 8. LOẠI BỎ TẤT CẢ (🗑️ Loại bỏ tất cả)
+// 8. LOẠI BỎ TẤT CẢ (🗑️ Loại bỏ tất cả theo bộ lọc đang chọn)
 // ========================================================
 function clearAllHistoryItems() {
-  const dupList = filterHistoryList.filter(h => h.sourceType === 'dup');
-  const smartList = filterHistoryList.filter(h => h.sourceType === 'smart');
-  const tableDeleted = filterHistoryList.filter(h => h.sourceType === 'table');
-  const tableHidden = getTableFilteredOutItems();
-  const tableList = [...tableDeleted, ...tableHidden];
-
-  let targetList = [];
-  if (currentHistorySource === 'dup') targetList = dupList;
-  else if (currentHistorySource === 'smart') targetList = smartList;
-  else if (currentHistorySource === 'table') targetList = tableList;
-  else targetList = [...filterHistoryList, ...tableHidden];
+  const targetList = (currentHistoryFilteredItems && currentHistoryFilteredItems.length > 0)
+    ? currentHistoryFilteredItems
+    : [];
 
   if (targetList.length === 0) {
-    showToast('Danh sách lịch sử hiện đang trống!', 'info');
+    showToast('Danh sách hiển thị hiện đang trống!', 'info');
     return;
   }
 
-  const msg = `Bạn có chắc chắn muốn xóa vĩnh viễn toàn bộ ${targetList.length} dòng trong danh sách này?\n\n* Hành động này sẽ loại bỏ hoàn toàn các dòng này khỏi bộ nhớ.`;
+  const msg = `Bạn có chắc chắn muốn xóa vĩnh viễn toàn bộ ${targetList.length} dòng đang hiển thị theo bộ lọc này khỏi lịch sử?\n\n* Các dòng thuộc nguyên nhân khác đang ẩn sẽ được bảo tồn nguyên vẹn.`;
   if (!confirm(msg)) return;
 
   // Loại bỏ các dòng trong filterHistoryList
@@ -450,6 +932,11 @@ function clearAllHistoryItems() {
       if (idx !== -1) hotelDataset.splice(idx, 1);
     }
   });
+
+  // Reset bộ lọc trong modal để tự động hiển thị dữ liệu còn lại
+  selectedHistoryReasons = null;
+  selectedHistoryProvinces = null;
+  lastRenderedDropdownTab = null;
 
   applyFilters();
   updateGeneralStats();

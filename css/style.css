@@ -1691,7 +1691,6 @@ tbody tr.is-duplicate td.col-hotel-name {
   color: #fca5a5;
 }
 
-
 /* PAGINATION BAR (STICKY CỐ ĐỊNH Ở DƯỚI BẢNG & TRANG) */
 .pagination-bar {
   display: flex;
@@ -2091,9 +2090,10 @@ textarea.form-control {
    FILTER HISTORY MODAL & TABLE STYLES (LỊCH SỬ LỌC)
    ======================================================== */
 .history-modal-dialog {
-  max-width: 1050px !important;
-  width: 95% !important;
-  max-height: 90vh;
+  max-width: 98vw !important;
+  width: 96vw !important;
+  height: 92vh !important;
+  max-height: 92vh !important;
   display: flex;
   flex-direction: column;
 }
@@ -2196,7 +2196,8 @@ textarea.form-control {
 
 .history-modal-body {
   padding: 0 !important;
-  max-height: calc(85vh - 200px);
+  flex: 1;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -2204,7 +2205,9 @@ textarea.form-control {
 
 .history-table-container {
   overflow: auto;
-  max-height: 480px;
+  flex: 1;
+  height: 100%;
+  max-height: unset;
   width: 100%;
   position: relative;
 }
@@ -2262,23 +2265,28 @@ textarea.form-control {
 /* BẬT GHIM CỘT TÊN TRONG POPUP (KHI CÓ CLASS .table-sticky) */
 .history-table-container.table-sticky th.history-col-name,
 .history-table-container.table-sticky td.history-col-name,
-.history-table-container.table-sticky th:first-child,
-.history-table-container.table-sticky td:first-child {
+.history-table-container.table-sticky .history-table th:first-child,
+.history-table-container.table-sticky .history-table td:first-child,
+.history-table-container.table-sticky .history-col-sticky {
   position: sticky !important;
   left: 0 !important;
   z-index: 5 !important;
   background: var(--bg-card) !important;
   border-right: 2px solid var(--border-color) !important;
+  box-shadow: 2px 0 6px rgba(0, 0, 0, 0.05);
 }
 
 .history-table-container.table-sticky th.history-col-name,
-.history-table-container.table-sticky th:first-child {
+.history-table-container.table-sticky .history-table th:first-child {
+  top: 0 !important;
+  left: 0 !important;
   z-index: 8 !important;
   background: var(--bg-card-subtle) !important;
 }
 
 .history-table-container.table-sticky tr:hover td.history-col-name,
-.history-table-container.table-sticky tr:hover td:first-child {
+.history-table-container.table-sticky .history-table tr:hover td:first-child,
+.history-table-container.table-sticky .history-table tr:hover .history-col-sticky {
   background: var(--bg-card-subtle) !important;
 }
 
@@ -2289,6 +2297,16 @@ textarea.form-control {
 .history-table-container:not(.table-sticky) td:first-child {
   position: static !important;
   border-right: 1px solid var(--border-color) !important;
+}
+
+#historyPinIcon {
+  display: inline-block;
+  transition: transform 0.2s ease, opacity 0.2s ease;
+  opacity: 0.75;
+}
+#historyPinIcon:hover {
+  transform: scale(1.2);
+  opacity: 1;
 }
 
 /* HUY HIỆU NGUYÊN NHÂN LỌC */
@@ -2434,4 +2452,240 @@ textarea.form-control {
 .btn-history-table:not(:disabled):hover {
   border-color: var(--primary);
   color: var(--primary);
+}
+
+/* DROPDOWN TỔNG HỢP NGUYÊN NHÂN LỌC */
+.history-reason-dropdown-wrapper {
+  position: relative;
+  display: inline-block;
+}
+
+.history-reason-dropdown-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  min-width: 360px;
+  max-width: 440px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-blue);
+  border-radius: var(--radius-md);
+  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.2), 0 8px 10px -6px rgba(0, 0, 0, 0.08);
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  animation: historyDropdownFade 0.15s ease-out;
+}
+
+@keyframes historyDropdownFade {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.history-reason-dropdown-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+  background: var(--bg-card-subtle);
+  border-bottom: 1px solid var(--border-color);
+  gap: 8px;
+}
+
+.history-reason-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.btn-tiny {
+  background: var(--primary-light);
+  color: var(--primary);
+  border: 1px solid var(--border-blue);
+  font-size: 0.72rem;
+  padding: 3px 8px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  font-weight: 600;
+  transition: all 0.15s;
+}
+
+.btn-tiny:hover {
+  background: var(--primary);
+  color: #fff;
+}
+
+.btn-tiny-muted {
+  background: var(--bg-card);
+  color: var(--text-muted);
+  border-color: var(--border-color);
+}
+
+.btn-tiny-muted:hover {
+  background: var(--danger-bg);
+  color: var(--danger);
+  border-color: #fca5a5;
+}
+
+.history-reason-list {
+  max-height: 280px;
+  overflow-y: auto;
+  padding: 6px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.history-reason-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 7px 10px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: background 0.15s;
+  user-select: none;
+  gap: 10px;
+}
+
+.history-reason-item:hover {
+  background: var(--bg-card-subtle);
+}
+
+.history-reason-item-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.82rem;
+  color: var(--text-main);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.history-reason-item-left input[type="checkbox"] {
+  accent-color: var(--primary);
+  cursor: pointer;
+  width: 15px;
+  height: 15px;
+}
+
+.history-reason-count-badge {
+  background: var(--primary-light);
+  color: var(--primary);
+  font-size: 0.74rem;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: var(--radius-full);
+  border: 1px solid var(--border-blue);
+  white-space: nowrap;
+}
+
+.history-reason-dropdown-footer {
+  padding: 8px 14px;
+  background: var(--bg-card-subtle);
+  border-top: 1px solid var(--border-color);
+  font-size: 0.76rem;
+  color: var(--text-muted);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+/* SUBMENU TỈNH THÀNH TRONG DROPDOWN NGUYÊN NHÂN */
+.btn-accordion-toggle {
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  font-size: 0.72rem;
+  padding: 2px 7px;
+  border-radius: var(--radius-sm);
+  color: var(--primary);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  transition: all 0.15s;
+  font-weight: 600;
+}
+.btn-accordion-toggle:hover {
+  background: var(--primary-light);
+  border-color: var(--border-blue);
+}
+
+.history-province-submenu {
+  margin: 4px 4px 6px 22px;
+  background: var(--bg-card-subtle);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  animation: historyDropdownFade 0.12s ease-out;
+}
+
+.history-province-sub-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 8px;
+  background: var(--bg-card);
+  border-bottom: 1px solid var(--border-color);
+  gap: 6px;
+}
+
+.history-province-search {
+  border: 1px solid var(--border-color);
+  background: var(--bg-card-subtle);
+  color: var(--text-main);
+  font-size: 0.74rem;
+  padding: 3px 6px;
+  border-radius: var(--radius-sm);
+  outline: none;
+  flex: 1;
+  max-width: 140px;
+}
+.history-province-search:focus {
+  border-color: var(--primary);
+}
+
+.history-province-sub-list {
+  max-height: 180px;
+  overflow-y: auto;
+  padding: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.history-province-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 8px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  font-size: 0.78rem;
+  color: var(--text-main);
+  transition: background 0.12s;
+  user-select: none;
+}
+.history-province-item:hover {
+  background: var(--bg-card);
+}
+.history-province-item input[type="checkbox"] {
+  accent-color: var(--primary);
+  margin-right: 6px;
+}
+
+.history-province-badge {
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: var(--radius-full);
+  background: var(--primary-light);
+  color: var(--primary);
+  border: 1px solid var(--border-blue);
 }

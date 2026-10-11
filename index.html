@@ -358,11 +358,11 @@
         </div>
 
         <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
-          <select id="filterStaff" class="filter-select" onchange="applyFilters()">
+          <select id="filterStaff" class="filter-select" onchange="onDropdownFilterChange()">
             <option value="">-- Tất cả NV gọi --</option>
           </select>
 
-          <select id="filterCategory" class="filter-select" onchange="applyFilters()">
+          <select id="filterCategory" class="filter-select" onchange="onDropdownFilterChange()">
             <option value="">-- Loại hình Category --</option>
           </select>
 
@@ -398,6 +398,11 @@
           <!-- NÚT LỊCH SỬ LỌC Ở KHỐI TƯƠNG TÁC VỚI BẢNG -->
           <button type="button" class="filter-select btn-history-table" id="btnHistoryTable" onclick="openFilterHistoryModal('table')" disabled title="Chưa có dữ liệu bị ẩn/lọc trên bảng" style="opacity: 0.45; cursor: not-allowed; display: inline-flex; align-items: center; gap: 5px; font-weight: 600;">
             <span>📜</span> Lịch sử lọc (<span id="historyTableCount">0</span>)
+          </button>
+
+          <!-- NÚT BẬT / TẮT GHIM BẢO VỆ KHI LỌC BẢNG -->
+          <button type="button" class="filter-select" id="btnToggleProtectPin" onclick="toggleProtectPinMode()" title="Khi BẬT: Các cơ sở có khiên bảo vệ 🛡️ sẽ luôn luôn hiển thị trên bảng, không bao giờ bị lọc ẩn" style="display: inline-flex; align-items: center; gap: 5px; font-weight: 600;">
+            <span>🛡️ Ghim bảo vệ: <strong id="protectPinStatusText" style="color: #10b981;">BẬT</strong></span>
           </button>
         </div>
 
@@ -759,8 +764,37 @@
             <span class="history-search-icon">🔍</span>
             <input type="text" id="historySearchInput" class="history-search-input" placeholder="Tìm theo Tên KS, Email, Phone..." oninput="renderFilterHistoryTable()">
           </div>
-          <button type="button" class="btn btn-subtle btn-history-sticky" id="btnHistoryStickyToggle" onclick="toggleHistoryStickyMode()" title="Bật/Tắt ghim cố định cột Tên khách sạn khi cuộn ngang">
-            📌 Ghim cột Tên: BẬT
+
+          <!-- NÚT CHỌN TỔNG HỢP NGUYÊN NHÂN (LIST + ĐẾM) -->
+          <div class="history-reason-dropdown-wrapper" id="historyReasonDropdownWrapper">
+            <button type="button" class="btn btn-subtle btn-history-sticky" id="historyReasonBtn" onclick="toggleHistoryReasonDropdown(event)" title="Xem và lọc theo danh sách tổng hợp nguyên nhân bị loại bỏ">
+              <span id="historyReasonBtnText">🏷️ Nguyên nhân: Tất cả ▾</span>
+            </button>
+            
+            <div class="history-reason-dropdown-menu" id="historyReasonDropdownMenu" style="display: none;" onclick="event.stopPropagation()">
+              <div class="history-reason-dropdown-header">
+                <div style="font-weight: 700; font-size: 0.82rem; color: var(--text-main); display: flex; align-items: center; gap: 6px;">
+                  <span>🏷️</span>
+                  <span>Tổng hợp nguyên nhân bị lọc</span>
+                </div>
+                <div class="history-reason-actions">
+                  <button type="button" class="btn-tiny" onclick="selectAllHistoryReasons(event)">Tất cả</button>
+                  <button type="button" class="btn-tiny btn-tiny-muted" onclick="deselectAllHistoryReasons(event)">Bỏ chọn</button>
+                </div>
+              </div>
+              
+              <div class="history-reason-list" id="historyReasonList">
+                <!-- RENDER DYNAMIC BY JS: Checkbox, Label, Count -->
+              </div>
+              
+              <div class="history-reason-dropdown-footer">
+                <span id="historyReasonSummaryText">Đang chọn: 0 lý do</span>
+              </div>
+            </div>
+          </div>
+
+          <button type="button" class="btn btn-subtle btn-history-sticky" id="historyStickyToggleBtn" onclick="toggleHistoryStickyMode()" title="Bật / Tắt cố định cột Tên khách sạn khi cuộn ngang">
+            📌 Cố định tên: <strong style="color: #10b981;">BẬT</strong>
           </button>
         </div>
       </div>
@@ -771,7 +805,12 @@
           <table class="history-table" id="historyTable">
             <thead>
               <tr>
-                <th class="history-col-name" style="width: 250px; min-width: 250px; max-width: 250px;">Tên khách sạn</th>
+                <th class="history-col-name" style="width: 250px; min-width: 250px; max-width: 250px;" id="historyThHotelName">
+                  <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px;">
+                    <span>Tên khách sạn</span>
+                    <span id="historyPinIcon" onclick="toggleHistoryStickyMode()" title="Bật/Tắt cố định cột Tên" style="cursor: pointer; font-size: 0.85rem; user-select: none;" role="button">📌</span>
+                  </div>
+                </th>
                 <th style="min-width: 190px;">email</th>
                 <th style="min-width: 130px;">Phone</th>
                 <th style="min-width: 150px;">CategoryName</th>
