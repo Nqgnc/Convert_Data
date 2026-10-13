@@ -198,18 +198,22 @@ function renderTable() {
   tbody.innerHTML = pageRows.map((row, idx) => {
     const rowNum = startIndex + idx + 1;
     const displayStt = row.originalStt || rowNum;
-    const isDup = row.isDup;
-    const isDual = !!row.isSmartDual;
+    const isDup = (activeWarningType === 'dup') && !!row.isDup;
+    const isDupFirst = (activeWarningType === 'dup') && !!row.isDupFirst;
+    const isFormatWarned = (activeWarningType === 'format') && !!row.isFormatWarned;
+    const isDual = (activeWarningType === 'smart') && !!row.isSmartDual;
     const isProtected = row.isSmartProtected && !isDual;
-    const isWarned = row.isSmartWarned && !row.isSmartProtected;
+    const isWarned = (activeWarningType === 'smart') && row.isSmartWarned && !row.isSmartProtected;
     const isPassiveProtected = !!row.isPassiveProtected;
     const hotelName = row.cells[0] || '(Chưa có tên)';
 
     let trClasses = [];
     if (isDup) trClasses.push('is-duplicate');
-    if (row.isDupFirst) trClasses.push('is-duplicate-first');
+    if (isDupFirst) trClasses.push('is-duplicate-first');
     if (isPassiveProtected) trClasses.push('is-passive-protected');
-    if (isDual) {
+    if (isFormatWarned) {
+      trClasses.push('is-format-warned');
+    } else if (isDual) {
       trClasses.push('is-smart-dual');
     } else if (isProtected) {
       trClasses.push('is-smart-protected');
@@ -219,7 +223,9 @@ function renderTable() {
 
     // Status badge next to hotel name
     let statusBadge = '';
-    if (isDual) {
+    if (isFormatWarned) {
+      statusBadge = `<span class="badge-warn-format" title="Sai loại hình: Không có số sao, không có SĐT và Tên không chứa từ khóa chuẩn">⚠️ Sai format</span>`;
+    } else if (isDual) {
       statusBadge = `<span class="badge-dual-shield-warn" title="Được bảo vệ bởi: '${escapeHtml(row.matchedProtectKw)}' (Dính cảnh báo: ${escapeHtml(row.matchedWarnKw)} - Ưu tiên bảo vệ, tuyệt đối không bị xóa)">🛡️⚠️ Bảo vệ</span>`;
     } else if (isProtected) {
       statusBadge = `<span class="badge-shield" title="Được bảo vệ tuyệt đối bởi từ khóa: '${escapeHtml(row.matchedProtectKw)}'">🛡️ Bảo vệ</span>`;
@@ -238,24 +244,30 @@ function renderTable() {
 
     // Cảnh báo trùng lặp ở ô STT
     let dupSttWarning = '';
-    if (row.isDup) {
+    if (isDup) {
       if (row.isDupDb) {
         dupSttWarning = `<span class="stt-dup-warning stt-dup-db-warning" title="⚠️ Dữ liệu này bị trùng với bản ghi trong kho IndexedDB">⚠️ Trùng kho DB</span>`;
       } else {
         const firstRef = row.dupNameFirstStt || row.dupPhoneFirstStt || row.dupEmailFirstStt || '';
         dupSttWarning = `<span class="stt-dup-warning" title="Dòng trùng lặp (Đứng sau cơ sở gốc #${firstRef})">⚠️ Trùng${firstRef ? ' #' + firstRef : ''}</span>`;
       }
-    } else if (row.isDupFirst) {
+    } else if (isDupFirst) {
       dupSttWarning = `<span class="stt-dup-first" title="Cơ sở gốc đầu tiên (Có các dòng trùng đứng sau)">⭐ Gốc #${displayStt}</span>`;
+    }
+
+    // Cảnh báo sai format ở ô STT
+    let formatSttWarning = '';
+    if (isFormatWarned) {
+      formatSttWarning = `<span class="stt-format-warning" title="Sai loại hình: Tên không chứa từ khóa chuẩn, không có số sao và không có SĐT">⚠️ Sai format</span>`;
     }
 
     // Nhãn trùng lặp đằng sau Tên nhà cung cấp
     let nameDupTag = '';
-    if (row.isDup && row.isDupDb && row.dupDbName) {
+    if (isDup && row.isDupDb && row.dupDbName) {
       nameDupTag = ` <span class="badge-dup-tag badge-dup-db-tag" title="Trùng Tên cơ sở với dữ liệu trong kho DB">[Trùng kho DB]</span>`;
-    } else if (row.dupNameFirstStt && row.isDup) {
+    } else if (row.dupNameFirstStt && isDup) {
       nameDupTag = ` <span class="badge-dup-tag" title="Trùng Tên cơ sở với cơ sở gốc tại STT #${row.dupNameFirstStt}">[Trùng #${row.dupNameFirstStt}]</span>`;
-    } else if (row.hasDupNameFollowers) {
+    } else if (row.hasDupNameFollowers && isDupFirst) {
       nameDupTag = ` <span class="badge-dup-orig-tag" title="Tên cơ sở gốc đầu tiên tại STT #${displayStt}">[Gốc #${displayStt}]</span>`;
     }
 
@@ -266,6 +278,7 @@ function renderTable() {
             ${sttShieldHtml}
             <span class="stt-num-text">${displayStt}</span>
             ${dupSttWarning}
+            ${formatSttWarning}
           </div>
         </td>
         <td class="col-hotel-name">
@@ -498,7 +511,13 @@ function deleteSingleRow(rowId) {
   const isSmart = !!(item.isSmartProtected || item.isSmartDual);
   const isShielded = isPassive || isSmart;
 
-  // Điền thông tin vào modal xác nhận
+  // Nếu cơ sở KHÔNG có khiên bảo vệ -> Xóa ngay lập tức không cần hiện popup hỏi
+  if (!isShielded) {
+    executeDeleteSingleRow();
+    return;
+  }
+
+  // Nếu cơ sở CÓ khiên bảo vệ -> Điền thông tin và mở popup cảnh báo xác nhận
   const nameEl = document.getElementById('deleteConfirmHotelName');
   const phoneEl = document.getElementById('deleteConfirmHotelPhone');
   const emailEl = document.getElementById('deleteConfirmHotelEmail');
@@ -510,24 +529,19 @@ function deleteSingleRow(rowId) {
   if (phoneEl) phoneEl.textContent = item.cells[2] || '(Trống)';
   if (emailEl) emailEl.textContent = item.cells[1] || '(Trống)';
 
-  if (isShielded) {
-    let reasons = [];
-    if (isPassive) {
-      const pReasons = (item.passiveProtectReasons && item.passiveProtectReasons.length > 0)
-        ? item.passiveProtectReasons.join(', ')
-        : 'Có dữ liệu tương tác/báo giá';
-      reasons.push(`Bảo vệ thụ động: ${pReasons}`);
-    }
-    if (isSmart) {
-      reasons.push(`Bộ lọc thông minh: Khớp từ khóa '${item.matchedProtectKw || ''}'`);
-    }
-    if (reasonEl) reasonEl.innerHTML = reasons.map(r => `• ${escapeHtml(r)}`).join('<br>');
-    if (bannerEl) bannerEl.style.display = 'block';
-    if (titleEl) titleEl.innerHTML = `<span>🛡️⚠️</span> Xác Nhận Xóa Cơ Sở Có Khiên Bảo Vệ`;
-  } else {
-    if (bannerEl) bannerEl.style.display = 'none';
-    if (titleEl) titleEl.innerHTML = `<span>⚠️</span> Xác Nhận Xóa Nhà Cung Cấp`;
+  let reasons = [];
+  if (isPassive) {
+    const pReasons = (item.passiveProtectReasons && item.passiveProtectReasons.length > 0)
+      ? item.passiveProtectReasons.join(', ')
+      : 'Có dữ liệu tương tác/báo giá';
+    reasons.push(`Bảo vệ thụ động: ${pReasons}`);
   }
+  if (isSmart) {
+    reasons.push(`Bộ lọc thông minh: Khớp từ khóa '${item.matchedProtectKw || ''}'`);
+  }
+  if (reasonEl) reasonEl.innerHTML = reasons.map(r => `• ${escapeHtml(r)}`).join('<br>');
+  if (bannerEl) bannerEl.style.display = 'block';
+  if (titleEl) titleEl.innerHTML = `<span>🛡️⚠️</span> Xác Nhận Xóa Cơ Sở Có Khiên Bảo Vệ`;
 
   const modal = document.getElementById('confirmDeleteRowModal');
   if (modal) modal.classList.add('open');
@@ -606,12 +620,16 @@ function clearCurrentData() {
     originalDatasetSnapshot = null;
     dupCheckPerformed = false;
     dupStats = { total: 0, name: 0, phone: 0, email: 0 };
+    formatCheckPerformed = false;
+    formatWarnedCount = 0;
+    if (typeof switchActiveWarningType === 'function') switchActiveWarningType('none');
     document.getElementById('fileInput').value = '';
     updateCurrentFileNameDisplay('');
     const resetBtn = document.getElementById('btnResetSort');
     if (resetBtn) resetBtn.style.display = 'none';
     updateGeneralStats();
     evaluateSmartFiltersOnDataset();
+    if (typeof updateFormatUIStats === 'function') updateFormatUIStats();
     applyFilters();
     updateDupUIStats();
     showToast('Đã xóa dữ liệu trên bảng.', 'info');

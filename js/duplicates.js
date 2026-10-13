@@ -70,6 +70,7 @@ function runDuplicateCheckFile() {
   }
 
   dupCheckMode = 'file';
+  if (typeof switchActiveWarningType === 'function') switchActiveWarningType('dup');
 
   // 1. Reset all duplicate flags
   hotelDataset.forEach((item, idx) => {
@@ -241,6 +242,7 @@ async function runDuplicateCheckDb() {
   }
 
   showToast('Đang kiểm tra trùng lặp dữ liệu với kho IndexedDB...', 'info');
+  if (typeof switchActiveWarningType === 'function') switchActiveWarningType('dup');
 
   const tx = dbInstance.transaction(STORE_NAME, 'readonly');
   const store = tx.objectStore(STORE_NAME);
@@ -402,6 +404,7 @@ function resetDupCheckState() {
   dupCheckPerformed = false;
   dupCheckMode = 'file';
   dupStats = { total: 0, name: 0, phone: 0, email: 0, mode: 'file' };
+  if (typeof switchActiveWarningType === 'function') switchActiveWarningType('none');
   hotelDataset.forEach(i => {
     i.isDup = false;
     i.isDupFirst = false;

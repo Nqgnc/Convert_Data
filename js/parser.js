@@ -221,6 +221,7 @@ function parseJsonTo26Columns(jsonContent, fileName) {
   populateDropdownFilters();
   applyFilters();
   updateDupUIStats();
+  if (typeof updateFormatUIStats === 'function') updateFormatUIStats();
 
   showToast(`Đã tải thành công ${hotelDataset.length} khách sạn từ tệp JSON!`, 'success');
   switchTab('main');
@@ -305,6 +306,7 @@ function parseSheetTo26Columns(workbook, fileName) {
   populateDropdownFilters();
   applyFilters();
   updateDupUIStats();
+  if (typeof updateFormatUIStats === 'function') updateFormatUIStats();
 
   showToast(`Đã tải thành công ${hotelDataset.length} khách sạn với đủ 26 cột!`, 'success');
   switchTab('main');
@@ -535,6 +537,7 @@ function loadSampleIntoTable() {
   populateDropdownFilters();
   applyFilters();
   updateDupUIStats();
+  if (typeof updateFormatUIStats === 'function') updateFormatUIStats();
   showToast('Đã nạp 11 khách sạn mẫu với đầy đủ 4 cấp độ ưu tiên! Bạn có thể bấm "⚡ Sắp xếp ưu tiên" ở góc dưới bên phải để kiểm tra.', 'success');
 }
 
@@ -675,6 +678,7 @@ async function loadMergedIntoMain() {
   populateDropdownFilters();
   applyFilters();
   updateDupUIStats();
+  if (typeof updateFormatUIStats === 'function') updateFormatUIStats();
   switchTab('main');
   showToast(`Đã nạp ${hotelDataset.length} khách sạn đã ghép vào Trang Chủ!`, 'success');
 }

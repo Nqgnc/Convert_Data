@@ -22,6 +22,7 @@ const REASON_METADATA = {
   'Trùng lặp': { label: 'Trùng lặp khác', icon: '📑' },
   'Khác tỉnh thành': { label: 'Khác tỉnh thành', icon: '📍' },
   'Từ khóa Smart Filter': { label: 'Từ khóa (Smart Filter)', icon: '🔍' },
+  'Sai loại hình': { label: 'Sai loại hình (Bộ lọc Format)', icon: '🏷️' },
   'Khác phân loại': { label: 'Khác phân loại', icon: '📂' },
   'Khác NV gọi': { label: 'Khác NV gọi', icon: '👤' },
   'Không khớp tab': { label: 'Không khớp tab', icon: '📑' },
@@ -39,6 +40,7 @@ function getHistoryReasonKey(reason) {
   if (r.includes('Trùng lặp')) return 'Trùng lặp';
   if (r.includes('tỉnh thành')) return 'Khác tỉnh thành';
   if (r.includes('từ khóa') || r.includes('cảnh báo')) return 'Từ khóa Smart Filter';
+  if (r.includes('Sai loại hình') || r.includes('sai loại hình')) return 'Sai loại hình';
   if (r.includes('phân loại')) return 'Khác phân loại';
   if (r.includes('NV gọi')) return 'Khác NV gọi';
   if (r.includes('Không khớp tab')) return 'Không khớp tab';
@@ -116,6 +118,18 @@ function updateFilterHistoryButtons() {
     btnSmart.title = hasSmartHistory
       ? `Xem lịch sử các dòng đã xóa từ Bộ lọc thông minh (${filterHistoryList.filter(h => h.sourceType === 'smart').length} dòng)`
       : 'Chưa có dữ liệu bị xóa từ Bộ lọc thông minh';
+  }
+
+  // Khối bộ lọc format: Chỉ tương tác sau khi việc chủ động xóa dữ liệu được thực hiện
+  const btnFormat = document.getElementById('btnHistoryFormat');
+  const hasFormatHistory = filterHistoryList.some(h => h.sourceType === 'format');
+  if (btnFormat) {
+    btnFormat.disabled = !hasFormatHistory;
+    btnFormat.style.opacity = hasFormatHistory ? '1' : '0.45';
+    btnFormat.style.cursor = hasFormatHistory ? 'pointer' : 'not-allowed';
+    btnFormat.title = hasFormatHistory
+      ? `Xem lịch sử các dòng đã xóa từ Bộ lọc format (${filterHistoryList.filter(h => h.sourceType === 'format').length} dòng)`
+      : 'Chưa có dữ liệu bị xóa từ Bộ lọc format';
   }
 
   // Khối tương tác với bảng: Hiển thị số lượng dữ liệu bị ẩn bởi bộ lọc HOẶC xóa chủ động tại bảng
@@ -631,6 +645,7 @@ function renderFilterHistoryTable() {
   // Thu thập các mục
   const dupList = filterHistoryList.filter(h => h.sourceType === 'dup');
   const smartList = filterHistoryList.filter(h => h.sourceType === 'smart');
+  const formatList = filterHistoryList.filter(h => h.sourceType === 'format');
   const manualTableList = filterHistoryList.filter(h => h.sourceType === 'table');
   const tableHidden = getTableFilteredOutItems();
   const allTableList = [...manualTableList, ...tableHidden];
@@ -639,6 +654,7 @@ function renderFilterHistoryTable() {
   const countAllElem = document.getElementById('histCountAll');
   const countDupElem = document.getElementById('histCountDup');
   const countSmartElem = document.getElementById('histCountSmart');
+  const countFormatElem = document.getElementById('histCountFormat');
   const countTableElem = document.getElementById('histCountTable');
   const modalBadge = document.getElementById('historyModalCountBadge');
 
@@ -646,6 +662,7 @@ function renderFilterHistoryTable() {
   if (countAllElem) countAllElem.textContent = totalAll.toLocaleString();
   if (countDupElem) countDupElem.textContent = dupList.length.toLocaleString();
   if (countSmartElem) countSmartElem.textContent = smartList.length.toLocaleString();
+  if (countFormatElem) countFormatElem.textContent = formatList.length.toLocaleString();
   if (countTableElem) countTableElem.textContent = allTableList.length.toLocaleString();
   if (modalBadge) modalBadge.textContent = `${totalAll.toLocaleString()} mục`;
 
@@ -655,6 +672,8 @@ function renderFilterHistoryTable() {
     activeItems = dupList;
   } else if (currentHistorySource === 'smart') {
     activeItems = smartList;
+  } else if (currentHistorySource === 'format') {
+    activeItems = formatList;
   } else if (currentHistorySource === 'table') {
     activeItems = allTableList;
   } else {
@@ -691,21 +710,32 @@ function renderFilterHistoryTable() {
   const searchInput = document.getElementById('historySearchInput');
   const query = searchInput ? searchInput.value.trim().toLowerCase() : '';
   if (query) {
+    const qNoTone = (typeof removeVietnameseTones === 'function') ? removeVietnameseTones(query) : query;
+    const qDigits = query.replace(/[^\d]/g, '');
+
     activeItems = activeItems.filter(entry => {
       const it = entry.item;
-      const hotelName = String(it.cells ? it.cells[0] : (it.hotelName || '')).toLowerCase();
-      const email = String(it.cells ? it.cells[1] : (it.email || '')).toLowerCase();
-      const phone = String(it.cells ? it.cells[2] : (it.phone || '')).toLowerCase();
-      const category = String(it.cells ? it.cells[3] : (it.category || '')).toLowerCase();
-      const address = String(it.cells ? it.cells[24] : (it.address || '')).toLowerCase();
-      const reason = String(entry.reason || '').toLowerCase();
+      const fields = [
+        String(it.cells ? it.cells[0] : (it.hotelName || '')),
+        String(it.cells ? it.cells[1] : (it.email || '')),
+        String(it.cells ? it.cells[2] : (it.phone || '')),
+        String(it.cells ? it.cells[3] : (it.category || '')),
+        String(it.cells ? it.cells[24] : (it.address || '')),
+        String(entry.reason || '')
+      ];
 
-      return hotelName.includes(query) ||
-             email.includes(query) ||
-             phone.includes(query) ||
-             category.includes(query) ||
-             address.includes(query) ||
-             reason.includes(query);
+      return fields.some(val => {
+        const lower = val.toLowerCase();
+        if (lower.includes(query)) return true;
+        if (qNoTone && typeof removeVietnameseTones === 'function') {
+          if (removeVietnameseTones(lower).includes(qNoTone)) return true;
+        }
+        if (qDigits.length >= 3) {
+          const valDigits = lower.replace(/[^\d]/g, '');
+          if (valDigits.includes(qDigits)) return true;
+        }
+        return false;
+      });
     });
   }
 

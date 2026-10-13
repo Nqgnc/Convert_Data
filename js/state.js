@@ -43,12 +43,36 @@ let dbInstance = null;
 // MULTI FILE MERGE STATE
 let mergeFilesArray = [];
 
-// PROTECTED RECORDS PINNING STATE (Mặc định BẬT: Ghim các dòng bảo vệ luôn hiển thị trên bảng)
-let isProtectedPinned = true;
+// PROTECTED RECORDS PINNING STATE (Mặc định TẮT để bộ lọc tỉnh/nhân viên hoạt động chuẩn xác)
+let isProtectedPinned = false;
 try {
   const savedPin = localStorage.getItem('protect_pin_mode');
   if (savedPin !== null) {
     isProtectedPinned = savedPin === 'true';
   }
 } catch (e) {}
+
+// FORMAT FILTER STATE (BỘ LỌC FORMAT - KIỂM TRA TÊN CHUẨN)
+const DEFAULT_FORMAT_KEYWORDS = [
+  'hotel', 'khách sạn', 'khach san', 'resort', 'homestay', 'villa', 
+  'hostel', 'motel', 'nhà nghỉ', 'nha nghi', 'căn hộ', 'can ho', 
+  'apartment', 'lodge', 'retreat', 'boutique', 'suite'
+];
+let formatKeywords = [...DEFAULT_FORMAT_KEYWORDS];
+try {
+  const savedFmtKw = localStorage.getItem('format_valid_keywords');
+  if (savedFmtKw) {
+    const parsed = JSON.parse(savedFmtKw);
+    if (Array.isArray(parsed) && parsed.length > 0) {
+      formatKeywords = parsed;
+    }
+  }
+} catch (e) {}
+
+let formatCheckPerformed = false;
+let formatWarnedCount = 0;
+
+// QUẢN LÝ ĐỘ ƯU TIÊN VÀ NHƯỜNG CHỖ CẢNH BÁO TRÊN BẢNG ('none' | 'dup' | 'smart' | 'format')
+let activeWarningType = 'none';
+
 

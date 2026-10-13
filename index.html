@@ -341,6 +341,48 @@
         </div>
       </div>
 
+      <!-- ========================================================
+           BỘ LỌC FORMAT (KIỂM TRA TÊN CHUẨN & LOẠI BỎ SAI LOẠI HÌNH)
+           ======================================================== -->
+      <div class="format-filter-box" id="formatFilterBox">
+        <div class="format-filter-header">
+          <div class="format-filter-title">
+            <span>🏷️</span> Bộ Lọc Format
+            <span class="format-filter-subtitle">(Kiểm tra tên chuẩn & loại bỏ sai loại hình)</span>
+          </div>
+
+          <div class="format-filter-actions">
+            <button type="button" class="btn btn-primary" id="btnCheckFormatName" onclick="openFormatKeywordsModal()" title="Cài đặt từ khóa và kiểm tra các tên cơ sở không có số sao và không có SĐT">
+              🔍 Kiểm tra tên chuẩn
+            </button>
+            <button type="button" class="btn btn-danger" id="btnDeleteFormatInvalid" onclick="deleteFormatInvalidRows()" disabled style="opacity: 0.5; cursor: not-allowed;" title="Chưa có cơ sở nào bị cảnh báo sai loại hình">
+              🗑️ Xóa tên không phù hợp (<span id="deleteFormatCount">0</span>)
+            </button>
+            <button type="button" class="btn btn-subtle" id="btnRestoreFormatOriginal" onclick="restoreFormatOriginalData()" title="Khôi phục lại toàn bộ dữ liệu ban đầu trước khi lọc">
+              🔄 Đưa dữ liệu về ban đầu
+            </button>
+            <button type="button" class="btn btn-subtle" id="btnHistoryFormat" onclick="openFilterHistoryModal('format')" disabled title="Chưa có dữ liệu bị xóa từ Bộ lọc format" style="opacity: 0.45; cursor: not-allowed;">
+              📜 Lịch sử lọc
+            </button>
+          </div>
+        </div>
+
+        <div class="format-filter-footer">
+          <div class="format-filter-stats">
+            <span>Trạng thái: <strong id="formatStatusText" style="color: var(--text-main);">Chưa kiểm tra</strong></span>
+            <span class="badge-format-stat">Tổng kiểm tra: <strong id="formatStatTotal">0</strong></span>
+            <span class="badge-format-valid">✅ Hợp lệ / An toàn: <strong id="formatStatValid">0</strong></span>
+            <span class="badge-format-warn">⚠️ Sai format (Cảnh báo): <strong id="formatStatWarned">0</strong></span>
+          </div>
+
+          <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+            <button type="button" class="btn btn-subtle" id="btnClearFormatWarning" style="font-size: 0.8rem; padding: 5px 12px;" onclick="clearFormatWarnings()">
+              🧹 Bỏ cảnh báo format
+            </button>
+          </div>
+        </div>
+      </div>
+
       <!-- FILTER & SEARCH BAR -->
       <div class="filter-bar" id="filterBar" style="display: none;">
         <div class="filter-left-controls">
@@ -695,6 +737,59 @@
     </div>
   </div>
 
+  <!-- MODAL CÀI ĐẶT TỪ KHÓA TÊN KHÁCH SẠN CHUẨN (FORMAT FILTER) -->
+  <div class="modal-backdrop" id="formatKeywordsModal">
+    <div class="modal-dialog" style="max-width: 580px;">
+      <div class="modal-header" style="border-bottom: 1px solid var(--border-color);">
+        <div class="modal-title" style="display: flex; align-items: center; gap: 8px; color: var(--primary);">
+          <span>🏷️</span> Cài Đặt Từ Khóa Tên Khách Sạn Chuẩn
+        </div>
+        <button class="close-btn" onclick="closeFormatKeywordsModal()">✕</button>
+      </div>
+
+      <div class="modal-body" style="padding: 18px 22px; display: flex; flex-direction: column; gap: 14px;">
+        <div style="font-size: 0.88rem; color: var(--text-main); line-height: 1.5;">
+          Điền các từ khóa của các khách sạn hợp lệ. Bất kỳ khách sạn nào <strong>không có số sao</strong> và <strong>không có số điện thoại</strong> mà trong tên <strong>không bao gồm</strong> những từ khóa này sẽ bị cảnh báo loại bỏ.
+        </div>
+
+        <div style="background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: var(--radius-sm); padding: 10px 14px; font-size: 0.82rem; color: #166534; line-height: 1.5;">
+          🛡️ <strong>Nguyên tắc an toàn:</strong> Toàn bộ cơ sở có số sao (1-5 sao tại CategoryName) hoặc có số điện thoại sẽ <strong>luôn được bảo toàn nguyên vẹn</strong>, không bao giờ bị ảnh hưởng bởi bộ lọc này.
+        </div>
+
+        <div class="form-group" style="margin-bottom: 0;">
+          <label class="form-label" for="formatKeywordsInput" style="font-weight: 700; display: flex; justify-content: space-between; align-items: center;">
+            <span>Các từ khóa hợp lệ (cách nhau bởi dấu phẩy):</span>
+            <button type="button" class="btn-tiny" onclick="resetDefaultFormatKeywords()" style="color: var(--primary); background: transparent; border: none; cursor: pointer; text-decoration: underline; font-size: 0.76rem;">
+              Khôi phục từ khóa mẫu
+            </button>
+          </label>
+          <textarea id="formatKeywordsInput" class="form-control" rows="4" placeholder="Ví dụ: hotel, khách sạn, resort, homestay, villa, hostel, motel, nhà nghỉ, căn hộ, apartment..."></textarea>
+        </div>
+
+        <div style="display: flex; flex-wrap: wrap; gap: 6px; align-items: center;">
+          <span style="font-size: 0.78rem; color: var(--text-muted); font-weight: 600;">Gợi ý nhanh:</span>
+          <button type="button" class="btn-badge-chip" onclick="addFormatKeywordChip('hotel')">+ hotel</button>
+          <button type="button" class="btn-badge-chip" onclick="addFormatKeywordChip('khách sạn')">+ khách sạn</button>
+          <button type="button" class="btn-badge-chip" onclick="addFormatKeywordChip('resort')">+ resort</button>
+          <button type="button" class="btn-badge-chip" onclick="addFormatKeywordChip('homestay')">+ homestay</button>
+          <button type="button" class="btn-badge-chip" onclick="addFormatKeywordChip('villa')">+ villa</button>
+          <button type="button" class="btn-badge-chip" onclick="addFormatKeywordChip('hostel')">+ hostel</button>
+          <button type="button" class="btn-badge-chip" onclick="addFormatKeywordChip('motel')">+ motel</button>
+          <button type="button" class="btn-badge-chip" onclick="addFormatKeywordChip('nhà nghỉ')">+ nhà nghỉ</button>
+          <button type="button" class="btn-badge-chip" onclick="addFormatKeywordChip('căn hộ')">+ căn hộ</button>
+          <button type="button" class="btn-badge-chip" onclick="addFormatKeywordChip('apartment')">+ apartment</button>
+        </div>
+      </div>
+
+      <div class="modal-footer" style="display: flex; justify-content: flex-end; gap: 8px;">
+        <button type="button" class="btn btn-subtle" onclick="closeFormatKeywordsModal()">Đóng</button>
+        <button type="button" class="btn btn-primary" id="btnExecuteFormatCheck" onclick="executeFormatNameCheck()">
+          ⚡ Thực thi kiểm tra
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- INDEXED DB MODAL -->
   <div class="modal-backdrop" id="dbModal">
     <div class="modal-dialog">
@@ -753,6 +848,9 @@
           </button>
           <button type="button" class="history-tab-btn" data-source="smart" onclick="setHistorySourceFilter('smart')">
             🔍 Bộ lọc thông minh (<span id="histCountSmart">0</span>)
+          </button>
+          <button type="button" class="history-tab-btn" data-source="format" onclick="setHistorySourceFilter('format')">
+            🏷️ Bộ lọc Format (<span id="histCountFormat">0</span>)
           </button>
           <button type="button" class="history-tab-btn" data-source="table" onclick="setHistorySourceFilter('table')">
             📍 Bị ẩn do lọc bảng (<span id="histCountTable">0</span>)

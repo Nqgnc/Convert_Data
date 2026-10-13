@@ -662,6 +662,190 @@ tbody tr.is-smart-protected td.col-hotel-name {
 }
 
 /* ========================================================
+   FORMAT FILTER COMPONENT (BỘ LỌC FORMAT - KIỂM TRA TÊN CHUẨN)
+   ======================================================== */
+.format-filter-box {
+  background: var(--bg-card);
+  border: 1.5px solid #c084fc;
+  border-radius: var(--radius-lg);
+  padding: 16px 20px;
+  box-shadow: 0 4px 12px rgba(168, 85, 247, 0.07);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+[data-theme="dark"] .format-filter-box {
+  border-color: #7e22ce;
+  background: #171322;
+}
+
+.format-filter-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.format-filter-title {
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: #9333ea;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+[data-theme="dark"] .format-filter-title {
+  color: #c084fc;
+}
+
+.format-filter-subtitle {
+  font-size: 0.82rem;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.format-filter-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.format-filter-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--border-color);
+  font-size: 0.84rem;
+}
+
+.format-filter-stats {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.badge-format-stat {
+  background: var(--bg-card-subtle);
+  color: var(--text-main);
+  padding: 3px 10px;
+  border-radius: var(--radius-full);
+  font-size: 0.8rem;
+  border: 1px solid var(--border-color);
+}
+
+.badge-format-valid {
+  background: #ecfdf5;
+  color: #059669;
+  padding: 3px 10px;
+  border-radius: var(--radius-full);
+  font-size: 0.8rem;
+  font-weight: 700;
+  border: 1px solid #a7f3d0;
+}
+[data-theme="dark"] .badge-format-valid {
+  background: #064e3b;
+  color: #6ee7b7;
+  border-color: #047857;
+}
+
+.badge-format-warn {
+  background: #fee2e2;
+  color: #dc2626;
+  padding: 3px 10px;
+  border-radius: var(--radius-full);
+  font-size: 0.8rem;
+  font-weight: 700;
+  border: 1px solid #fca5a5;
+}
+[data-theme="dark"] .badge-format-warn {
+  background: #450a0a;
+  color: #fca5a5;
+  border-color: #7f1d1d;
+}
+
+.btn-badge-chip {
+  background: var(--bg-card-subtle);
+  border: 1px solid var(--border-color);
+  color: var(--text-main);
+  padding: 3px 9px;
+  border-radius: var(--radius-full);
+  font-size: 0.76rem;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.btn-badge-chip:hover {
+  background: #f3e8ff;
+  color: #9333ea;
+  border-color: #d8b4fe;
+}
+[data-theme="dark"] .btn-badge-chip:hover {
+  background: #3b0764;
+  color: #e9d5ff;
+  border-color: #a855f7;
+}
+
+/* BADGE TRÊN BẢNG CHO CƠ SỞ SAI LOẠI HÌNH TRONG BỘ LỌC FORMAT */
+.badge-warn-format {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: #fee2e2;
+  color: #dc2626;
+  border: 1px solid #fca5a5;
+  padding: 2px 7px;
+  border-radius: var(--radius-full);
+  font-size: 0.72rem;
+  font-weight: 800;
+  margin-left: 6px;
+  letter-spacing: 0.2px;
+}
+[data-theme="dark"] .badge-warn-format {
+  background: #450a0a;
+  color: #fca5a5;
+  border-color: #7f1d1d;
+}
+
+/* KÝ HIỆU CẢNH BÁO Ở Ô STT KHI SAI FORMAT (ĐỒNG BỘ VỚI TRÙNG LẶP) */
+.stt-format-warning {
+  display: inline-block;
+  background: #fee2e2;
+  color: #dc2626;
+  border: 1px solid #fca5a5;
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-size: 0.7rem;
+  font-weight: 800;
+  margin-top: 3px;
+  white-space: nowrap;
+}
+[data-theme="dark"] .stt-format-warning {
+  background: #450a0a;
+  color: #fca5a5;
+  border-color: #7f1d1d;
+}
+
+/* BÔI ĐỎ TOÀN BỘ DÒNG CÓ DỮ LIỆU BỊ SAI FORMAT (ĐỒNG BỘ CẢNH BÁO TRÙNG LẶP) */
+tbody tr.is-format-warned td {
+  background-color: #fff8f8 !important;
+}
+[data-theme="dark"] tbody tr.is-format-warned td {
+  background-color: #271418 !important;
+}
+tbody tr.is-format-warned td.col-hotel-name {
+  border-left: 3px solid var(--danger) !important;
+}
+
+
+
+/* ========================================================
    DUPLICATE MANAGER COMPONENT (KHỐI QUẢN LÝ TRÙNG LẶP)
    ======================================================== */
 .dup-manager-box {
