@@ -273,6 +273,29 @@ body {
   transform: translateY(-1px);
 }
 
+.btn-outline-purple {
+  background: var(--bg-card);
+  border: 1px solid #d8b4fe;
+  color: #9333ea;
+  font-weight: 700;
+  transition: all 0.2s ease;
+}
+.btn-outline-purple:hover {
+  background: #f5f3ff;
+  border-color: #a855f7;
+  color: #7e22ce;
+  transform: translateY(-1px);
+}
+[data-theme="dark"] .btn-outline-purple {
+  border-color: #7e22ce;
+  color: #c084fc;
+  background: #1e132c;
+}
+[data-theme="dark"] .btn-outline-purple:hover {
+  background: #2e1065;
+  border-color: #a855f7;
+}
+
 .btn-subtle {
   background: var(--bg-card);
   border-color: var(--border-color);

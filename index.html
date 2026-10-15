@@ -118,6 +118,14 @@
           </div>
           <div class="stat-icon">📞</div>
         </div>
+        <!-- Thống kê: Số lượng mail (cột Email) -->
+        <div class="stat-card" style="border-left: 3px solid #8b5cf6;">
+          <div>
+            <div class="stat-title">Số Lượng Mail</div>
+            <div class="stat-value" id="statEmailAddr" style="color: #8b5cf6;">0</div>
+          </div>
+          <div class="stat-icon" style="background: rgba(139, 92, 246, 0.12); color: #8b5cf6;">📧</div>
+        </div>
         <!-- Thống kê mới 1: Tổng đã gọi (cột Ngày tương tác) -->
         <div class="stat-card" style="border-left: 3px solid #6366f1;">
           <div>
@@ -378,6 +386,9 @@
           <div style="display: flex; gap: 8px; flex-wrap: wrap;">
             <button type="button" class="btn btn-subtle" id="btnClearFormatWarning" style="font-size: 0.8rem; padding: 5px 12px;" onclick="clearFormatWarnings()">
               🧹 Bỏ cảnh báo format
+            </button>
+            <button type="button" class="btn btn-outline-purple" id="btnStandardizePhone" style="font-size: 0.8rem; padding: 5px 12px;" onclick="standardizeFormatPhoneNumbers()" title="Chuẩn hóa các số điện thoại hơn 10 chữ số và thiếu số 0 ở đầu thành 0 + 10 số đầu">
+              📞 Chuẩn hóa SĐT
             </button>
           </div>
         </div>
@@ -749,11 +760,11 @@
 
       <div class="modal-body" style="padding: 18px 22px; display: flex; flex-direction: column; gap: 14px;">
         <div style="font-size: 0.88rem; color: var(--text-main); line-height: 1.5;">
-          Điền các từ khóa của các khách sạn hợp lệ. Bất kỳ khách sạn nào <strong>không có số sao</strong> và <strong>không có số điện thoại</strong> mà trong tên <strong>không bao gồm</strong> những từ khóa này sẽ bị cảnh báo loại bỏ.
+          Điền các từ khóa của các khách sạn hợp lệ. Bất kỳ khách sạn nào <strong>nằm ngoài nguyên tắc an toàn (không đồng thời có số sao và số điện thoại)</strong> mà trong tên <strong>không bao gồm</strong> những từ khóa này sẽ bị cảnh báo loại bỏ.
         </div>
 
         <div style="background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: var(--radius-sm); padding: 10px 14px; font-size: 0.82rem; color: #166534; line-height: 1.5;">
-          🛡️ <strong>Nguyên tắc an toàn:</strong> Toàn bộ cơ sở có số sao (1-5 sao tại CategoryName) hoặc có số điện thoại sẽ <strong>luôn được bảo toàn nguyên vẹn</strong>, không bao giờ bị ảnh hưởng bởi bộ lọc này.
+          🛡️ <strong>Nguyên tắc an toàn:</strong> Toàn bộ cơ sở có số sao (1-5 sao tại CategoryName) và có số điện thoại sẽ <strong>luôn được bảo toàn nguyên vẹn</strong>, không bao giờ bị ảnh hưởng bởi bộ lọc này.
         </div>
 
         <div class="form-group" style="margin-bottom: 0;">

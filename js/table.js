@@ -51,6 +51,7 @@ function toggleStickyMode() {
 // ========================================================
 function updateGeneralStats() {
   let validPhoneCount = 0;
+  let emailAddrCount = 0;
   let emailSendCount = 0;
   let zaloSendCount = 0;
   let calledCount = 0;
@@ -62,6 +63,13 @@ function updateGeneralStats() {
   hotelDataset.forEach(item => {
     const phone = String(item.cells[2] || '').replace(/[^\d]/g, '');
     if (phone && phone.length >= 8) validPhoneCount++;
+
+    // Số lượng mail: Đọc từ cột Email (cells[1])
+    const emailVal = String(item.cells[1] || '').trim();
+    if (emailVal && emailVal !== '-' && emailVal !== '—' && emailVal !== '(trống)' && (emailVal.includes('@') || emailVal.length >= 5)) {
+      emailAddrCount++;
+    }
+
     if (item.cells[7] === 'x' || item.cells[8]) emailSendCount++;
     if (item.cells[15] === 'x' || item.cells[16]) zaloSendCount++;
 
@@ -84,6 +92,10 @@ function updateGeneralStats() {
   const total = hotelDataset.length;
   document.getElementById('statTotal').textContent = total.toLocaleString();
   document.getElementById('statPhone').textContent = validPhoneCount.toLocaleString();
+
+  const elEmailAddr = document.getElementById('statEmailAddr');
+  if (elEmailAddr) elEmailAddr.textContent = emailAddrCount.toLocaleString();
+
   document.getElementById('statEmail').textContent = emailSendCount.toLocaleString();
   document.getElementById('statZalo').textContent = zaloSendCount.toLocaleString();
 
@@ -224,7 +236,7 @@ function renderTable() {
     // Status badge next to hotel name
     let statusBadge = '';
     if (isFormatWarned) {
-      statusBadge = `<span class="badge-warn-format" title="Sai loại hình: Không có số sao, không có SĐT và Tên không chứa từ khóa chuẩn">⚠️ Sai format</span>`;
+      statusBadge = `<span class="badge-warn-format" title="Sai loại hình: Tên không chứa từ khóa chuẩn (không đồng thời có số sao và số điện thoại)">⚠️ Sai format</span>`;
     } else if (isDual) {
       statusBadge = `<span class="badge-dual-shield-warn" title="Được bảo vệ bởi: '${escapeHtml(row.matchedProtectKw)}' (Dính cảnh báo: ${escapeHtml(row.matchedWarnKw)} - Ưu tiên bảo vệ, tuyệt đối không bị xóa)">🛡️⚠️ Bảo vệ</span>`;
     } else if (isProtected) {
@@ -258,7 +270,7 @@ function renderTable() {
     // Cảnh báo sai format ở ô STT
     let formatSttWarning = '';
     if (isFormatWarned) {
-      formatSttWarning = `<span class="stt-format-warning" title="Sai loại hình: Tên không chứa từ khóa chuẩn, không có số sao và không có SĐT">⚠️ Sai format</span>`;
+      formatSttWarning = `<span class="stt-format-warning" title="Sai loại hình: Tên không chứa từ khóa chuẩn (không đồng thời có số sao và số điện thoại)">⚠️ Sai format</span>`;
     }
 
     // Nhãn trùng lặp đằng sau Tên nhà cung cấp

@@ -248,19 +248,19 @@ function executeFormatNameCheck() {
 
   let warned = 0;
   hotelDataset.forEach(item => {
-    // 1. Kiểm tra phạm vi an toàn: có số sao HOẶC có số điện thoại
+    // 1. Kiểm tra phạm vi an toàn: CÓ SỐ SAO VÀ CÓ SỐ ĐIỆN THOẠI
     const catVal = item.cells[3] || '';
     const phoneVal = item.cells[2] || '';
     const hasStar = extractStarRating(catVal) > 0;
     const hasPhone = hasValidPhone(phoneVal);
 
-    if (hasStar || hasPhone) {
-      // AN TOÀN TUYỆT ĐỐI: Nằm trong nhóm khách sạn có số sao hoặc có phone
+    if (hasStar && hasPhone) {
+      // AN TOÀN TUYỆT ĐỐI: Cơ sở có số sao (1-5 sao tại CategoryName) VÀ có số điện thoại
       item.isFormatWarned = false;
       return;
     }
 
-    // 2. Với các cơ sở ngoài phạm vi (KHÔNG có số sao VÀ KHÔNG có số điện thoại):
+    // 2. Với các cơ sở ngoài phạm vi an toàn (KHÔNG đồng thời có số sao và số điện thoại):
     // Tập trung kiểm tra cột Tên khách sạn (item.cells[0])
     const hotelName = String(item.cells[0] || '').trim().toLowerCase();
     const nameNoTone = (typeof removeVietnameseTones === 'function') ? removeVietnameseTones(hotelName) : hotelName;
@@ -297,7 +297,7 @@ function executeFormatNameCheck() {
   if (warned > 0) {
     showToast(`⚡ Đã kiểm tra tên chuẩn: Phát hiện ${warned} cơ sở sai loại hình (cảnh báo vi phạm)!`, 'warning');
   } else {
-    showToast('⚡ Đã kiểm tra tên chuẩn: 100% cơ sở đều hợp lệ hoặc nằm trong nhóm an toàn (có sao / có phone)!', 'success');
+    showToast('⚡ Đã kiểm tra tên chuẩn: 100% cơ sở đều hợp lệ hoặc nằm trong nhóm an toàn (có sao & có phone)!', 'success');
   }
 }
 
@@ -399,6 +399,64 @@ function clearFormatWarnings() {
   applyFilters();
   showToast('Đã bỏ toàn bộ đánh dấu cảnh báo format trên bảng!', 'info');
 }
+
+// ========================================================
+// CHUẨN HÓA SỐ ĐIỆN THOẠI TRONG BỘ LỌC FORMAT
+// Chỉ tập trung cột "Phone" (cells[2]):
+// Xem xét những số hơn 10 chữ số VÀ không có số 0 đứng trước (!startsWith('0'))
+// Chuẩn hóa thành: '0' + 10 số đầu tiên (Ví dụ: "236356655505835000000" -> "02363566555")
+// Những số <= 10 chữ số sẽ giữ nguyên, không chỉnh sửa.
+// ========================================================
+function standardizeFormatPhoneNumbers() {
+  if (!hotelDataset || hotelDataset.length === 0) {
+    showToast('Chưa có dữ liệu để chuẩn hóa số điện thoại! Vui lòng nạp tệp trước.', 'warning');
+    return;
+  }
+
+  // Lưu bản sao snapshot nếu chưa có để hỗ trợ khôi phục
+  if (!originalDatasetSnapshot) {
+    originalDatasetSnapshot = JSON.parse(JSON.stringify(hotelDataset));
+  }
+
+  let updatedCount = 0;
+
+  hotelDataset.forEach(item => {
+    const rawVal = item.cells[2];
+    if (rawVal === null || rawVal === undefined) return;
+    let str = String(rawVal).trim();
+    if (!str) return;
+
+    if (str.startsWith("'")) {
+      str = str.substring(1).trim();
+    }
+    const digits = str.replace(/[^\d]/g, '');
+
+    // Điều kiện: hơn 10 chữ số (> 10) VÀ không có số 0 đứng trước (!digits.startsWith('0'))
+    // Các số <= 10 chữ số sẽ không phải mục tiêu chỉnh sửa
+    if (digits.length > 10 && !digits.startsWith('0')) {
+      const standardized = "'0" + digits.substring(0, 10);
+      item.cells[2] = standardized;
+      if (item.phone !== undefined) {
+        item.phone = standardized;
+      }
+      updatedCount++;
+    }
+  });
+
+  if (updatedCount > 0) {
+    // Nếu kiểm tra trùng lặp đang chạy thì đánh giá lại để cập nhật trạng thái trùng
+    if (dupCheckPerformed && typeof runDuplicateCheckFile === 'function') {
+      runDuplicateCheckFile();
+    } else {
+      updateGeneralStats();
+      applyFilters();
+    }
+    showToast(`Đã chuẩn hóa thành công ${updatedCount} số điện thoại về chuẩn 11 số (0 + 10 số đầu)!`, 'success');
+  } else {
+    showToast('Không có số điện thoại nào cần chuẩn hóa (tất cả đã có số 0 ở đầu hoặc không quá 10 chữ số)!', 'info');
+  }
+}
+
 
 function updateFormatUIStats() {
   const statusEl = document.getElementById('formatStatusText');
