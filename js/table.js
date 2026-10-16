@@ -47,25 +47,72 @@ function toggleStickyMode() {
 // ========================================================
 // GENERAL STATS (TOTAL, PHONES, EMAIL X, ZALO X, AI READS)
 // ========================================================
-// GENERAL STATS (TOTAL, PHONES, EMAIL X, ZALO X, AI READS)
+// GENERAL STATS (TOTAL, PHONES, EMAIL X, ZALO X, AI READS & NEW METRICS)
 // ========================================================
 function updateGeneralStats() {
   let validPhoneCount = 0;
+  let emailAddrCount = 0;
   let emailSendCount = 0;
   let zaloSendCount = 0;
+  let calledCount = 0;
+  let mailSendCountOnly = 0;
+  let mailContractCount = 0;
+  let zaloSendCountOnly = 0;
+  let zaloContractCount = 0;
 
   hotelDataset.forEach(item => {
     const phone = String(item.cells[2] || '').replace(/[^\d]/g, '');
     if (phone && phone.length >= 8) validPhoneCount++;
+
+    // Số lượng mail: Đọc từ cột Email (cells[1])
+    const emailVal = String(item.cells[1] || '').trim();
+    if (emailVal && emailVal !== '-' && emailVal !== '—' && emailVal !== '(trống)' && (emailVal.includes('@') || emailVal.length >= 5)) {
+      emailAddrCount++;
+    }
+
     if (item.cells[7] === 'x' || item.cells[8]) emailSendCount++;
     if (item.cells[15] === 'x' || item.cells[16]) zaloSendCount++;
+
+    // 1. Số lượng đã gọi: Cột Ngày tương tác (cells[5])
+    if (item.cells[5] && String(item.cells[5]).trim() !== '') calledCount++;
+
+    // 2. Số lượng gửi mail: Cột Gửi email (cells[8])
+    if (item.cells[8] && String(item.cells[8]).trim() !== '') mailSendCountOnly++;
+
+    // 3. Số lượng HĐ từ mail: Cột Ngày nhận Báo giá, Hợp đồng email (cells[11])
+    if (item.cells[11] && String(item.cells[11]).trim() !== '') mailContractCount++;
+
+    // 4. Số lượng gửi zalo: Cột Gửi Zalo (cells[16])
+    if (item.cells[16] && String(item.cells[16]).trim() !== '') zaloSendCountOnly++;
+
+    // 5. Số lượng HĐ từ zalo: Cột Ngày nhận Báo giá, Hợp đồng zalo (cells[19])
+    if (item.cells[19] && String(item.cells[19]).trim() !== '') zaloContractCount++;
   });
 
   const total = hotelDataset.length;
   document.getElementById('statTotal').textContent = total.toLocaleString();
   document.getElementById('statPhone').textContent = validPhoneCount.toLocaleString();
+
+  const elEmailAddr = document.getElementById('statEmailAddr');
+  if (elEmailAddr) elEmailAddr.textContent = emailAddrCount.toLocaleString();
+
   document.getElementById('statEmail').textContent = emailSendCount.toLocaleString();
   document.getElementById('statZalo').textContent = zaloSendCount.toLocaleString();
+
+  const elCalled = document.getElementById('statCalled');
+  if (elCalled) elCalled.textContent = calledCount.toLocaleString();
+
+  const elMailSend = document.getElementById('statMailSend');
+  if (elMailSend) elMailSend.textContent = mailSendCountOnly.toLocaleString();
+
+  const elMailContract = document.getElementById('statMailContract');
+  if (elMailContract) elMailContract.textContent = mailContractCount.toLocaleString();
+
+  const elZaloSend = document.getElementById('statZaloSend');
+  if (elZaloSend) elZaloSend.textContent = zaloSendCountOnly.toLocaleString();
+
+  const elZaloContract = document.getElementById('statZaloContract');
+  if (elZaloContract) elZaloContract.textContent = zaloContractCount.toLocaleString();
 
   const dupCardElem = document.getElementById('statDuplicates');
   if (dupCardElem) {
@@ -147,7 +194,7 @@ function renderTable() {
     `;
   }
 
-  headerHtml += `<th style="width: 80px; min-width: 80px; text-align: center;">Thao tác</th></tr>`;
+  headerHtml += `<th style="width: 140px; min-width: 140px; text-align: center;">Thao tác</th></tr>`;
   thead.innerHTML = headerHtml;
 
   const totalRows = displayedDataset.length;
@@ -163,18 +210,22 @@ function renderTable() {
   tbody.innerHTML = pageRows.map((row, idx) => {
     const rowNum = startIndex + idx + 1;
     const displayStt = row.originalStt || rowNum;
-    const isDup = row.isDup;
-    const isDual = !!row.isSmartDual;
+    const isDup = (activeWarningType === 'dup') && !!row.isDup;
+    const isDupFirst = (activeWarningType === 'dup') && !!row.isDupFirst;
+    const isFormatWarned = (activeWarningType === 'format') && !!row.isFormatWarned;
+    const isDual = (activeWarningType === 'smart') && !!row.isSmartDual;
     const isProtected = row.isSmartProtected && !isDual;
-    const isWarned = row.isSmartWarned && !row.isSmartProtected;
+    const isWarned = (activeWarningType === 'smart') && row.isSmartWarned && !row.isSmartProtected;
     const isPassiveProtected = !!row.isPassiveProtected;
     const hotelName = row.cells[0] || '(Chưa có tên)';
 
     let trClasses = [];
     if (isDup) trClasses.push('is-duplicate');
-    if (row.isDupFirst) trClasses.push('is-duplicate-first');
+    if (isDupFirst) trClasses.push('is-duplicate-first');
     if (isPassiveProtected) trClasses.push('is-passive-protected');
-    if (isDual) {
+    if (isFormatWarned) {
+      trClasses.push('is-format-warned');
+    } else if (isDual) {
       trClasses.push('is-smart-dual');
     } else if (isProtected) {
       trClasses.push('is-smart-protected');
@@ -184,7 +235,9 @@ function renderTable() {
 
     // Status badge next to hotel name
     let statusBadge = '';
-    if (isDual) {
+    if (isFormatWarned) {
+      statusBadge = `<span class="badge-warn-format" title="Sai loại hình: Tên không chứa từ khóa chuẩn (không đồng thời có số sao và số điện thoại)">⚠️ Sai format</span>`;
+    } else if (isDual) {
       statusBadge = `<span class="badge-dual-shield-warn" title="Được bảo vệ bởi: '${escapeHtml(row.matchedProtectKw)}' (Dính cảnh báo: ${escapeHtml(row.matchedWarnKw)} - Ưu tiên bảo vệ, tuyệt đối không bị xóa)">🛡️⚠️ Bảo vệ</span>`;
     } else if (isProtected) {
       statusBadge = `<span class="badge-shield" title="Được bảo vệ tuyệt đối bởi từ khóa: '${escapeHtml(row.matchedProtectKw)}'">🛡️ Bảo vệ</span>`;
@@ -203,24 +256,30 @@ function renderTable() {
 
     // Cảnh báo trùng lặp ở ô STT
     let dupSttWarning = '';
-    if (row.isDup) {
+    if (isDup) {
       if (row.isDupDb) {
         dupSttWarning = `<span class="stt-dup-warning stt-dup-db-warning" title="⚠️ Dữ liệu này bị trùng với bản ghi trong kho IndexedDB">⚠️ Trùng kho DB</span>`;
       } else {
         const firstRef = row.dupNameFirstStt || row.dupPhoneFirstStt || row.dupEmailFirstStt || '';
         dupSttWarning = `<span class="stt-dup-warning" title="Dòng trùng lặp (Đứng sau cơ sở gốc #${firstRef})">⚠️ Trùng${firstRef ? ' #' + firstRef : ''}</span>`;
       }
-    } else if (row.isDupFirst) {
+    } else if (isDupFirst) {
       dupSttWarning = `<span class="stt-dup-first" title="Cơ sở gốc đầu tiên (Có các dòng trùng đứng sau)">⭐ Gốc #${displayStt}</span>`;
+    }
+
+    // Cảnh báo sai format ở ô STT
+    let formatSttWarning = '';
+    if (isFormatWarned) {
+      formatSttWarning = `<span class="stt-format-warning" title="Sai loại hình: Tên không chứa từ khóa chuẩn (không đồng thời có số sao và số điện thoại)">⚠️ Sai format</span>`;
     }
 
     // Nhãn trùng lặp đằng sau Tên nhà cung cấp
     let nameDupTag = '';
-    if (row.isDup && row.isDupDb && row.dupDbName) {
+    if (isDup && row.isDupDb && row.dupDbName) {
       nameDupTag = ` <span class="badge-dup-tag badge-dup-db-tag" title="Trùng Tên cơ sở với dữ liệu trong kho DB">[Trùng kho DB]</span>`;
-    } else if (row.dupNameFirstStt && row.isDup) {
+    } else if (row.dupNameFirstStt && isDup) {
       nameDupTag = ` <span class="badge-dup-tag" title="Trùng Tên cơ sở với cơ sở gốc tại STT #${row.dupNameFirstStt}">[Trùng #${row.dupNameFirstStt}]</span>`;
-    } else if (row.hasDupNameFollowers) {
+    } else if (row.hasDupNameFollowers && isDupFirst) {
       nameDupTag = ` <span class="badge-dup-orig-tag" title="Tên cơ sở gốc đầu tiên tại STT #${displayStt}">[Gốc #${displayStt}]</span>`;
     }
 
@@ -231,6 +290,7 @@ function renderTable() {
             ${sttShieldHtml}
             <span class="stt-num-text">${displayStt}</span>
             ${dupSttWarning}
+            ${formatSttWarning}
           </div>
         </td>
         <td class="col-hotel-name">
@@ -292,10 +352,15 @@ function renderTable() {
     }
 
     rowHtml += `
-      <td style="text-align: center;">
-        <button class="btn-view-row" onclick="openRowDetail(${row.id})" title="Xem đầy đủ 26 trường">
-          👁️ Xem
-        </button>
+      <td style="text-align: center; white-space: nowrap;">
+        <div style="display: inline-flex; align-items: center; justify-content: center; gap: 6px;">
+          <button type="button" class="btn-view-row" onclick="openRowDetail(${row.id})" title="Xem đầy đủ 26 trường">
+            👁️ Xem
+          </button>
+          <button type="button" class="btn-delete-row" onclick="deleteSingleRow(${row.id})" title="Chủ động xóa dữ liệu nhà cung cấp này">
+            🗑️ Xóa
+          </button>
+        </div>
       </td>
     </tr>`;
 
@@ -439,6 +504,120 @@ function closeDetailModal() {
   document.getElementById('detailModal').classList.remove('open');
 }
 
+// ========================================================
+// CHỦ ĐỘNG XÓA TỪNG DÒNG DỮ LIỆU (QUYỀN HẠN TỐI CAO - CÓ CẢNH BÁO KHIÊN)
+// ========================================================
+
+let pendingDeleteRowId = null;
+
+function deleteSingleRow(rowId) {
+  const item = hotelDataset.find(r => r.id === rowId);
+  if (!item) {
+    showToast('Không tìm thấy dòng dữ liệu cần xóa!', 'warning');
+    return;
+  }
+
+  pendingDeleteRowId = rowId;
+
+  const isPassive = !!item.isPassiveProtected;
+  const isSmart = !!(item.isSmartProtected || item.isSmartDual);
+  const isShielded = isPassive || isSmart;
+
+  // Nếu cơ sở KHÔNG có khiên bảo vệ -> Xóa ngay lập tức không cần hiện popup hỏi
+  if (!isShielded) {
+    executeDeleteSingleRow();
+    return;
+  }
+
+  // Nếu cơ sở CÓ khiên bảo vệ -> Điền thông tin và mở popup cảnh báo xác nhận
+  const nameEl = document.getElementById('deleteConfirmHotelName');
+  const phoneEl = document.getElementById('deleteConfirmHotelPhone');
+  const emailEl = document.getElementById('deleteConfirmHotelEmail');
+  const titleEl = document.getElementById('confirmDeleteModalTitle');
+  const bannerEl = document.getElementById('deleteShieldWarningBanner');
+  const reasonEl = document.getElementById('deleteShieldReasonText');
+
+  if (nameEl) nameEl.textContent = item.cells[0] || '(Chưa có tên)';
+  if (phoneEl) phoneEl.textContent = item.cells[2] || '(Trống)';
+  if (emailEl) emailEl.textContent = item.cells[1] || '(Trống)';
+
+  let reasons = [];
+  if (isPassive) {
+    const pReasons = (item.passiveProtectReasons && item.passiveProtectReasons.length > 0)
+      ? item.passiveProtectReasons.join(', ')
+      : 'Có dữ liệu tương tác/báo giá';
+    reasons.push(`Bảo vệ thụ động: ${pReasons}`);
+  }
+  if (isSmart) {
+    reasons.push(`Bộ lọc thông minh: Khớp từ khóa '${item.matchedProtectKw || ''}'`);
+  }
+  if (reasonEl) reasonEl.innerHTML = reasons.map(r => `• ${escapeHtml(r)}`).join('<br>');
+  if (bannerEl) bannerEl.style.display = 'block';
+  if (titleEl) titleEl.innerHTML = `<span>🛡️⚠️</span> Xác Nhận Xóa Cơ Sở Có Khiên Bảo Vệ`;
+
+  const modal = document.getElementById('confirmDeleteRowModal');
+  if (modal) modal.classList.add('open');
+}
+
+// Alias tương thích với Ngot_Huy
+const deleteTableRow = deleteSingleRow;
+
+function closeConfirmDeleteModal() {
+  const modal = document.getElementById('confirmDeleteRowModal');
+  if (modal) modal.classList.remove('open');
+  pendingDeleteRowId = null;
+}
+
+function executeDeleteSingleRow() {
+  if (pendingDeleteRowId === null) return;
+  const targetId = pendingDeleteRowId;
+  const itemIndex = hotelDataset.findIndex(r => r.id === targetId);
+  if (itemIndex === -1) {
+    closeConfirmDeleteModal();
+    return;
+  }
+
+  const targetItem = hotelDataset[itemIndex];
+  const isPassive = !!targetItem.isPassiveProtected;
+  const isSmart = !!(targetItem.isSmartProtected || targetItem.isSmartDual);
+  const isShielded = isPassive || isSmart;
+
+  // Ghi vào Lịch sử lọc (Filter History)
+  if (typeof filterHistoryList !== 'undefined') {
+    const historyReason = isShielded
+      ? `Xóa chủ động (Có khiên 🛡️: ${isPassive ? 'Thụ động' : 'Từ khóa'})`
+      : 'Xóa chủ động';
+    filterHistoryList.push({
+      id: 'hist_' + Date.now() + '_' + Math.random().toString(36).substr(2, 7),
+      item: JSON.parse(JSON.stringify(targetItem)),
+      sourceType: 'table',
+      reason: historyReason,
+      timestamp: new Date().toLocaleTimeString('vi-VN')
+    });
+  }
+
+  // Xóa khỏi bảng dữ liệu chính (hotelDataset)
+  hotelDataset.splice(itemIndex, 1);
+
+  if (typeof lastRenderedDropdownTab !== 'undefined') {
+    lastRenderedDropdownTab = null;
+  }
+
+  closeConfirmDeleteModal();
+
+  // Đánh giá lại toàn bộ và cập nhật giao diện
+  if (typeof analyzeAndCheckDuplicates === 'function') analyzeAndCheckDuplicates();
+  if (typeof evaluatePassiveProtectionOnDataset === 'function') evaluatePassiveProtectionOnDataset();
+  if (typeof evaluateSmartFiltersOnDataset === 'function') evaluateSmartFiltersOnDataset();
+  if (typeof populateDropdownFilters === 'function') populateDropdownFilters();
+  if (typeof applyFilters === 'function') applyFilters();
+  if (typeof updateGeneralStats === 'function') updateGeneralStats();
+  if (typeof updateDupUIStats === 'function') updateDupUIStats();
+  if (typeof updateFilterHistoryButtons === 'function') updateFilterHistoryButtons();
+
+  const hotelName = targetItem.cells[0] || 'Cơ sở';
+  showToast(`Đã xóa chủ động cơ sở: "${hotelName}"`, 'success');
+}
 
 // ========================================================
 // XÓA TRẮNG DỮ LIỆU HIỆN TẠI
@@ -448,16 +627,21 @@ function clearCurrentData() {
   if (confirm('Bạn có chắc chắn muốn xóa toàn bộ bảng dữ liệu hiện tại?')) {
     hotelDataset = [];
     displayedDataset = [];
+    filterHistoryList = [];
     currentPage = 1;
     originalDatasetSnapshot = null;
     dupCheckPerformed = false;
     dupStats = { total: 0, name: 0, phone: 0, email: 0 };
+    formatCheckPerformed = false;
+    formatWarnedCount = 0;
+    if (typeof switchActiveWarningType === 'function') switchActiveWarningType('none');
     document.getElementById('fileInput').value = '';
     updateCurrentFileNameDisplay('');
     const resetBtn = document.getElementById('btnResetSort');
     if (resetBtn) resetBtn.style.display = 'none';
     updateGeneralStats();
     evaluateSmartFiltersOnDataset();
+    if (typeof updateFormatUIStats === 'function') updateFormatUIStats();
     applyFilters();
     updateDupUIStats();
     showToast('Đã xóa dữ liệu trên bảng.', 'info');

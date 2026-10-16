@@ -11,14 +11,40 @@ function analyzeAndCheckDuplicates() {
 // ========================================================
 // DUPLICATE MANAGEMENT FUNCTIONS (KHỐI QUẢN LÝ TRÙNG LẶP)
 // ========================================================
-function onDupCriteriaChange() {
-  ['chkDupName', 'chkDupPhone', 'chkDupEmail'].forEach(id => {
+function onDupCriteriaChange(selectedKey) {
+  const map = {
+    name: 'chkDupName',
+    phone: 'chkDupPhone',
+    email: 'chkDupEmail'
+  };
+  const targetId = map[selectedKey] || selectedKey;
+  const targetChk = targetId ? document.getElementById(targetId) : null;
+
+  if (targetChk) {
+    if (targetChk.checked) {
+      // Chỉ cho phép chọn duy nhất 1 tiêu chí: bỏ chọn các tiêu chí còn lại
+      Object.values(map).forEach(id => {
+        if (id !== targetId) {
+          const el = document.getElementById(id);
+          if (el) el.checked = false;
+        }
+      });
+    } else {
+      // Đảm bảo luôn có ít nhất 1 tiêu chí được chọn
+      targetChk.checked = true;
+    }
+  }
+
+  // Cập nhật giao diện card active
+  Object.values(map).forEach(id => {
     const chk = document.getElementById(id);
+    if (!chk) return;
     const card = chk.closest('.dup-checkbox-card');
     if (card) {
       card.classList.toggle('active', chk.checked);
     }
   });
+
   if (dupCheckPerformed) {
     const statusElem = document.getElementById('dupCheckStatus');
     if (statusElem) statusElem.textContent = 'Đã đổi tiêu chí (Bấm "Kiểm tra trong tệp" hoặc "Kiểm tra trong DB" để áp dụng lại)';
@@ -44,6 +70,7 @@ function runDuplicateCheckFile() {
   }
 
   dupCheckMode = 'file';
+  if (typeof switchActiveWarningType === 'function') switchActiveWarningType('dup');
 
   // 1. Reset all duplicate flags
   hotelDataset.forEach((item, idx) => {
@@ -215,6 +242,7 @@ async function runDuplicateCheckDb() {
   }
 
   showToast('Đang kiểm tra trùng lặp dữ liệu với kho IndexedDB...', 'info');
+  if (typeof switchActiveWarningType === 'function') switchActiveWarningType('dup');
 
   const tx = dbInstance.transaction(STORE_NAME, 'readonly');
   const store = tx.objectStore(STORE_NAME);
@@ -376,6 +404,7 @@ function resetDupCheckState() {
   dupCheckPerformed = false;
   dupCheckMode = 'file';
   dupStats = { total: 0, name: 0, phone: 0, email: 0, mode: 'file' };
+  if (typeof switchActiveWarningType === 'function') switchActiveWarningType('none');
   hotelDataset.forEach(i => {
     i.isDup = false;
     i.isDupFirst = false;
@@ -505,6 +534,31 @@ async function confirmExecuteDupDelete() {
   // 1. XÓA THEO TỆP
   if (target === 'file' || target === 'both') {
     const beforeCount = hotelDataset.length;
+    const itemsToDelete = hotelDataset.filter(i => i.isDup && !i.isPassiveProtected);
+
+    // Ghi nhận các dòng bị xóa vào Lịch sử lọc (filterHistoryList)
+    const checkName = document.getElementById('chkDupName').checked;
+    const checkPhone = document.getElementById('chkDupPhone').checked;
+    const checkEmail = document.getElementById('chkDupEmail').checked;
+
+    itemsToDelete.forEach(item => {
+      let reason = 'Trùng lặp';
+      if (item.dupDbName) reason = 'Trùng tên (DB)';
+      else if (item.dupDbPhone) reason = 'Trùng SĐT (DB)';
+      else if (item.dupDbEmail) reason = 'Trùng Email (DB)';
+      else if (checkName) reason = 'Trùng tên';
+      else if (checkPhone) reason = 'Trùng SĐT';
+      else if (checkEmail) reason = 'Trùng Email';
+
+      filterHistoryList.push({
+        id: 'hist_' + Date.now() + '_' + Math.random().toString(36).substr(2, 7),
+        item: JSON.parse(JSON.stringify(item)),
+        sourceType: 'dup',
+        reason: reason,
+        timestamp: new Date().toLocaleTimeString('vi-VN')
+      });
+    });
+
     // Giữ lại cơ sở đầu tiên HOẶC cơ sở có khiên bảo vệ thụ động tối cao (dù bị trùng vẫn không xóa)
     hotelDataset = hotelDataset.filter(i => !i.isDup || i.isPassiveProtected);
     deletedFileCount = beforeCount - hotelDataset.length;
@@ -609,6 +663,7 @@ async function confirmExecuteDupDelete() {
   }
 
   closeDupDeleteModal();
+  if (typeof updateFilterHistoryButtons === 'function') updateFilterHistoryButtons();
   showToast(`Đã xóa thành công ${deletedFileCount} dòng trùng lặp trong tệp! (Cơ sở đầu tiên đã được giữ lại)`, 'success');
 }
 

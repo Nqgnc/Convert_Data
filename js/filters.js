@@ -34,6 +34,13 @@ function handleSmartFilterChange() {
   smartCategoryKeywords = parseKeywords(document.getElementById('kwCategoryInput').value);
   smartProtectKeywords = parseKeywords(document.getElementById('kwProtectInput').value);
 
+  const hasKeywords = smartTitleKeywords.length > 0 || smartCategoryKeywords.length > 0 || smartProtectKeywords.length > 0;
+  if (hasKeywords) {
+    switchActiveWarningType('smart');
+  } else if (activeWarningType === 'smart') {
+    switchActiveWarningType('none');
+  }
+
   evaluateSmartFiltersOnDataset();
   applyFilters();
 }
@@ -45,10 +52,456 @@ function clearSmartKeywords() {
   smartTitleKeywords = [];
   smartCategoryKeywords = [];
   smartProtectKeywords = [];
+  if (activeWarningType === 'smart') {
+    switchActiveWarningType('none');
+  }
   evaluateSmartFiltersOnDataset();
   applyFilters();
   showToast('Đã xóa sạch từ khóa bộ lọc thông minh!', 'info');
 }
+
+// ========================================================
+// ĐIỀU PHỐI ĐỘ ƯU TIÊN VÀ NHƯỜNG CHỖ CẢNH BÁO ('none' | 'dup' | 'smart' | 'format')
+// ========================================================
+function switchActiveWarningType(type) {
+  activeWarningType = type || 'none';
+
+  if (activeWarningType === 'format') {
+    // 1. TẮT HOÀN TOÀN CẢNH BÁO TRÙNG LẶP (Dọn sạch cờ và giao diện trùng lặp)
+    dupCheckPerformed = false;
+    dupStats = { total: 0, name: 0, phone: 0, email: 0, mode: 'file' };
+    const btnToggleDup = document.getElementById('btnToggleDupFilter');
+    if (btnToggleDup) btnToggleDup.textContent = '👁️ Chỉ xem các dòng trùng';
+    const dupStatus = document.getElementById('dupCheckStatus');
+    if (dupStatus) dupStatus.textContent = 'Chưa kiểm tra (Đã tắt để hiển thị Bộ lọc Format)';
+    const dupTotalBadge = document.getElementById('statDupTotalNum');
+    if (dupTotalBadge) dupTotalBadge.textContent = '0';
+    const dupNameBadge = document.getElementById('statDupNameNum');
+    if (dupNameBadge) dupNameBadge.textContent = 'Tên: 0';
+    const dupPhoneBadge = document.getElementById('statDupPhoneNum');
+    if (dupPhoneBadge) dupPhoneBadge.textContent = 'Phone: 0';
+    const dupEmailBadge = document.getElementById('statDupEmailNum');
+    if (dupEmailBadge) dupEmailBadge.textContent = 'Email: 0';
+    const statDupHeader = document.getElementById('statDuplicates');
+    if (statDupHeader) statDupHeader.textContent = '0';
+
+    // 2. DỌN SẠCH CỜ TRÙNG VÀ CỜ SMART TRÊN TỪNG DÒNG
+    if (Array.isArray(hotelDataset)) {
+      hotelDataset.forEach(item => {
+        // Tắt toàn bộ cờ trùng
+        item.isDup = false;
+        item.isDupFirst = false;
+        item.isDupDb = false;
+        item.dupNameFirstStt = null;
+        item.dupPhoneFirstStt = null;
+        item.dupEmailFirstStt = null;
+        item.hasDupNameFollowers = false;
+        item.hasDupPhoneFollowers = false;
+        item.hasDupEmailFollowers = false;
+        item.dupDbName = false;
+        item.dupDbPhone = false;
+        item.dupDbEmail = false;
+
+        // Tắt cờ smart filter
+        item.isSmartWarned = false;
+        item.isSmartDual = false;
+        item.matchedWarnKw = '';
+      });
+    }
+
+    // 3. Nếu đang kẹt ở tab lọc duplicate, tự động đưa về 'all' để hiện đầy đủ bảng
+    if (currentFilter === 'duplicate') {
+      currentFilter = 'all';
+      document.querySelectorAll('.filter-pill').forEach(pill => {
+        pill.classList.toggle('active', pill.dataset.filter === 'all');
+      });
+    }
+
+  } else if (activeWarningType === 'dup') {
+    // 1. TẮT HOÀN TOÀN CẢNH BÁO FORMAT (Dọn sạch cờ và giao diện format)
+    formatCheckPerformed = false;
+    formatWarnedCount = 0;
+    if (Array.isArray(hotelDataset)) {
+      hotelDataset.forEach(item => {
+        item.isFormatWarned = false;
+        item.formatWarnReason = '';
+
+        // Tắt cờ smart filter
+        item.isSmartWarned = false;
+        item.isSmartDual = false;
+        item.matchedWarnKw = '';
+      });
+    }
+    updateFormatUIStats();
+
+  } else if (activeWarningType === 'smart') {
+    // 1. TẮT HOÀN TOÀN CẢNH BÁO FORMAT
+    formatCheckPerformed = false;
+    formatWarnedCount = 0;
+    if (Array.isArray(hotelDataset)) {
+      hotelDataset.forEach(item => {
+        item.isFormatWarned = false;
+        item.formatWarnReason = '';
+
+        // Tắt cờ trùng
+        item.isDup = false;
+        item.isDupFirst = false;
+        item.isDupDb = false;
+        item.dupNameFirstStt = null;
+        item.dupPhoneFirstStt = null;
+        item.dupEmailFirstStt = null;
+        item.hasDupNameFollowers = false;
+        item.hasDupPhoneFollowers = false;
+        item.hasDupEmailFollowers = false;
+        item.dupDbName = false;
+        item.dupDbPhone = false;
+        item.dupDbEmail = false;
+      });
+    }
+    updateFormatUIStats();
+
+    // 2. TẮT GIAO DIỆN TRÙNG LẶP
+    dupCheckPerformed = false;
+    dupStats = { total: 0, name: 0, phone: 0, email: 0, mode: 'file' };
+    const btnToggleDup = document.getElementById('btnToggleDupFilter');
+    if (btnToggleDup) btnToggleDup.textContent = '👁️ Chỉ xem các dòng trùng';
+    const dupStatus = document.getElementById('dupCheckStatus');
+    if (dupStatus) dupStatus.textContent = 'Chưa kiểm tra (Đã nhường chỗ cho Bộ lọc Thông Minh)';
+    if (typeof updateDupUIStats === 'function') updateDupUIStats();
+
+    if (currentFilter === 'duplicate') {
+      currentFilter = 'all';
+      document.querySelectorAll('.filter-pill').forEach(pill => {
+        pill.classList.toggle('active', pill.dataset.filter === 'all');
+      });
+    }
+
+  } else if (activeWarningType === 'none') {
+    if (Array.isArray(hotelDataset)) {
+      hotelDataset.forEach(item => {
+        item.isFormatWarned = false;
+        item.formatWarnReason = '';
+      });
+    }
+    formatWarnedCount = 0;
+    updateFormatUIStats();
+  }
+}
+
+// ========================================================
+// BỘ LỌC FORMAT (KIỂM TRA TÊN CHUẨN & LOẠI BỎ SAI LOẠI HÌNH)
+// ========================================================
+function openFormatKeywordsModal() {
+  const modal = document.getElementById('formatKeywordsModal');
+  const input = document.getElementById('formatKeywordsInput');
+  if (input) {
+    input.value = (formatKeywords || []).join(', ');
+  }
+  if (modal) modal.classList.add('open');
+}
+
+function closeFormatKeywordsModal() {
+  const modal = document.getElementById('formatKeywordsModal');
+  if (modal) modal.classList.remove('open');
+}
+
+function resetDefaultFormatKeywords() {
+  const input = document.getElementById('formatKeywordsInput');
+  if (input) {
+    input.value = DEFAULT_FORMAT_KEYWORDS.join(', ');
+  }
+}
+
+function addFormatKeywordChip(keyword) {
+  const input = document.getElementById('formatKeywordsInput');
+  if (!input) return;
+  const current = parseKeywords(input.value);
+  const kwLower = keyword.trim().toLowerCase();
+  if (!current.some(k => k.toLowerCase() === kwLower)) {
+    current.push(keyword.trim());
+    input.value = current.join(', ');
+  }
+}
+
+function executeFormatNameCheck() {
+  if (!hotelDataset || hotelDataset.length === 0) {
+    showToast('Chưa có dữ liệu trong bảng để kiểm tra tên chuẩn! Vui lòng nạp tệp trước.', 'warning');
+    closeFormatKeywordsModal();
+    return;
+  }
+
+  const input = document.getElementById('formatKeywordsInput');
+  const kwList = parseKeywords(input ? input.value : '');
+  if (kwList.length === 0) {
+    showToast('Vui lòng nhập ít nhất 1 từ khóa hợp lệ!', 'warning');
+    return;
+  }
+
+  formatKeywords = kwList;
+  try {
+    localStorage.setItem('format_valid_keywords', JSON.stringify(formatKeywords));
+  } catch (e) {}
+
+  // Kích hoạt chế độ cảnh báo format, nhường chỗ từ các bộ lọc khác
+  switchActiveWarningType('format');
+  closeFormatKeywordsModal();
+
+  let warned = 0;
+  hotelDataset.forEach(item => {
+    // 1. Kiểm tra phạm vi an toàn: CÓ SỐ SAO VÀ CÓ SỐ ĐIỆN THOẠI
+    const catVal = item.cells[3] || '';
+    const phoneVal = item.cells[2] || '';
+    const hasStar = extractStarRating(catVal) > 0;
+    const hasPhone = hasValidPhone(phoneVal);
+
+    if (hasStar && hasPhone) {
+      // AN TOÀN TUYỆT ĐỐI: Cơ sở có số sao (1-5 sao tại CategoryName) VÀ có số điện thoại
+      item.isFormatWarned = false;
+      return;
+    }
+
+    // 2. Với các cơ sở ngoài phạm vi an toàn (KHÔNG đồng thời có số sao và số điện thoại):
+    // Tập trung kiểm tra cột Tên khách sạn (item.cells[0])
+    const hotelName = String(item.cells[0] || '').trim().toLowerCase();
+    const nameNoTone = (typeof removeVietnameseTones === 'function') ? removeVietnameseTones(hotelName) : hotelName;
+
+    // Khách sạn hợp lệ là khách sạn mà trong tên bao gồm ít nhất một từ khóa hợp lệ
+    const isNameValid = formatKeywords.some(kw => {
+      const k = kw.trim().toLowerCase();
+      if (!k) return false;
+      if (hotelName.includes(k)) return true;
+      if (typeof removeVietnameseTones === 'function') {
+        const kNoTone = removeVietnameseTones(k);
+        if (kNoTone && nameNoTone.includes(kNoTone)) return true;
+      }
+      return false;
+    });
+
+    if (isNameValid) {
+      item.isFormatWarned = false;
+    } else {
+      // Bị cảnh báo loại bỏ vì SAI LOẠI HÌNH
+      item.isFormatWarned = true;
+      item.formatWarnReason = 'Sai loại hình';
+      warned++;
+    }
+  });
+
+  formatCheckPerformed = true;
+  formatWarnedCount = warned;
+
+  updateFormatUIStats();
+  currentPage = 1;
+  applyFilters();
+
+  if (warned > 0) {
+    showToast(`⚡ Đã kiểm tra tên chuẩn: Phát hiện ${warned} cơ sở sai loại hình (cảnh báo vi phạm)!`, 'warning');
+  } else {
+    showToast('⚡ Đã kiểm tra tên chuẩn: 100% cơ sở đều hợp lệ hoặc nằm trong nhóm an toàn (có sao & có phone)!', 'success');
+  }
+}
+
+function deleteFormatInvalidRows() {
+  const warnedItems = hotelDataset.filter(i => i.isFormatWarned);
+  if (warnedItems.length === 0) {
+    showToast('Không có cơ sở nào bị cảnh báo sai loại hình để xóa!', 'info');
+    return;
+  }
+
+  // Lọc riêng những cơ sở có khiên bảo vệ (nếu có khiên bảo vệ thụ động tối cao)
+  const trulyDeletable = hotelDataset.filter(i => i.isFormatWarned && !i.isPassiveProtected && !i.isSmartProtected);
+  const shieldedCount = warnedItems.length - trulyDeletable.length;
+
+  if (trulyDeletable.length === 0) {
+    showToast(`Toàn bộ ${shieldedCount} cơ sở bị cảnh báo đều có khiên bảo vệ 🛡️, quyền hạn tối cao không cho phép xóa!`, 'warning');
+    return;
+  }
+
+  let confirmMsg = `Bạn có chắc chắn muốn xóa ${trulyDeletable.length} nhà cung cấp bị cảnh báo "Sai loại hình"?`;
+  if (shieldedCount > 0) {
+    confirmMsg += `\n\n* LƯU Ý BẢO VỆ:\n- Có ${shieldedCount} cơ sở mang khiên bảo vệ 🛡️ sẽ được GIỮ LẠI AN TOÀN, không bị xóa.`;
+  }
+  confirmMsg += `\n\n💡 Dữ liệu sau khi xóa sẽ được lưu vào 📜 Lịch sử lọc và có thể khôi phục lại bất kỳ lúc nào.`;
+
+  if (!confirm(confirmMsg)) return;
+
+  // Lưu bản sao lưu thứ tự gốc nếu chưa có
+  if (!originalDatasetSnapshot) {
+    originalDatasetSnapshot = JSON.parse(JSON.stringify(hotelDataset));
+  }
+
+  // Đưa các dòng bị xóa vào filterHistoryList
+  trulyDeletable.forEach(item => {
+    filterHistoryList.push({
+      id: 'hist_fmt_' + Date.now() + '_' + Math.random().toString(36).substr(2, 7),
+      item: JSON.parse(JSON.stringify(item)),
+      sourceType: 'format',
+      reason: 'Sai loại hình',
+      timestamp: new Date().toLocaleTimeString('vi-VN')
+    });
+  });
+
+  const beforeCount = hotelDataset.length;
+  hotelDataset = hotelDataset.filter(i => !i.isFormatWarned || i.isPassiveProtected || i.isSmartProtected);
+  const deletedCount = beforeCount - hotelDataset.length;
+
+  // Reset cờ format sau khi xóa
+  hotelDataset.forEach(i => { i.isFormatWarned = false; });
+  formatWarnedCount = 0;
+  switchActiveWarningType('none');
+
+  // Đánh giá lại toàn bộ và áp dụng
+  if (typeof analyzeAndCheckDuplicates === 'function') analyzeAndCheckDuplicates();
+  if (typeof evaluatePassiveProtectionOnDataset === 'function') evaluatePassiveProtectionOnDataset();
+  if (typeof evaluateSmartFiltersOnDataset === 'function') evaluateSmartFiltersOnDataset();
+  if (typeof populateDropdownFilters === 'function') populateDropdownFilters();
+  if (typeof applyFilters === 'function') applyFilters();
+  if (typeof updateGeneralStats === 'function') updateGeneralStats();
+  updateFormatUIStats();
+  if (typeof updateFilterHistoryButtons === 'function') updateFilterHistoryButtons();
+
+  showToast(`Đã xóa thành công ${deletedCount} cơ sở sai loại hình! Đã lưu vào Lịch sử lọc.`, 'success');
+}
+
+function restoreFormatOriginalData() {
+  if (!originalDatasetSnapshot || originalDatasetSnapshot.length === 0) {
+    showToast('Chưa có bản sao lưu dữ liệu ban đầu để khôi phục!', 'warning');
+    return;
+  }
+
+  if (confirm('Bạn có chắc chắn muốn khôi phục lại toàn bộ dữ liệu ban đầu trước khi xóa format?')) {
+    hotelDataset = JSON.parse(JSON.stringify(originalDatasetSnapshot));
+    hotelDataset.forEach(i => { i.isFormatWarned = false; });
+    switchActiveWarningType('none');
+
+    if (typeof analyzeAndCheckDuplicates === 'function') analyzeAndCheckDuplicates();
+    if (typeof evaluatePassiveProtectionOnDataset === 'function') evaluatePassiveProtectionOnDataset();
+    if (typeof evaluateSmartFiltersOnDataset === 'function') evaluateSmartFiltersOnDataset();
+    if (typeof populateDropdownFilters === 'function') populateDropdownFilters();
+    if (typeof setFilter === 'function') setFilter('all');
+    if (typeof applyFilters === 'function') applyFilters();
+    if (typeof updateGeneralStats === 'function') updateGeneralStats();
+    if (typeof updateDupUIStats === 'function') updateDupUIStats();
+    updateFormatUIStats();
+    if (typeof updateFilterHistoryButtons === 'function') updateFilterHistoryButtons();
+
+    showToast('Đã khôi phục toàn bộ dữ liệu ban đầu thành công!', 'success');
+  }
+}
+
+function clearFormatWarnings() {
+  if (Array.isArray(hotelDataset)) {
+    hotelDataset.forEach(i => { i.isFormatWarned = false; });
+  }
+  formatWarnedCount = 0;
+  switchActiveWarningType('none');
+  updateFormatUIStats();
+  applyFilters();
+  showToast('Đã bỏ toàn bộ đánh dấu cảnh báo format trên bảng!', 'info');
+}
+
+// ========================================================
+// CHUẨN HÓA SỐ ĐIỆN THOẠI TRONG BỘ LỌC FORMAT
+// Chỉ tập trung cột "Phone" (cells[2]):
+// Xem xét những số hơn 10 chữ số VÀ không có số 0 đứng trước (!startsWith('0'))
+// Chuẩn hóa thành: '0' + 10 số đầu tiên (Ví dụ: "236356655505835000000" -> "02363566555")
+// Những số <= 10 chữ số sẽ giữ nguyên, không chỉnh sửa.
+// ========================================================
+function standardizeFormatPhoneNumbers() {
+  if (!hotelDataset || hotelDataset.length === 0) {
+    showToast('Chưa có dữ liệu để chuẩn hóa số điện thoại! Vui lòng nạp tệp trước.', 'warning');
+    return;
+  }
+
+  // Lưu bản sao snapshot nếu chưa có để hỗ trợ khôi phục
+  if (!originalDatasetSnapshot) {
+    originalDatasetSnapshot = JSON.parse(JSON.stringify(hotelDataset));
+  }
+
+  let updatedCount = 0;
+
+  hotelDataset.forEach(item => {
+    const rawVal = item.cells[2];
+    if (rawVal === null || rawVal === undefined) return;
+    let str = String(rawVal).trim();
+    if (!str) return;
+
+    if (str.startsWith("'")) {
+      str = str.substring(1).trim();
+    }
+    const digits = str.replace(/[^\d]/g, '');
+
+    // Điều kiện: hơn 10 chữ số (> 10) VÀ không có số 0 đứng trước (!digits.startsWith('0'))
+    // Các số <= 10 chữ số sẽ không phải mục tiêu chỉnh sửa
+    if (digits.length > 10 && !digits.startsWith('0')) {
+      const standardized = "'0" + digits.substring(0, 10);
+      item.cells[2] = standardized;
+      if (item.phone !== undefined) {
+        item.phone = standardized;
+      }
+      updatedCount++;
+    }
+  });
+
+  if (updatedCount > 0) {
+    // Nếu kiểm tra trùng lặp đang chạy thì đánh giá lại để cập nhật trạng thái trùng
+    if (dupCheckPerformed && typeof runDuplicateCheckFile === 'function') {
+      runDuplicateCheckFile();
+    } else {
+      updateGeneralStats();
+      applyFilters();
+    }
+    showToast(`Đã chuẩn hóa thành công ${updatedCount} số điện thoại về chuẩn 11 số (0 + 10 số đầu)!`, 'success');
+  } else {
+    showToast('Không có số điện thoại nào cần chuẩn hóa (tất cả đã có số 0 ở đầu hoặc không quá 10 chữ số)!', 'info');
+  }
+}
+
+
+function updateFormatUIStats() {
+  const statusEl = document.getElementById('formatStatusText');
+  const totalEl = document.getElementById('formatStatTotal');
+  const validEl = document.getElementById('formatStatValid');
+  const warnedEl = document.getElementById('formatStatWarned');
+  const deleteCountEl = document.getElementById('deleteFormatCount');
+  const btnDelete = document.getElementById('btnDeleteFormatInvalid');
+  const btnRestore = document.getElementById('btnRestoreFormatOriginal');
+
+  const total = Array.isArray(hotelDataset) ? hotelDataset.length : 0;
+  const count = (activeWarningType === 'format') ? formatWarnedCount : 0;
+  const valid = Math.max(0, total - count);
+
+  if (statusEl) {
+    if (activeWarningType === 'format') {
+      statusEl.innerHTML = count > 0 
+        ? `<span style="color: #dc2626; font-weight: 800;">Đang cảnh báo (${count} sai format)</span>`
+        : `<span style="color: #059669; font-weight: 800;">100% tên chuẩn hợp lệ</span>`;
+    } else {
+      statusEl.textContent = 'Chưa kiểm tra';
+    }
+  }
+
+  if (totalEl) totalEl.textContent = total.toLocaleString();
+  if (validEl) validEl.textContent = valid.toLocaleString();
+  if (warnedEl) warnedEl.textContent = count.toLocaleString();
+  if (deleteCountEl) deleteCountEl.textContent = count.toLocaleString();
+
+  if (btnDelete) {
+    const canDelete = count > 0;
+    btnDelete.disabled = !canDelete;
+    btnDelete.style.opacity = canDelete ? '1' : '0.5';
+    btnDelete.style.cursor = canDelete ? 'pointer' : 'not-allowed';
+    btnDelete.title = canDelete
+      ? `Xóa ngay ${count} cơ sở bị cảnh báo sai loại hình`
+      : 'Chưa có cơ sở nào bị cảnh báo sai loại hình';
+  }
+
+  if (btnRestore) {
+    const hasSnapshot = !!(originalDatasetSnapshot && originalDatasetSnapshot.length > 0);
+    btnRestore.style.opacity = hasSnapshot ? '1' : '0.7';
+  }
+}
+
 
 
 // ========================================================
@@ -192,6 +645,21 @@ function deleteWarnedRows() {
   const totalSmartProtected = hotelDataset.filter(i => i.isSmartProtected).length;
   const msg = `Bạn có chắc chắn muốn xóa ${warnedItems.length} nhà cung cấp bị cảnh báo?\n\n* LƯU Ý BẢO VỆ TỐI CAO:\n- Toàn bộ ${totalPassiveProtected} cơ sở có Khiên bảo vệ thụ động (🛡️ tại STT) và ${totalSmartProtected} cơ sở bảo vệ theo từ khóa sẽ được BẢO TỒN NGUYÊN VẸN, tuyệt đối không bị xóa!`;
   if (confirm(msg)) {
+    // Ghi nhận các dòng bị xóa vào Lịch sử lọc (filterHistoryList)
+    warnedItems.forEach(item => {
+      let reason = 'Khớp từ khóa cảnh báo';
+      if (item.matchedWarnKw) {
+        reason = `Khớp từ khóa: "${item.matchedWarnKw}"`;
+      }
+      filterHistoryList.push({
+        id: 'hist_' + Date.now() + '_' + Math.random().toString(36).substr(2, 7),
+        item: JSON.parse(JSON.stringify(item)),
+        sourceType: 'smart',
+        reason: reason,
+        timestamp: new Date().toLocaleTimeString('vi-VN')
+      });
+    });
+
     const beforeCount = hotelDataset.length;
     // Giữ lại các dòng không bị cảnh báo HOẶC được bảo vệ (từ khóa hoặc thụ động)
     hotelDataset = hotelDataset.filter(i => !i.isSmartWarned || i.isSmartProtected || i.isPassiveProtected);
@@ -203,6 +671,7 @@ function deleteWarnedRows() {
     evaluateSmartFiltersOnDataset();
     populateDropdownFilters();
     applyFilters();
+    if (typeof updateFilterHistoryButtons === 'function') updateFilterHistoryButtons();
 
     showToast(`Đã xóa thành công ${deletedCount} dòng bị cảnh báo! (Tất cả dòng có khiên 🛡️ được giữ lại an toàn)`, 'success');
   }
@@ -234,7 +703,11 @@ function toggleProvinceDropdown(event) {
 }
 
 function closeProvinceDropdown() {
-  document.getElementById('provinceDropdownPanel').style.display = 'none';
+  const panel = document.getElementById('provinceDropdownPanel');
+  if (panel && panel.style.display !== 'none') {
+    panel.style.display = 'none';
+    applyFilters();
+  }
 }
 
 document.addEventListener('click', (e) => {
@@ -258,23 +731,27 @@ function filterProvinceCheckboxList() {
 }
 
 function onProvinceCheckboxChange(event) {
+  clearForceVisibleFlags();
   const pName = event.target.value;
   if (event.target.checked) {
     selectedProvinces.add(pName);
   } else {
     selectedProvinces.delete(pName);
   }
+  currentPage = 1;
   updateProvinceTriggerButton();
   applyFilters();
 }
 
 function selectAllProvinces(select) {
+  clearForceVisibleFlags();
   const checkboxes = document.querySelectorAll('#provinceCheckboxList input[type="checkbox"]');
   selectedProvinces.clear();
   checkboxes.forEach(cb => {
     cb.checked = select;
     if (select) selectedProvinces.add(cb.value);
   });
+  currentPage = 1;
   updateProvinceTriggerButton();
   applyFilters();
 }
@@ -325,6 +802,23 @@ function populateDropdownFilters() {
 
   catSelect.innerHTML = '<option value="">-- Loại hình Category --</option>' + 
     Array.from(cats).sort().map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
+}
+
+// ========================================================
+// HÀM DỌN DẸP CỜ KHÔI PHỤC KHI NGƯỜI DÙNG CHỦ ĐỘNG LỌC BẢNG
+// ========================================================
+function clearForceVisibleFlags() {
+  if (hotelDataset && hotelDataset.length > 0) {
+    hotelDataset.forEach(item => {
+      if (item._forceVisible) delete item._forceVisible;
+    });
+  }
+}
+
+function onDropdownFilterChange() {
+  clearForceVisibleFlags();
+  currentPage = 1;
+  applyFilters();
 }
 
 function setFilter(filterType) {
@@ -507,12 +1001,48 @@ function resetSortOrder() {
 
 
 // ========================================================
+// GHIM CÁC DÒNG CÓ KHIÊN BẢO VỆ KHI LỌC BẢNG (IMMUNITY PIN)
+// ========================================================
+function updateProtectPinUI() {
+  const statusText = document.getElementById('protectPinStatusText');
+  const btn = document.getElementById('btnToggleProtectPin');
+  if (statusText) {
+    statusText.textContent = isProtectedPinned ? 'BẬT' : 'TẮT';
+    statusText.style.color = isProtectedPinned ? '#10b981' : '#ef4444';
+  }
+  if (btn) {
+    btn.title = isProtectedPinned
+      ? 'Đang BẬT: Các cơ sở có khiên bảo vệ 🛡️ luôn được ghim hiển thị trên bảng, không bị bộ lọc ẩn. Nhấp để tắt.'
+      : 'Đang TẮT: Các cơ sở có khiên bảo vệ sẽ tuân theo bộ lọc tỉnh/nhân viên để xem riêng từng nhóm. Nhấp để bật ghim.';
+  }
+}
+
+function toggleProtectPinMode() {
+  isProtectedPinned = !isProtectedPinned;
+  try {
+    localStorage.setItem('protect_pin_mode', String(isProtectedPinned));
+  } catch (e) {}
+  updateProtectPinUI();
+  applyFilters();
+  if (isProtectedPinned) {
+    showToast('Đã BẬT ghim: Toàn bộ cơ sở có khiên bảo vệ 🛡️ sẽ luôn hiển thị trên bảng!', 'success');
+  } else {
+    showToast('Đã TẮT ghim: Bảng hiển thị theo bộ lọc tỉnh/nhân viên đã chọn.', 'info');
+  }
+}
+
+// ========================================================
 // ÁP DỤNG TẤT CẢ BỘ LỌC (SMART KEYWORDS + TỈNH THÀNH + PILLS)
 // ========================================================
 function applyFilters() {
-  filterStaffVal = document.getElementById('filterStaff').value;
+  const staffElem = document.getElementById('filterStaff');
+  filterStaffVal = staffElem ? staffElem.value : '';
   const catElem = document.getElementById('filterCategory');
   filterCategoryVal = catElem ? catElem.value : '';
+  const searchElem = document.getElementById('searchInput');
+  if (searchElem) {
+    searchQuery = searchElem.value.trim().toLowerCase();
+  }
 
   if (hotelDataset.length === 0) {
     document.getElementById('emptyState').style.display = 'flex';
@@ -523,44 +1053,62 @@ function applyFilters() {
   }
 
   const hasSmartKeywordActive = smartTitleKeywords.length > 0 || smartCategoryKeywords.length > 0 || smartProtectKeywords.length > 0;
+  const qLower = searchQuery ? searchQuery.toLowerCase() : '';
+  const qNoTone = (qLower && typeof removeVietnameseTones === 'function') ? removeVietnameseTones(qLower) : qLower;
+  const qDigits = qLower ? qLower.replace(/[^\d]/g, '') : '';
 
   displayedDataset = hotelDataset.filter(item => {
-    // Smart Filter mode: "keep_only"
-    if (hasSmartKeywordActive && smartFilterMode === 'keep_only') {
-      // In keep_only mode: only show items that are warned OR protected
-      if (!item.isSmartWarned && !item.isSmartProtected) return false;
+    // 1. TÌM KIẾM TỪ KHÓA TRỰC TIẾP (LUÔN ƯU TIÊN CAO NHẤT - LỌC THEO TÊN KS, SĐT, EMAIL, NV...)
+    if (qLower) {
+      const match = item.cells.some(c => {
+        const cellStr = String(c || '').toLowerCase();
+        if (cellStr.includes(qLower)) return true;
+        if (qNoTone && typeof removeVietnameseTones === 'function') {
+          if (removeVietnameseTones(cellStr).includes(qNoTone)) return true;
+        }
+        if (qDigits.length >= 3) {
+          const cellDigits = cellStr.replace(/[^\d]/g, '');
+          if (cellDigits.includes(qDigits)) return true;
+        }
+        return false;
+      });
+      if (!match) return false;
     }
 
-    // Status filter
+    // 2. BỘ LỌC THEO TAB TRẠNG THÁI (PILLS)
     if (currentFilter === 'passive-protect' && !item.isPassiveProtected) return false;
     if (currentFilter === 'duplicate' && !item.isDup && !item.isDupFirst) return false;
     if (currentFilter === 'email-x' && item.cells[7] !== 'x' && !item.cells[8]) return false;
     if (currentFilter === 'zalo-x' && item.cells[15] !== 'x' && !item.cells[16]) return false;
     if (currentFilter === 'ai-read' && !item.cells[13] && !item.cells[21]) return false;
 
-    // Staff & Category filter
-    if (filterStaffVal && item.cells[6] !== filterStaffVal) return false;
-    if (filterCategoryVal && item.cells[3] !== filterCategoryVal) return false;
+    // 3. Nếu dòng này được chỉ định khôi phục hiển thị trực tiếp từ lịch sử
+    if (item._forceVisible) return true;
 
-    // 63 Provinces filter
+    // 4. BỘ LỌC 63 TỈNH THÀNH (Chỉ tập trung duy nhất vào cột Address, ẩn toàn bộ địa chỉ khác tỉnh thành đã chọn)
     if (selectedProvinces.size > 0) {
-      const address = String(item.cells[24] || '').toLowerCase();
-      const hotelName = String(item.cells[0] || '').toLowerCase();
-      const fullLocationText = (address + ' ' + hotelName).trim();
-
+      const address = String(item.cells[24] || '').trim();
       const matchesAnyProvince = Array.from(selectedProvinces).some(pName => {
-        const pDef = PROVINCES_63.find(p => p.name === pName);
-        if (!pDef) return false;
-        return pDef.aliases.some(alias => fullLocationText.includes(alias));
+        return isAddressMatchingProvince(address, pName);
       });
 
       if (!matchesAnyProvince) return false;
     }
 
-    // Search query
-    if (searchQuery) {
-      const match = item.cells.some(c => String(c).toLowerCase().includes(searchQuery));
-      if (!match) return false;
+    // 5. BỘ LỌC NHÂN VIÊN & LOẠI HÌNH (Staff & Category filter)
+    if (filterStaffVal && item.cells[6] !== filterStaffVal) return false;
+    if (filterCategoryVal && item.cells[3] !== filterCategoryVal) return false;
+
+    // 6. NGUYÊN TẮC BẢO VỆ: Nếu bật chế độ ghim bảo vệ, dòng có khiên được giữ lại trước bộ lọc từ khóa thông minh
+    const isProtected = !!(item.isPassiveProtected || item.isSmartProtected);
+    if (isProtectedPinned && isProtected) {
+      return true;
+    }
+
+    // 7. Smart Filter mode: "keep_only"
+    if (hasSmartKeywordActive && smartFilterMode === 'keep_only') {
+      // In keep_only mode: only show items that are warned OR protected
+      if (!item.isSmartWarned && !item.isSmartProtected) return false;
     }
 
     return true;
@@ -568,5 +1116,6 @@ function applyFilters() {
 
   document.getElementById('smartStatDisplay').textContent = displayedDataset.length.toLocaleString();
   renderTable();
+  if (typeof updateFilterHistoryButtons === 'function') updateFilterHistoryButtons();
 }
 

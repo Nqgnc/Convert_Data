@@ -55,4 +55,14 @@ window.addEventListener('DOMContentLoaded', () => {
       pageSizeSelect.value = String(pageSize);
     }
   }
+
+  // Khôi phục trạng thái Ghim cố định tên trong Lịch sử lọc
+  if (typeof updateHistoryStickyUI === 'function') {
+    updateHistoryStickyUI();
+  }
+
+  // Khôi phục trạng thái Ghim dòng bảo vệ trên bảng
+  if (typeof updateProtectPinUI === 'function') {
+    updateProtectPinUI();
+  }
 });

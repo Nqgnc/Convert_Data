@@ -81,12 +81,6 @@
         </div>
 
         <div class="action-toolbar">
-          <button class="btn btn-outline-blue" onclick="document.getElementById('fileInput').click()">
-            📥 Nạp Tệp Mới
-          </button>
-          <button class="btn btn-outline-blue" onclick="checkDuplicates()">
-            🔍 Kiểm tra trùng lặp
-          </button>
           <button class="btn btn-primary" onclick="saveToIndexedDB()">
             💾 Lưu kho IndexedDB
           </button>
@@ -124,6 +118,22 @@
           </div>
           <div class="stat-icon">📞</div>
         </div>
+        <!-- Thống kê: Số lượng mail (cột Email) -->
+        <div class="stat-card" style="border-left: 3px solid #8b5cf6;">
+          <div>
+            <div class="stat-title">Số Lượng Mail</div>
+            <div class="stat-value" id="statEmailAddr" style="color: #8b5cf6;">0</div>
+          </div>
+          <div class="stat-icon" style="background: rgba(139, 92, 246, 0.12); color: #8b5cf6;">📧</div>
+        </div>
+        <!-- Thống kê mới 1: Tổng đã gọi (cột Ngày tương tác) -->
+        <div class="stat-card" style="border-left: 3px solid #6366f1;">
+          <div>
+            <div class="stat-title">Tổng Đã Gọi</div>
+            <div class="stat-value" id="statCalled" style="color: #6366f1;">0</div>
+          </div>
+          <div class="stat-icon" style="background: rgba(99, 102, 241, 0.12); color: #6366f1;">📱</div>
+        </div>
         <div class="stat-card">
           <div>
             <div class="stat-title">Đã Gửi Email (x)</div>
@@ -131,12 +141,44 @@
           </div>
           <div class="stat-icon">✉️</div>
         </div>
+        <!-- Thống kê mới 2: Tổng gửi mail (cột Gửi email) -->
+        <div class="stat-card" style="border-left: 3px solid #0284c7;">
+          <div>
+            <div class="stat-title">Tổng Gửi Mail</div>
+            <div class="stat-value" id="statMailSend" style="color: #0284c7;">0</div>
+          </div>
+          <div class="stat-icon" style="background: rgba(2, 132, 199, 0.12); color: #0284c7;">📤</div>
+        </div>
+        <!-- Thống kê mới 3: Tổng HĐ mail (cột Ngày nhận Báo giá, Hợp đồng email) -->
+        <div class="stat-card" style="border-left: 3px solid #059669;">
+          <div>
+            <div class="stat-title">Tổng HĐ Mail</div>
+            <div class="stat-value" id="statMailContract" style="color: #059669;">0</div>
+          </div>
+          <div class="stat-icon" style="background: rgba(5, 150, 105, 0.12); color: #059669;">📋</div>
+        </div>
         <div class="stat-card">
           <div>
             <div class="stat-title">Đã Gửi Zalo (x)</div>
             <div class="stat-value" id="statZalo" style="color: #0d9488;">0</div>
           </div>
           <div class="stat-icon">💬</div>
+        </div>
+        <!-- Thống kê mới 4: Tổng gửi zalo (cột Gửi Zalo) -->
+        <div class="stat-card" style="border-left: 3px solid #0d9488;">
+          <div>
+            <div class="stat-title">Tổng Gửi Zalo</div>
+            <div class="stat-value" id="statZaloSend" style="color: #0d9488;">0</div>
+          </div>
+          <div class="stat-icon" style="background: rgba(13, 148, 136, 0.12); color: #0d9488;">📲</div>
+        </div>
+        <!-- Thống kê mới 5: Tổng HĐ zalo (cột Ngày nhận Báo giá, Hợp đồng zalo) -->
+        <div class="stat-card" style="border-left: 3px solid #10b981;">
+          <div>
+            <div class="stat-title">Tổng HĐ Zalo</div>
+            <div class="stat-value" id="statZaloContract" style="color: #10b981;">0</div>
+          </div>
+          <div class="stat-icon" style="background: rgba(16, 185, 129, 0.12); color: #10b981;">📑</div>
         </div>
         <div class="stat-card" style="border-left: 3px solid #0284c7;">
           <div>
@@ -175,17 +217,20 @@
             <button type="button" class="btn btn-subtle" id="btnRestoreOriginal" onclick="restoreOriginalData()">
               🔄 Đưa dữ liệu về ban đầu
             </button>
+            <button type="button" class="btn btn-subtle" id="btnHistoryDup" onclick="openFilterHistoryModal('dup')" disabled title="Chưa có dữ liệu bị xóa từ Khối trùng lặp" style="opacity: 0.45; cursor: not-allowed;">
+              📜 Lịch sử lọc
+            </button>
           </div>
         </div>
 
         <div class="dup-criteria-wrapper">
           <div class="dup-criteria-title">
-            <span>🎯</span> Chọn các tiêu chí bạn muốn kiểm tra trùng lặp (Tích chọn rồi bấm "Kiểm tra trong tệp" hoặc "Kiểm tra trong DB"):
+            <span>🎯</span> Chọn tiêu chí kiểm tra trùng lặp (Chỉ chọn duy nhất 1 tiêu chí tại 1 thời điểm: Tên HOẶC Phone HOẶC Email):
           </div>
           <div class="dup-checkbox-grid">
             <!-- Nút tích 1: Tên nhà cung cấp -->
             <label class="dup-checkbox-card active" id="labelDupName">
-              <input type="checkbox" id="chkDupName" checked onchange="onDupCriteriaChange()">
+              <input type="checkbox" id="chkDupName" checked onchange="onDupCriteriaChange('name')">
               <div class="dup-checkbox-info">
                 <span class="dup-checkbox-name">🏨 Tên nhà cung cấp (Cột Tên khách sạn)</span>
                 <span class="dup-checkbox-desc">Đánh dấu số thứ tự [Trùng #STT] của cơ sở gốc đầu tiên sau tên các cơ sở trùng lặp</span>
@@ -193,8 +238,8 @@
             </label>
 
             <!-- Nút tích 2: Số điện thoại -->
-            <label class="dup-checkbox-card active" id="labelDupPhone">
-              <input type="checkbox" id="chkDupPhone" checked onchange="onDupCriteriaChange()">
+            <label class="dup-checkbox-card" id="labelDupPhone">
+              <input type="checkbox" id="chkDupPhone" onchange="onDupCriteriaChange('phone')">
               <div class="dup-checkbox-info">
                 <span class="dup-checkbox-name">📞 Số điện thoại (Cột Phone)</span>
                 <span class="dup-checkbox-desc">Đánh dấu số thứ tự [Trùng #STT] của cơ sở gốc đầu tiên sau các số điện thoại trùng lặp</span>
@@ -202,8 +247,8 @@
             </label>
 
             <!-- Nút tích 3: Email -->
-            <label class="dup-checkbox-card active" id="labelDupEmail">
-              <input type="checkbox" id="chkDupEmail" checked onchange="onDupCriteriaChange()">
+            <label class="dup-checkbox-card" id="labelDupEmail">
+              <input type="checkbox" id="chkDupEmail" onchange="onDupCriteriaChange('email')">
               <div class="dup-checkbox-info">
                 <span class="dup-checkbox-name">✉️ Email (Cột Email)</span>
                 <span class="dup-checkbox-desc">Đánh dấu số thứ tự [Trùng #STT] của cơ sở gốc đầu tiên sau các địa chỉ email trùng lặp</span>
@@ -297,6 +342,54 @@
             <button type="button" class="btn btn-subtle" style="padding: 6px 14px; font-size: 0.8rem;" onclick="clearSmartKeywords()">
               🧹 Xóa từ khóa lọc
             </button>
+            <button type="button" class="btn btn-subtle" style="padding: 6px 14px; font-size: 0.8rem; opacity: 0.45; cursor: not-allowed;" id="btnHistorySmart" onclick="openFilterHistoryModal('smart')" disabled title="Chưa có dữ liệu bị xóa từ Bộ lọc thông minh">
+              📜 Lịch sử lọc
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ========================================================
+           BỘ LỌC FORMAT (KIỂM TRA TÊN CHUẨN & LOẠI BỎ SAI LOẠI HÌNH)
+           ======================================================== -->
+      <div class="format-filter-box" id="formatFilterBox">
+        <div class="format-filter-header">
+          <div class="format-filter-title">
+            <span>🏷️</span> Bộ Lọc Format
+            <span class="format-filter-subtitle">(Kiểm tra tên chuẩn & loại bỏ sai loại hình)</span>
+          </div>
+
+          <div class="format-filter-actions">
+            <button type="button" class="btn btn-primary" id="btnCheckFormatName" onclick="openFormatKeywordsModal()" title="Cài đặt từ khóa và kiểm tra các tên cơ sở không có số sao và không có SĐT">
+              🔍 Kiểm tra tên chuẩn
+            </button>
+            <button type="button" class="btn btn-danger" id="btnDeleteFormatInvalid" onclick="deleteFormatInvalidRows()" disabled style="opacity: 0.5; cursor: not-allowed;" title="Chưa có cơ sở nào bị cảnh báo sai loại hình">
+              🗑️ Xóa tên không phù hợp (<span id="deleteFormatCount">0</span>)
+            </button>
+            <button type="button" class="btn btn-subtle" id="btnRestoreFormatOriginal" onclick="restoreFormatOriginalData()" title="Khôi phục lại toàn bộ dữ liệu ban đầu trước khi lọc">
+              🔄 Đưa dữ liệu về ban đầu
+            </button>
+            <button type="button" class="btn btn-subtle" id="btnHistoryFormat" onclick="openFilterHistoryModal('format')" disabled title="Chưa có dữ liệu bị xóa từ Bộ lọc format" style="opacity: 0.45; cursor: not-allowed;">
+              📜 Lịch sử lọc
+            </button>
+          </div>
+        </div>
+
+        <div class="format-filter-footer">
+          <div class="format-filter-stats">
+            <span>Trạng thái: <strong id="formatStatusText" style="color: var(--text-main);">Chưa kiểm tra</strong></span>
+            <span class="badge-format-stat">Tổng kiểm tra: <strong id="formatStatTotal">0</strong></span>
+            <span class="badge-format-valid">✅ Hợp lệ / An toàn: <strong id="formatStatValid">0</strong></span>
+            <span class="badge-format-warn">⚠️ Sai format (Cảnh báo): <strong id="formatStatWarned">0</strong></span>
+          </div>
+
+          <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+            <button type="button" class="btn btn-subtle" id="btnClearFormatWarning" style="font-size: 0.8rem; padding: 5px 12px;" onclick="clearFormatWarnings()">
+              🧹 Bỏ cảnh báo format
+            </button>
+            <button type="button" class="btn btn-outline-purple" id="btnStandardizePhone" style="font-size: 0.8rem; padding: 5px 12px;" onclick="standardizeFormatPhoneNumbers()" title="Chuẩn hóa các số điện thoại hơn 10 chữ số và thiếu số 0 ở đầu thành 0 + 10 số đầu">
+              📞 Chuẩn hóa SĐT
+            </button>
           </div>
         </div>
       </div>
@@ -318,11 +411,11 @@
         </div>
 
         <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
-          <select id="filterStaff" class="filter-select" onchange="applyFilters()">
+          <select id="filterStaff" class="filter-select" onchange="onDropdownFilterChange()">
             <option value="">-- Tất cả NV gọi --</option>
           </select>
 
-          <select id="filterCategory" class="filter-select" onchange="applyFilters()">
+          <select id="filterCategory" class="filter-select" onchange="onDropdownFilterChange()">
             <option value="">-- Loại hình Category --</option>
           </select>
 
@@ -354,6 +447,16 @@
               </div>
             </div>
           </div>
+
+          <!-- NÚT LỊCH SỬ LỌC Ở KHỐI TƯƠNG TÁC VỚI BẢNG -->
+          <button type="button" class="filter-select btn-history-table" id="btnHistoryTable" onclick="openFilterHistoryModal('table')" disabled title="Chưa có dữ liệu bị ẩn/lọc trên bảng" style="opacity: 0.45; cursor: not-allowed; display: inline-flex; align-items: center; gap: 5px; font-weight: 600;">
+            <span>📜</span> Lịch sử lọc (<span id="historyTableCount">0</span>)
+          </button>
+
+          <!-- NÚT BẬT / TẮT GHIM BẢO VỆ KHI LỌC BẢNG -->
+          <button type="button" class="filter-select" id="btnToggleProtectPin" onclick="toggleProtectPinMode()" title="Khi BẬT: Các cơ sở có khiên bảo vệ 🛡️ sẽ luôn luôn hiển thị trên bảng, không bao giờ bị lọc ẩn" style="display: inline-flex; align-items: center; gap: 5px; font-weight: 600;">
+            <span>🛡️ Ghim bảo vệ: <strong id="protectPinStatusText" style="color: #10b981;">BẬT</strong></span>
+          </button>
         </div>
 
         <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; width: 100%; margin-top: 4px;">
@@ -597,6 +700,107 @@
     </div>
   </div>
 
+  <!-- MODAL XÁC NHẬN XÓA CHỦ ĐỘNG TỪNG NHÀ CUNG CẤP (CẢNH BÁO CHO NƠI CÓ KHIÊN BẢO VỆ) -->
+  <div class="modal-backdrop" id="confirmDeleteRowModal">
+    <div class="modal-dialog" style="max-width: 520px;">
+      <div class="modal-header" style="border-bottom: 1px solid var(--border-color);">
+        <div class="modal-title" id="confirmDeleteModalTitle" style="display: flex; align-items: center; gap: 8px; color: var(--danger);">
+          <span>⚠️</span> Xác Nhận Xóa Nhà Cung Cấp
+        </div>
+        <button class="close-btn" onclick="closeConfirmDeleteModal()">✕</button>
+      </div>
+
+      <div class="modal-body" style="padding: 18px 22px; display: flex; flex-direction: column; gap: 14px;">
+        <!-- Banner cảnh báo khi cơ sở có khiên bảo vệ -->
+        <div id="deleteShieldWarningBanner" style="display: none; background: #fff1f2; border: 1.5px solid #fda4af; border-radius: var(--radius-sm); padding: 12px 14px; font-size: 0.84rem; color: #9f1239;">
+          <div style="display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 0.92rem; margin-bottom: 5px;">
+            <span style="font-size: 1.25rem;">🛡️</span> CẢNH BÁO: CƠ SỞ ĐANG CÓ KHIÊN BẢO VỆ!
+          </div>
+          <div id="deleteShieldReasonText" style="line-height: 1.5; font-size: 0.82rem; margin-bottom: 6px;">
+            Cơ sở này được bảo vệ bởi quyền hạn tối cao.
+          </div>
+          <div style="font-weight: 700; font-size: 0.8rem; color: #be123c;">
+            ⚡ Quyền hạn xóa chủ động sẽ loại bỏ cơ sở này ra khỏi bảng. Vui lòng xác nhận kỹ để tránh xóa nhầm dữ liệu!
+          </div>
+        </div>
+
+        <div style="font-size: 0.88rem; color: var(--text-main); line-height: 1.5;">
+          Bạn có chắc chắn muốn xóa nhà cung cấp sau khỏi bảng dữ liệu không?
+        </div>
+
+        <div style="background: var(--bg-card-subtle); border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; font-size: 0.84rem;">
+          <div>🏨 <strong>Tên cơ sở:</strong> <span id="deleteConfirmHotelName" style="color: var(--primary); font-weight: 700;">-</span></div>
+          <div>📞 <strong>Phone:</strong> <span id="deleteConfirmHotelPhone">-</span></div>
+          <div>✉️ <strong>Email:</strong> <span id="deleteConfirmHotelEmail">-</span></div>
+        </div>
+
+        <div style="background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: var(--radius-sm); padding: 9px 12px; font-size: 0.78rem; color: #166534;">
+          💡 <em>An toàn: Dữ liệu sau khi xóa sẽ được lưu vào <strong>📜 Lịch sử lọc</strong>, bạn luôn có thể khôi phục lại bất cứ lúc nào!</em>
+        </div>
+      </div>
+
+      <div class="modal-footer" style="display: flex; justify-content: flex-end; gap: 8px;">
+        <button type="button" class="btn btn-subtle" onclick="closeConfirmDeleteModal()">Hủy bỏ</button>
+        <button type="button" class="btn btn-danger" id="btnExecuteSingleDelete" onclick="executeDeleteSingleRow()">
+          🗑️ Xác nhận xóa
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL CÀI ĐẶT TỪ KHÓA TÊN KHÁCH SẠN CHUẨN (FORMAT FILTER) -->
+  <div class="modal-backdrop" id="formatKeywordsModal">
+    <div class="modal-dialog" style="max-width: 580px;">
+      <div class="modal-header" style="border-bottom: 1px solid var(--border-color);">
+        <div class="modal-title" style="display: flex; align-items: center; gap: 8px; color: var(--primary);">
+          <span>🏷️</span> Cài Đặt Từ Khóa Tên Khách Sạn Chuẩn
+        </div>
+        <button class="close-btn" onclick="closeFormatKeywordsModal()">✕</button>
+      </div>
+
+      <div class="modal-body" style="padding: 18px 22px; display: flex; flex-direction: column; gap: 14px;">
+        <div style="font-size: 0.88rem; color: var(--text-main); line-height: 1.5;">
+          Điền các từ khóa của các khách sạn hợp lệ. Bất kỳ khách sạn nào <strong>nằm ngoài nguyên tắc an toàn (không đồng thời có số sao và số điện thoại)</strong> mà trong tên <strong>không bao gồm</strong> những từ khóa này sẽ bị cảnh báo loại bỏ.
+        </div>
+
+        <div style="background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: var(--radius-sm); padding: 10px 14px; font-size: 0.82rem; color: #166534; line-height: 1.5;">
+          🛡️ <strong>Nguyên tắc an toàn:</strong> Toàn bộ cơ sở có số sao (1-5 sao tại CategoryName) và có số điện thoại sẽ <strong>luôn được bảo toàn nguyên vẹn</strong>, không bao giờ bị ảnh hưởng bởi bộ lọc này.
+        </div>
+
+        <div class="form-group" style="margin-bottom: 0;">
+          <label class="form-label" for="formatKeywordsInput" style="font-weight: 700; display: flex; justify-content: space-between; align-items: center;">
+            <span>Các từ khóa hợp lệ (cách nhau bởi dấu phẩy):</span>
+            <button type="button" class="btn-tiny" onclick="resetDefaultFormatKeywords()" style="color: var(--primary); background: transparent; border: none; cursor: pointer; text-decoration: underline; font-size: 0.76rem;">
+              Khôi phục từ khóa mẫu
+            </button>
+          </label>
+          <textarea id="formatKeywordsInput" class="form-control" rows="4" placeholder="Ví dụ: hotel, khách sạn, resort, homestay, villa, hostel, motel, nhà nghỉ, căn hộ, apartment..."></textarea>
+        </div>
+
+        <div style="display: flex; flex-wrap: wrap; gap: 6px; align-items: center;">
+          <span style="font-size: 0.78rem; color: var(--text-muted); font-weight: 600;">Gợi ý nhanh:</span>
+          <button type="button" class="btn-badge-chip" onclick="addFormatKeywordChip('hotel')">+ hotel</button>
+          <button type="button" class="btn-badge-chip" onclick="addFormatKeywordChip('khách sạn')">+ khách sạn</button>
+          <button type="button" class="btn-badge-chip" onclick="addFormatKeywordChip('resort')">+ resort</button>
+          <button type="button" class="btn-badge-chip" onclick="addFormatKeywordChip('homestay')">+ homestay</button>
+          <button type="button" class="btn-badge-chip" onclick="addFormatKeywordChip('villa')">+ villa</button>
+          <button type="button" class="btn-badge-chip" onclick="addFormatKeywordChip('hostel')">+ hostel</button>
+          <button type="button" class="btn-badge-chip" onclick="addFormatKeywordChip('motel')">+ motel</button>
+          <button type="button" class="btn-badge-chip" onclick="addFormatKeywordChip('nhà nghỉ')">+ nhà nghỉ</button>
+          <button type="button" class="btn-badge-chip" onclick="addFormatKeywordChip('căn hộ')">+ căn hộ</button>
+          <button type="button" class="btn-badge-chip" onclick="addFormatKeywordChip('apartment')">+ apartment</button>
+        </div>
+      </div>
+
+      <div class="modal-footer" style="display: flex; justify-content: flex-end; gap: 8px;">
+        <button type="button" class="btn btn-subtle" onclick="closeFormatKeywordsModal()">Đóng</button>
+        <button type="button" class="btn btn-primary" id="btnExecuteFormatCheck" onclick="executeFormatNameCheck()">
+          ⚡ Thực thi kiểm tra
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- INDEXED DB MODAL -->
   <div class="modal-backdrop" id="dbModal">
     <div class="modal-dialog">
@@ -626,6 +830,133 @@
       </div>
       <div class="modal-footer">
         <button class="btn btn-subtle" onclick="closeDbModal()">Đóng</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================
+       MODAL LỊCH SỬ LỌC (FILTER & DELETION HISTORY MODAL)
+       ======================================================== -->
+  <div class="modal-backdrop" id="filterHistoryModal">
+    <div class="modal-dialog history-modal-dialog">
+      <div class="modal-header">
+        <div class="modal-title" style="display: flex; align-items: center; gap: 8px;">
+          <span>📜</span>
+          <span>Lịch Sử Lọc &amp; Dữ Liệu Đã Loại Bỏ</span>
+          <span class="badge-history-count" id="historyModalCountBadge">0 mục</span>
+        </div>
+        <button class="close-btn" onclick="closeFilterHistoryModal()">✕</button>
+      </div>
+
+      <!-- THANH CÔNG CỤ TÌM KIẾM VÀ TABS PHÂN LOẠI -->
+      <div class="history-modal-toolbar">
+        <div class="history-tabs">
+          <button type="button" class="history-tab-btn active" data-source="all" onclick="setHistorySourceFilter('all')">
+            Tất cả (<span id="histCountAll">0</span>)
+          </button>
+          <button type="button" class="history-tab-btn" data-source="dup" onclick="setHistorySourceFilter('dup')">
+            📑 Trùng lặp (<span id="histCountDup">0</span>)
+          </button>
+          <button type="button" class="history-tab-btn" data-source="smart" onclick="setHistorySourceFilter('smart')">
+            🔍 Bộ lọc thông minh (<span id="histCountSmart">0</span>)
+          </button>
+          <button type="button" class="history-tab-btn" data-source="format" onclick="setHistorySourceFilter('format')">
+            🏷️ Bộ lọc Format (<span id="histCountFormat">0</span>)
+          </button>
+          <button type="button" class="history-tab-btn" data-source="table" onclick="setHistorySourceFilter('table')">
+            📍 Bị ẩn do lọc bảng (<span id="histCountTable">0</span>)
+          </button>
+        </div>
+
+        <div class="history-toolbar-actions">
+          <div class="history-search-wrapper" title="Tìm theo Tên khách sạn, email, Phone, Category, Address, Nguyên nhân...">
+            <span class="history-search-icon">🔍</span>
+            <input type="text" id="historySearchInput" class="history-search-input" placeholder="Tìm theo Tên KS, Email, Phone..." oninput="renderFilterHistoryTable()">
+          </div>
+
+          <!-- NÚT CHỌN TỔNG HỢP NGUYÊN NHÂN (LIST + ĐẾM) -->
+          <div class="history-reason-dropdown-wrapper" id="historyReasonDropdownWrapper">
+            <button type="button" class="btn btn-subtle btn-history-sticky" id="historyReasonBtn" onclick="toggleHistoryReasonDropdown(event)" title="Xem và lọc theo danh sách tổng hợp nguyên nhân bị loại bỏ">
+              <span id="historyReasonBtnText">🏷️ Nguyên nhân: Tất cả ▾</span>
+            </button>
+            
+            <div class="history-reason-dropdown-menu" id="historyReasonDropdownMenu" style="display: none;" onclick="event.stopPropagation()">
+              <div class="history-reason-dropdown-header">
+                <div style="font-weight: 700; font-size: 0.82rem; color: var(--text-main); display: flex; align-items: center; gap: 6px;">
+                  <span>🏷️</span>
+                  <span>Tổng hợp nguyên nhân bị lọc</span>
+                </div>
+                <div class="history-reason-actions">
+                  <button type="button" class="btn-tiny" onclick="selectAllHistoryReasons(event)">Tất cả</button>
+                  <button type="button" class="btn-tiny btn-tiny-muted" onclick="deselectAllHistoryReasons(event)">Bỏ chọn</button>
+                </div>
+              </div>
+              
+              <div class="history-reason-list" id="historyReasonList">
+                <!-- RENDER DYNAMIC BY JS: Checkbox, Label, Count -->
+              </div>
+              
+              <div class="history-reason-dropdown-footer">
+                <span id="historyReasonSummaryText">Đang chọn: 0 lý do</span>
+              </div>
+            </div>
+          </div>
+
+          <button type="button" class="btn btn-subtle btn-history-sticky" id="historyStickyToggleBtn" onclick="toggleHistoryStickyMode()" title="Bật / Tắt cố định cột Tên khách sạn khi cuộn ngang">
+            📌 Cố định tên: <strong style="color: #10b981;">BẬT</strong>
+          </button>
+        </div>
+      </div>
+
+      <!-- THÂN BẢNG LỊCH SỬ -->
+      <div class="modal-body history-modal-body">
+        <div class="history-table-container table-sticky" id="historyTableContainer">
+          <table class="history-table" id="historyTable">
+            <thead>
+              <tr>
+                <th class="history-col-name" style="width: 250px; min-width: 250px; max-width: 250px;" id="historyThHotelName">
+                  <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px;">
+                    <span>Tên khách sạn</span>
+                    <span id="historyPinIcon" onclick="toggleHistoryStickyMode()" title="Bật/Tắt cố định cột Tên" style="cursor: pointer; font-size: 0.85rem; user-select: none;" role="button">📌</span>
+                  </div>
+                </th>
+                <th style="min-width: 190px;">email</th>
+                <th style="min-width: 130px;">Phone</th>
+                <th style="min-width: 150px;">CategoryName</th>
+                <th style="min-width: 240px;">Address</th>
+                <th style="min-width: 170px;">Nguyên nhân</th>
+                <th style="min-width: 190px; text-align: center;">Action</th>
+              </tr>
+            </thead>
+            <tbody id="historyTableBody">
+              <!-- RENDER DYNAMIC BY JS -->
+            </tbody>
+          </table>
+
+          <div class="history-empty" id="historyEmptyState" style="display: none;">
+            <span style="font-size: 2.2rem;">📂</span>
+            <div style="font-weight: 700; color: var(--text-main); font-size: 1rem;">Không có dữ liệu trong lịch sử lọc.</div>
+            <div style="font-size: 0.82rem; color: var(--text-muted);">Các dữ liệu đã bị xóa do trùng lặp hoặc ẩn bởi bộ lọc sẽ xuất hiện tại đây.</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- FOOTER THAO TÁC HÀNG LOẠT -->
+      <div class="modal-footer" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+        <div style="font-size: 0.84rem; color: var(--text-muted);">
+          Đang hiển thị: <strong id="historyShowingCount" style="color: var(--accent);">0</strong> mục
+        </div>
+        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+          <button type="button" class="btn btn-outline-blue" id="btnHistoryRestoreAll" onclick="restoreAllHistoryItems()" title="Khôi phục toàn bộ các dòng đang hiển thị trở lại bảng chính">
+            ↩️ Khôi phục tất cả
+          </button>
+          <button type="button" class="btn btn-danger" id="btnHistoryClearAll" onclick="clearAllHistoryItems()" title="Xóa bỏ vĩnh viễn toàn bộ các dòng này khỏi lịch sử">
+            🗑️ Loại bỏ tất cả
+          </button>
+          <button type="button" class="btn btn-subtle" onclick="closeFilterHistoryModal()">
+            Đóng
+          </button>
+        </div>
       </div>
     </div>
   </div>
@@ -711,6 +1042,7 @@
   <script src="js/utils.js"></script>
   <script src="js/sample-data.js"></script>
   <script src="js/db.js"></script>
+  <script src="js/history.js"></script>
   <script src="js/filters.js"></script>
   <script src="js/duplicates.js"></script>
   <script src="js/parser.js"></script>
