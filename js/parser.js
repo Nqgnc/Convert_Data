@@ -485,24 +485,6 @@ function exportExcel() {
 }
 
 
-// ========================================================
-// TẢI FILE MẪU 26 CỘT CHUẨN (.XLSX)
-// ========================================================
-function downloadSample26Columns() {
-  const sampleRows = SAMPLE_EXPORT_ROWS;
-
-
-  const worksheet = XLSX.utils.aoa_to_sheet(sampleRows);
-  for (let r = 1; r < sampleRows.length; r++) {
-    const cell = worksheet[XLSX.utils.encode_cell({ r: r, c: 2 })];
-    if (cell) cell.t = 's';
-  }
-
-  const workbook = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(workbook, worksheet, 'Mau_26_Cot');
-  XLSX.writeFile(workbook, 'Mau_26_Cot_KhachSan_Chuan.xlsx');
-  showToast('Đã tải xuống file mẫu 26 cột chuẩn!', 'success');
-}
 
 
 // ========================================================

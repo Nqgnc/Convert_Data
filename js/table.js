@@ -96,8 +96,10 @@ function updateGeneralStats() {
   const elEmailAddr = document.getElementById('statEmailAddr');
   if (elEmailAddr) elEmailAddr.textContent = emailAddrCount.toLocaleString();
 
-  document.getElementById('statEmail').textContent = emailSendCount.toLocaleString();
-  document.getElementById('statZalo').textContent = zaloSendCount.toLocaleString();
+  const elEmail = document.getElementById('statEmail');
+  if (elEmail) elEmail.textContent = emailSendCount.toLocaleString();
+  const elZalo = document.getElementById('statZalo');
+  if (elZalo) elZalo.textContent = zaloSendCount.toLocaleString();
 
   const elCalled = document.getElementById('statCalled');
   if (elCalled) elCalled.textContent = calledCount.toLocaleString();
@@ -250,7 +252,7 @@ function renderTable() {
     if (isPassiveProtected) {
       const reasonTooltip = (row.passiveProtectReasons && row.passiveProtectReasons.length > 0)
         ? row.passiveProtectReasons.join('\n• ')
-        : 'Có dữ liệu tại 5 cột tương tác/báo giá';
+        : 'Có dữ liệu tại 4 cột tương tác/báo giá';
       sttShieldHtml = `<div class="badge-stt-shield" title="🛡️ BẢO VỆ THỤ ĐỘNG TỐI CAO (KHÔNG THỂ XÓA)&#10;Có dữ liệu tại:&#10;• ${escapeHtml(reasonTooltip)}">🛡️</div>`;
     }
 

@@ -721,6 +721,7 @@ function renderFilterHistoryTable() {
         String(it.cells ? it.cells[2] : (it.phone || '')),
         String(it.cells ? it.cells[3] : (it.category || '')),
         String(it.cells ? it.cells[24] : (it.address || '')),
+        String((it.cells && it.cells[25] !== undefined) ? it.cells[25] : (it.url || it.link || it.maps || '')),
         String(entry.reason || '')
       ];
 
@@ -759,7 +760,7 @@ function renderFilterHistoryTable() {
   // Đồng bộ trạng thái ghim cột tên
   updateHistoryStickyUI();
 
-  // Render các dòng của bảng (ĐÚNG 7 CỘT THEO YÊU CẦU: Tên khách sạn, email, Phone, CategoryName, Address, Nguyên nhân, Action)
+  // Render các dòng của bảng (8 CỘT: Tên khách sạn, email, Phone, CategoryName, Address, Maps Url, Nguyên nhân, Action)
   tbody.innerHTML = activeItems.map(entry => {
     const it = entry.item;
     const hotelName = escapeHtml(String(it.cells ? it.cells[0] : (it.hotelName || '-')));
@@ -767,6 +768,16 @@ function renderFilterHistoryTable() {
     const phone = escapeHtml(String(it.cells ? it.cells[2] : (it.phone || '-')));
     const category = escapeHtml(String(it.cells ? it.cells[3] : (it.category || '-')));
     const address = escapeHtml(String(it.cells ? it.cells[24] : (it.address || '-')));
+
+    // Cột Maps Url: Đọc từ cells[25] (Url link maps)
+    const rawMapUrl = String((it.cells && it.cells[25] !== undefined) ? it.cells[25] : (it.url || it.link || it.maps || it['Url'] || '')).trim();
+    const mapUrlClean = rawMapUrl.replace(/^['"]|['"]$/g, '').trim();
+    let mapUrlHtml = `<span style="color: var(--text-muted); font-size: 0.8rem;">-</span>`;
+    if (mapUrlClean && mapUrlClean !== '-' && mapUrlClean !== '—' && mapUrlClean !== '(trống)') {
+      const href = mapUrlClean.startsWith('http') ? mapUrlClean : ('https://' + mapUrlClean);
+      mapUrlHtml = `<a class="cell-link" href="${escapeHtml(href)}" target="_blank" rel="noreferrer" title="${escapeHtml(mapUrlClean)}">📍 Mở Maps</a>`;
+    }
+
     const reason = escapeHtml(entry.reason || 'Đã loại bỏ');
 
     // Huy hiệu màu tương ứng theo lý do
@@ -784,6 +795,7 @@ function renderFilterHistoryTable() {
         <td>${phone}</td>
         <td><span class="badge-cat-tag">${category}</span></td>
         <td title="${address}">${address}</td>
+        <td style="text-align: center; white-space: nowrap;">${mapUrlHtml}</td>
         <td><span class="badge-reason ${reasonBadgeClass}">${reason}</span></td>
         <td style="text-align: center; white-space: nowrap;">
           <div style="display: inline-flex; gap: 6px;">
