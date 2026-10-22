@@ -343,7 +343,9 @@ function renderTable() {
       } else if (colDef.type === 'staff') {
         rowHtml += `<td><span class="cell-staff">👤 ${escapeHtml(val)}</span></td>`;
       } else if (colDef.type === 'ai-r') {
-        rowHtml += `<td><span class="cell-ai-read">🤖 ${escapeHtml(val)}</span></td>`;
+        const isDate = /^\d{2}\/\d{2}\/\d{4}$/.test(val);
+        const tooltip = isDate ? `Đọc AI ngày: ${escapeHtml(val)}` : (val === 'x' ? 'Đã đọc AI (x)' : `Đọc AI: ${escapeHtml(val)}`);
+        rowHtml += `<td><span class="cell-ai-read" title="${tooltip}">🤖 ${escapeHtml(val)}</span></td>`;
       } else if (colDef.type === 'ai-c') {
         rowHtml += `<td><span class="cell-ai-chk">✨ ${escapeHtml(val)}</span></td>`;
       } else if (colDef.type === 'url' && val.startsWith('http')) {

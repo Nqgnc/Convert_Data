@@ -28,6 +28,23 @@ function formatPhoneNumber(val) {
   }
   if (!str) return '';
 
+  // Nếu là chuỗi gồm nhiều số điện thoại ngăn cách bởi dấu | (Ví dụ: '0345286906 | 0833390000)
+  if (str.includes('|')) {
+    const parts = str.split('|').map(p => {
+      let pClean = p.trim();
+      if (pClean.startsWith("'")) pClean = pClean.substring(1).trim();
+      let pDigits = pClean.replace(/[^\d]/g, '');
+      if (/^84\d{9,10}$/.test(pDigits)) {
+        pDigits = '0' + pDigits.substring(2);
+      }
+      if (/^[1-9]\d{8,10}$/.test(pDigits)) {
+        pDigits = '0' + pDigits;
+      }
+      return pDigits || pClean;
+    });
+    return "'" + parts.join(' | ');
+  }
+
   // Tự động nhận diện +84, (+84), + 84 và thay bằng 0
   let cleaned = str.replace(/^\s*\(\s*\+?84\s*\)[\s.-]*/i, '0');
   cleaned = cleaned.replace(/^\s*\+?\s*84[\s.-]*/i, '0');
@@ -102,6 +119,28 @@ function formatAsDDMMYYYY(d) {
   const month = String(d.getMonth() + 1).padStart(2, '0');
   const year = d.getFullYear();
   return `${day}/${month}/${year}`;
+}
+
+// ========================================================
+// CHUẨN HÓA CỘT ĐỌC AI (KẾT HỢP: NHẬN KÝ TỰ 'x' HOẶC NGÀY THÁNG NĂM DD/MM/YYYY)
+// ========================================================
+function normalizeAiReadValue(val) {
+  if (val === null || val === undefined) return '';
+  const str = String(val).trim();
+  if (!str || str === '-' || str === '—' || str === '(trống)') return '';
+  
+  // 1. Hướng 1: Nhận ký tự 'x' (không phân biệt chữ hoa hay thường)
+  if (str.toLowerCase() === 'x' || str === '✓' || str === '✔') {
+    return 'x';
+  }
+  
+  // 2. Hướng 2: Nhận theo ngày, tháng, năm (chuẩn hóa sang DD/MM/YYYY)
+  const dateStr = normalizeDateString(val);
+  if (/^\d{2}\/\d{2}\/\d{4}$/.test(dateStr)) {
+    return dateStr;
+  }
+  
+  return str;
 }
 
 // TOAST NOTIFICATIONS

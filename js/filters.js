@@ -426,20 +426,58 @@ function standardizeFormatPhoneNumbers() {
     let str = String(rawVal).trim();
     if (!str) return;
 
+    // Nếu chuỗi đã được phân tách chuẩn (|) thì giữ nguyên
+    if (str.includes('|')) return;
+
     if (str.startsWith("'")) {
       str = str.substring(1).trim();
     }
     const digits = str.replace(/[^\d]/g, '');
 
     // Điều kiện: hơn 10 chữ số (> 10) VÀ không có số 0 đứng trước (!digits.startsWith('0'))
-    // Các số <= 10 chữ số sẽ không phải mục tiêu chỉnh sửa
+    // Các số <= 10 chữ số sẽ giữ nguyên
     if (digits.length > 10 && !digits.startsWith('0')) {
-      const standardized = "'0" + digits.substring(0, 10);
-      item.cells[2] = standardized;
-      if (item.phone !== undefined) {
-        item.phone = standardized;
+      // Xác định điểm ngắt (breakpoint):
+      // Đếm từ trái qua phải đạt từ 9 số trở lên:
+      // Ký tự số tiếp theo số thứ 9 là ký tự thứ 10 (index 9 trong chuỗi digits):
+      // - Nếu là số '0' -> điểm ngắt là tại đây (cutIndex = 9).
+      // - Nếu là số khác '0' -> nhảy sang ký tự thứ 10, tự động ngắt sau ký tự thứ 10 (cutIndex = 10).
+      let cutIndex = 10;
+      if (digits.charAt(9) === '0') {
+        cutIndex = 9;
+      } else {
+        cutIndex = 10;
       }
-      updatedCount++;
+
+      const part1 = digits.substring(0, cutIndex);
+      let part2 = digits.substring(cutIndex);
+
+      const formattedPart1 = "'0" + part1;
+      let standardized = formattedPart1;
+
+      if (part2 && part2.length >= 7) {
+        // Tự động thêm số 0 đằng trước nếu phần 2 chưa có số 0
+        if (!part2.startsWith('0')) {
+          part2 = '0' + part2;
+        }
+
+        // Cắt theo độ dài chuẩn nếu chuỗi quá dài (landline 11 số nếu bắt đầu bằng 02, di động 10 số)
+        if (part2.startsWith('02')) {
+          if (part2.length > 11) part2 = part2.substring(0, 11);
+        } else {
+          if (part2.length > 10) part2 = part2.substring(0, 10);
+        }
+
+        standardized = `${formattedPart1} | ${part2}`;
+      }
+
+      if (item.cells[2] !== standardized) {
+        item.cells[2] = standardized;
+        if (item.phone !== undefined) {
+          item.phone = standardized;
+        }
+        updatedCount++;
+      }
     }
   });
 
@@ -451,7 +489,7 @@ function standardizeFormatPhoneNumbers() {
       updateGeneralStats();
       applyFilters();
     }
-    showToast(`Đã chuẩn hóa thành công ${updatedCount} số điện thoại về chuẩn 11 số (0 + 10 số đầu)!`, 'success');
+    showToast(`Đã chuẩn hóa thành công ${updatedCount} số điện thoại (tách điểm ghép và thêm số 0)!`, 'success');
   } else {
     showToast('Không có số điện thoại nào cần chuẩn hóa (tất cả đã có số 0 ở đầu hoặc không quá 10 chữ số)!', 'info');
   }
