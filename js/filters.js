@@ -262,28 +262,41 @@ function executeFormatNameCheck() {
 
     // 2. Với các cơ sở ngoài phạm vi an toàn (KHÔNG đồng thời có số sao và số điện thoại):
     // Tập trung kiểm tra cột Tên khách sạn (item.cells[0])
-    const hotelName = String(item.cells[0] || '').trim().toLowerCase();
+    const rawHotelName = String(item.cells[0] || '').trim();
+    const hotelName = rawHotelName.toLowerCase();
     const nameNoTone = (typeof removeVietnameseTones === 'function') ? removeVietnameseTones(hotelName) : hotelName;
 
-    // Khách sạn hợp lệ là khách sạn mà trong tên bao gồm ít nhất một từ khóa hợp lệ
-    const isNameValid = formatKeywords.some(kw => {
-      const k = kw.trim().toLowerCase();
-      if (!k) return false;
-      if (hotelName.includes(k)) return true;
-      if (typeof removeVietnameseTones === 'function') {
-        const kNoTone = removeVietnameseTones(k);
-        if (kNoTone && nameNoTone.includes(kNoTone)) return true;
-      }
-      return false;
-    });
+    // Tự động kiểm tra ký tự gạch nối (-)
+    // Hỗ trợ các biến thể gạch ngang: '-' (hyphen), '–' (en-dash), '—' (em-dash), '‐' (hyphen), '−' (minus)
+    const hasDash = /[-\u2010-\u2015\u2212]/.test(rawHotelName);
 
-    if (isNameValid) {
-      item.isFormatWarned = false;
-    } else {
-      // Bị cảnh báo loại bỏ vì SAI LOẠI HÌNH
+    if (hasDash) {
+      // Tự động cảnh báo loại bỏ vì Tên chứa ký tự gạch nối (-)
       item.isFormatWarned = true;
-      item.formatWarnReason = 'Sai loại hình';
+      item.formatWarnReason = 'Sai loại hình (Chứa dấu -)';
       warned++;
+    } else {
+      // Khách sạn hợp lệ là khách sạn mà trong tên bao gồm ít nhất một từ khóa hợp lệ
+      const isNameValid = formatKeywords.some(kw => {
+        const k = kw.trim().toLowerCase();
+        if (!k) return false;
+        if (hotelName.includes(k)) return true;
+        if (typeof removeVietnameseTones === 'function') {
+          const kNoTone = removeVietnameseTones(k);
+          if (kNoTone && nameNoTone.includes(kNoTone)) return true;
+        }
+        return false;
+      });
+
+      if (isNameValid) {
+        item.isFormatWarned = false;
+        item.formatWarnReason = '';
+      } else {
+        // Bị cảnh báo loại bỏ vì SAI LOẠI HÌNH
+        item.isFormatWarned = true;
+        item.formatWarnReason = 'Sai loại hình';
+        warned++;
+      }
     }
   });
 
@@ -295,7 +308,7 @@ function executeFormatNameCheck() {
   applyFilters();
 
   if (warned > 0) {
-    showToast(`⚡ Đã kiểm tra tên chuẩn: Phát hiện ${warned} cơ sở sai loại hình (cảnh báo vi phạm)!`, 'warning');
+    showToast(`⚡ Đã kiểm tra tên chuẩn: Phát hiện ${warned} cơ sở sai loại hình / chứa dấu (-) (cảnh báo vi phạm)!`, 'warning');
   } else {
     showToast('⚡ Đã kiểm tra tên chuẩn: 100% cơ sở đều hợp lệ hoặc nằm trong nhóm an toàn (có sao & có phone)!', 'success');
   }
@@ -330,13 +343,13 @@ function deleteFormatInvalidRows() {
     originalDatasetSnapshot = JSON.parse(JSON.stringify(hotelDataset));
   }
 
-  // Đưa các dòng bị xóa vào filterHistoryList
+  // Đưa các dòng bị xóa vào filterHistoryList (giữ nguyên đúng thứ tự duyệt ban đầu)
   trulyDeletable.forEach(item => {
     filterHistoryList.push({
       id: 'hist_fmt_' + Date.now() + '_' + Math.random().toString(36).substr(2, 7),
       item: JSON.parse(JSON.stringify(item)),
       sourceType: 'format',
-      reason: 'Sai loại hình',
+      reason: item.formatWarnReason || 'Sai loại hình',
       timestamp: new Date().toLocaleTimeString('vi-VN')
     });
   });

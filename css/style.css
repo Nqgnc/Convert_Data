@@ -2557,6 +2557,12 @@ textarea.form-control {
   border: 1px solid #f0abfc;
 }
 
+.badge-reason-format {
+  background: #fff7ed;
+  color: #c2410c;
+  border: 1px solid #fdba74;
+}
+
 .badge-reason-generic {
   background: #f1f5f9;
   color: #475569;
@@ -2587,6 +2593,11 @@ textarea.form-control {
   background: #4a044e;
   color: #f0abfc;
   border-color: #701a75;
+}
+[data-theme="dark"] .badge-reason-format {
+  background: #431407;
+  color: #fdba74;
+  border-color: #9a3412;
 }
 
 /* NÚT THAO TÁC TRÊN DÒNG ACTION */

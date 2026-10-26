@@ -238,7 +238,10 @@ function renderTable() {
     // Status badge next to hotel name
     let statusBadge = '';
     if (isFormatWarned) {
-      statusBadge = `<span class="badge-warn-format" title="Sai loại hình: Tên không chứa từ khóa chuẩn (không đồng thời có số sao và số điện thoại)">⚠️ Sai format</span>`;
+      const formatWarnTitle = row.formatWarnReason
+        ? `Cảnh báo format: ${escapeHtml(row.formatWarnReason)}`
+        : 'Sai loại hình: Tên không chứa từ khóa chuẩn hoặc chứa dấu (-) (không đồng thời có số sao và số điện thoại)';
+      statusBadge = `<span class="badge-warn-format" title="${formatWarnTitle}">⚠️ ${escapeHtml(row.formatWarnReason || 'Sai format')}</span>`;
     } else if (isDual) {
       statusBadge = `<span class="badge-dual-shield-warn" title="Được bảo vệ bởi: '${escapeHtml(row.matchedProtectKw)}' (Dính cảnh báo: ${escapeHtml(row.matchedWarnKw)} - Ưu tiên bảo vệ, tuyệt đối không bị xóa)">🛡️⚠️ Bảo vệ</span>`;
     } else if (isProtected) {
@@ -272,7 +275,10 @@ function renderTable() {
     // Cảnh báo sai format ở ô STT
     let formatSttWarning = '';
     if (isFormatWarned) {
-      formatSttWarning = `<span class="stt-format-warning" title="Sai loại hình: Tên không chứa từ khóa chuẩn (không đồng thời có số sao và số điện thoại)">⚠️ Sai format</span>`;
+      const formatWarnTitle = row.formatWarnReason
+        ? `Cảnh báo format: ${escapeHtml(row.formatWarnReason)}`
+        : 'Sai loại hình: Tên không chứa từ khóa chuẩn hoặc chứa dấu (-) (không đồng thời có số sao và số điện thoại)';
+      formatSttWarning = `<span class="stt-format-warning" title="${formatWarnTitle}">⚠️ ${escapeHtml(row.formatWarnReason || 'Sai format')}</span>`;
     }
 
     // Nhãn trùng lặp đằng sau Tên nhà cung cấp

@@ -787,6 +787,7 @@ function renderFilterHistoryTable() {
     else if (entry.reason && entry.reason.includes('Trùng Email')) reasonBadgeClass = 'badge-reason-email';
     else if (entry.reason && entry.reason.includes('tỉnh thành')) reasonBadgeClass = 'badge-reason-province';
     else if (entry.reason && entry.reason.includes('từ khóa')) reasonBadgeClass = 'badge-reason-smart';
+    else if (entry.reason && (entry.reason.includes('Sai loại hình') || entry.reason.includes('sai loại hình'))) reasonBadgeClass = 'badge-reason-format';
 
     return `
       <tr>
@@ -832,15 +833,16 @@ function restoreHistoryItem(id) {
     return;
   }
 
-  // Trường hợp 2: Dòng đã bị xóa từ Khối trùng lặp hoặc Bộ lọc thông minh
+  // Trường hợp 2: Dòng đã bị xóa từ Khối trùng lặp, Bộ lọc format hoặc Bộ lọc thông minh
   const idx = filterHistoryList.findIndex(h => h.id === id);
   if (idx !== -1) {
     const entry = filterHistoryList[idx];
     const restoredItem = entry.item;
     restoredItem._forceVisible = true;
 
-    // Đưa lại vào hotelDataset
+    // Đưa lại vào hotelDataset và luôn bảo toàn thứ tự dòng gốc
     hotelDataset.push(restoredItem);
+    hotelDataset.sort((a, b) => (a.originalStt || 0) - (b.originalStt || 0));
     filterHistoryList.splice(idx, 1);
 
     // Cập nhật lại các bộ lọc và hiển thị
