@@ -96,8 +96,10 @@ function updateGeneralStats() {
   const elEmailAddr = document.getElementById('statEmailAddr');
   if (elEmailAddr) elEmailAddr.textContent = emailAddrCount.toLocaleString();
 
-  document.getElementById('statEmail').textContent = emailSendCount.toLocaleString();
-  document.getElementById('statZalo').textContent = zaloSendCount.toLocaleString();
+  const elEmail = document.getElementById('statEmail');
+  if (elEmail) elEmail.textContent = emailSendCount.toLocaleString();
+  const elZalo = document.getElementById('statZalo');
+  if (elZalo) elZalo.textContent = zaloSendCount.toLocaleString();
 
   const elCalled = document.getElementById('statCalled');
   if (elCalled) elCalled.textContent = calledCount.toLocaleString();
@@ -250,7 +252,7 @@ function renderTable() {
     if (isPassiveProtected) {
       const reasonTooltip = (row.passiveProtectReasons && row.passiveProtectReasons.length > 0)
         ? row.passiveProtectReasons.join('\n• ')
-        : 'Có dữ liệu tại 5 cột tương tác/báo giá';
+        : 'Có dữ liệu tại 4 cột tương tác/báo giá';
       sttShieldHtml = `<div class="badge-stt-shield" title="🛡️ BẢO VỆ THỤ ĐỘNG TỐI CAO (KHÔNG THỂ XÓA)&#10;Có dữ liệu tại:&#10;• ${escapeHtml(reasonTooltip)}">🛡️</div>`;
     }
 
@@ -341,7 +343,9 @@ function renderTable() {
       } else if (colDef.type === 'staff') {
         rowHtml += `<td><span class="cell-staff">👤 ${escapeHtml(val)}</span></td>`;
       } else if (colDef.type === 'ai-r') {
-        rowHtml += `<td><span class="cell-ai-read">🤖 ${escapeHtml(val)}</span></td>`;
+        const isDate = /^\d{2}\/\d{2}\/\d{4}$/.test(val);
+        const tooltip = isDate ? `Đọc AI ngày: ${escapeHtml(val)}` : (val === 'x' ? 'Đã đọc AI (x)' : `Đọc AI: ${escapeHtml(val)}`);
+        rowHtml += `<td><span class="cell-ai-read" title="${tooltip}">🤖 ${escapeHtml(val)}</span></td>`;
       } else if (colDef.type === 'ai-c') {
         rowHtml += `<td><span class="cell-ai-chk">✨ ${escapeHtml(val)}</span></td>`;
       } else if (colDef.type === 'url' && val.startsWith('http')) {

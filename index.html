@@ -35,9 +35,6 @@
       <button class="nav-btn" onclick="switchTab('schema')">
         <span>📋</span> Quy chuẩn 26 Cột
       </button>
-      <button class="nav-btn" onclick="downloadSample26Columns()">
-        <span>📥</span> Tải file mẫu 26 cột
-      </button>
       <button class="theme-toggle-btn" id="themeBtn" title="Chuyển chế độ Sáng / Tối" onclick="toggleTheme()">
         🌙
       </button>
@@ -59,12 +56,9 @@
           <span>⚡</span>
         </div>
         <div class="dropzone-title">Kéo thả tệp Excel (.xlsx, .xls), CSV (.csv) hoặc JSON (.json) vào đây</div>
-        <div style="display: flex; justify-content: center; gap: 10px;">
+        <div style="display: flex; justify-content: center;">
           <button class="btn btn-primary" onclick="event.stopPropagation(); document.getElementById('fileInput').click()">
             📂 Chọn tệp từ máy tính
-          </button>
-          <button class="btn btn-outline-blue" onclick="event.stopPropagation(); downloadSample26Columns()">
-            📥 Tải tệp mẫu 26 Cột chuẩn (.xlsx)
           </button>
         </div>
       </div>
@@ -134,13 +128,6 @@
           </div>
           <div class="stat-icon" style="background: rgba(99, 102, 241, 0.12); color: #6366f1;">📱</div>
         </div>
-        <div class="stat-card">
-          <div>
-            <div class="stat-title">Đã Gửi Email (x)</div>
-            <div class="stat-value" id="statEmail" style="color: var(--accent);">0</div>
-          </div>
-          <div class="stat-icon">✉️</div>
-        </div>
         <!-- Thống kê mới 2: Tổng gửi mail (cột Gửi email) -->
         <div class="stat-card" style="border-left: 3px solid #0284c7;">
           <div>
@@ -156,13 +143,6 @@
             <div class="stat-value" id="statMailContract" style="color: #059669;">0</div>
           </div>
           <div class="stat-icon" style="background: rgba(5, 150, 105, 0.12); color: #059669;">📋</div>
-        </div>
-        <div class="stat-card">
-          <div>
-            <div class="stat-title">Đã Gửi Zalo (x)</div>
-            <div class="stat-value" id="statZalo" style="color: #0d9488;">0</div>
-          </div>
-          <div class="stat-icon">💬</div>
         </div>
         <!-- Thống kê mới 4: Tổng gửi zalo (cột Gửi Zalo) -->
         <div class="stat-card" style="border-left: 3px solid #0d9488;">
@@ -387,7 +367,7 @@
             <button type="button" class="btn btn-subtle" id="btnClearFormatWarning" style="font-size: 0.8rem; padding: 5px 12px;" onclick="clearFormatWarnings()">
               🧹 Bỏ cảnh báo format
             </button>
-            <button type="button" class="btn btn-outline-purple" id="btnStandardizePhone" style="font-size: 0.8rem; padding: 5px 12px;" onclick="standardizeFormatPhoneNumbers()" title="Chuẩn hóa các số điện thoại hơn 10 chữ số và thiếu số 0 ở đầu thành 0 + 10 số đầu">
+            <button type="button" class="btn btn-outline-purple" id="btnStandardizePhone" style="font-size: 0.8rem; padding: 5px 12px;" onclick="standardizeFormatPhoneNumbers()" title="Chuẩn hóa SĐT: Tự động tìm điểm ngắt (9 hoặc 10 số), thêm số 0 và tách thành 'SĐT1 | SĐT2'">
               📞 Chuẩn hóa SĐT
             </button>
           </div>
@@ -643,7 +623,7 @@
               <li><strong>Nhắc lần 2</strong> (DD/MM/YYYY)</li>
               <li><strong>Ngày nhận Báo giá, Hợp đồng</strong></li>
               <li><strong>Ngày up TT NCC</strong></li>
-              <li><strong>Đọc AI</strong></li>
+              <li><strong>Đọc AI</strong> (ký tự 'x' hoặc Ngày DD/MM/YYYY)</li>
               <li><strong>Kiểm tra dữ liệu AI</strong></li>
             </ol>
           </div>
@@ -657,7 +637,7 @@
               <li><strong>Nhắc lần 2</strong> (DD/MM/YYYY)</li>
               <li><strong>Ngày nhận Báo giá, Hợp đồng</strong></li>
               <li><strong>Ngày up TT NCC</strong></li>
-              <li><strong>Đọc AI</strong></li>
+              <li><strong>Đọc AI</strong> (ký tự 'x' hoặc Ngày DD/MM/YYYY)</li>
               <li><strong>Kiểm tra dữ liệu AI</strong></li>
             </ol>
           </div>
@@ -672,11 +652,6 @@
           </div>
         </div>
 
-        <div style="margin-top: 20px;">
-          <button class="btn btn-primary" onclick="downloadSample26Columns()">
-            📥 Tải xuống tệp mẫu 26 Cột chuẩn (.xlsx)
-          </button>
-        </div>
       </div>
     </div>
 
@@ -924,6 +899,7 @@
                 <th style="min-width: 130px;">Phone</th>
                 <th style="min-width: 150px;">CategoryName</th>
                 <th style="min-width: 240px;">Address</th>
+                <th style="min-width: 120px; text-align: center;">Maps Url</th>
                 <th style="min-width: 170px;">Nguyên nhân</th>
                 <th style="min-width: 190px; text-align: center;">Action</th>
               </tr>
@@ -1015,7 +991,7 @@
 
         <div style="background: #e0f2fe; border: 1px solid #7dd3fc; border-radius: var(--radius-sm); padding: 9px 12px; font-size: 0.78rem; color: #0369a1; display: flex; align-items: center; gap: 8px;">
           <span style="font-size: 1.1rem;">🛡️</span>
-          <span><strong>Bảo vệ thụ động tối cao:</strong> Các dòng trùng lặp có dữ liệu tại 5 cột (Ngày tương tác, Gửi email, Báo giá Gmail/Zalo, Gửi Zalo) sẽ được bảo tồn nguyên vẹn, tuyệt đối không bị xóa!</span>
+          <span><strong>Bảo vệ thụ động tối cao:</strong> Các dòng trùng lặp có dữ liệu tại 4 cột (Ngày tương tác, Báo giá Gmail, Gửi Zalo, Báo giá Zalo) sẽ được bảo tồn nguyên vẹn, tuyệt đối không bị xóa!</span>
         </div>
 
         <div style="background: var(--bg-card-subtle); border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 10px 12px; font-size: 0.78rem; color: var(--text-muted);">

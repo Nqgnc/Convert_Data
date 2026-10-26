@@ -142,7 +142,7 @@ function parseJsonTo26Columns(jsonContent, fileName) {
     cells[12] = normalizeDateString(item['Ngày up TT NCC'] || item['mail_up_ncc'] || '');
 
     // Col 13: Đọc AI
-    cells[13] = String(item['Đọc AI'] || item['mail_ai_read'] || '').trim();
+    cells[13] = normalizeAiReadValue(item['Đọc AI'] || item['Đọc AI (Email)'] || item['Đọc AI Email'] || item['mail_ai_read'] || '');
 
     // Col 14: Kiểm tra Dữ liệu AI
     cells[14] = String(item['Kiểm tra Dữ liệu AI'] || item['Kiểm tra dữ liệu AI'] || item['mail_ai_chk'] || '').trim();
@@ -171,7 +171,7 @@ function parseJsonTo26Columns(jsonContent, fileName) {
     cells[20] = normalizeDateString(item['Ngày up TT NCC (Zalo)'] || item['zalo_up_ncc'] || '');
 
     // Col 21: Đọc AI (Zalo)
-    cells[21] = String(item['Đọc AI (Zalo)'] || item['zalo_ai_read'] || '').trim();
+    cells[21] = normalizeAiReadValue(item['Đọc AI (Zalo)'] || item['Đọc AI Zalo'] || item['zalo_ai_read'] || '');
 
     // Col 22: Kiểm tra Dữ liệu AI (Zalo)
     cells[22] = String(item['Kiểm tra Dữ liệu AI (Zalo)'] || item['zalo_ai_chk'] || '').trim();
@@ -268,6 +268,8 @@ function parseSheetTo26Columns(workbook, fileName) {
         val = normalizeDateString(val);
       } else if (colDef.type === 'mark') {
         val = String(val).trim().toLowerCase() === 'x' ? 'x' : (val ? 'x' : '');
+      } else if (colDef.type === 'ai-r') {
+        val = normalizeAiReadValue(val);
       } else {
         val = val !== null && val !== undefined ? String(val).trim() : '';
       }
@@ -363,6 +365,8 @@ function standardizeAllDatesNow() {
     SCHEMA_26.forEach(col => {
       if (col.type === 'date' && item.cells[col.id]) {
         item.cells[col.id] = normalizeDateString(item.cells[col.id]);
+      } else if (col.type === 'ai-r' && item.cells[col.id]) {
+        item.cells[col.id] = normalizeAiReadValue(item.cells[col.id]);
       }
     });
   });
@@ -462,6 +466,9 @@ function exportExcel() {
       if (colDef.type === 'date') {
         return normalizeDateString(val);
       }
+      if (colDef.type === 'ai-r') {
+        return normalizeAiReadValue(val);
+      }
       return val || '';
     });
     excelRows.push(rowData);
@@ -485,24 +492,6 @@ function exportExcel() {
 }
 
 
-// ========================================================
-// TẢI FILE MẪU 26 CỘT CHUẨN (.XLSX)
-// ========================================================
-function downloadSample26Columns() {
-  const sampleRows = SAMPLE_EXPORT_ROWS;
-
-
-  const worksheet = XLSX.utils.aoa_to_sheet(sampleRows);
-  for (let r = 1; r < sampleRows.length; r++) {
-    const cell = worksheet[XLSX.utils.encode_cell({ r: r, c: 2 })];
-    if (cell) cell.t = 's';
-  }
-
-  const workbook = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(workbook, worksheet, 'Mau_26_Cot');
-  XLSX.writeFile(workbook, 'Mau_26_Cot_KhachSan_Chuan.xlsx');
-  showToast('Đã tải xuống file mẫu 26 cột chuẩn!', 'success');
-}
 
 
 // ========================================================
@@ -595,6 +584,7 @@ async function executeMergeFiles() {
         const colDef = SCHEMA_26[colId];
         if (colDef.type === 'phone') val = formatPhoneNumber(val);
         else if (colDef.type === 'date') val = normalizeDateString(val);
+        else if (colDef.type === 'ai-r') val = normalizeAiReadValue(val);
         else val = String(val || '').trim();
         cells[colId] = val;
       }
@@ -650,6 +640,7 @@ async function loadMergedIntoMain() {
         const colDef = SCHEMA_26[colId];
         if (colDef.type === 'phone') val = formatPhoneNumber(val);
         else if (colDef.type === 'date') val = normalizeDateString(val);
+        else if (colDef.type === 'ai-r') val = normalizeAiReadValue(val);
         else val = String(val || '').trim();
         cells[colId] = val;
       }

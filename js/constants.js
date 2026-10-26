@@ -123,10 +123,9 @@ const DB_VERSION = 1;
 const STORE_NAME = 'hotel_items';
 
 // BỘ BẢO VỆ THỤ ĐỘNG TỐI CAO (PASSIVE PROTECTION SYSTEM)
-// 5 Cột: Ngày tương tác, Gửi email, Báo giá Gmail, Gửi Zalo, Báo giá Zalo
+// 4 Cột: Ngày tương tác, Ngày nhận Báo giá/Hợp đồng Email, Gửi Zalo, Ngày nhận Báo giá/Hợp đồng Zalo
 const PASSIVE_PROTECT_CONFIG = [
   { id: 5,  name: 'Ngày tương tác', key: 'contact_date' },
-  { id: 8,  name: 'Gửi email', key: 'mail_send' },
   { id: 11, name: 'Ngày nhận Báo giá, Hợp đồng (Email)', key: 'mail_quote' },
   { id: 16, name: 'Gửi Zalo', key: 'zalo_send' },
   { id: 19, name: 'Ngày nhận Báo giá, Hợp đồng (Zalo)', key: 'zalo_quote' }
