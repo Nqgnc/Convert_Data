@@ -22,6 +22,7 @@ const REASON_METADATA = {
   'Trùng lặp': { label: 'Trùng lặp khác', icon: '📑' },
   'Khác tỉnh thành': { label: 'Khác tỉnh thành', icon: '📍' },
   'Từ khóa Smart Filter': { label: 'Từ khóa (Smart Filter)', icon: '🔍' },
+  'Tên chứa dấu (-)': { label: 'Tên chứa dấu (-) (Bộ lọc Format)', icon: '➖' },
   'Sai loại hình': { label: 'Sai loại hình (Bộ lọc Format)', icon: '🏷️' },
   'Khác phân loại': { label: 'Khác phân loại', icon: '📂' },
   'Khác NV gọi': { label: 'Khác NV gọi', icon: '👤' },
@@ -40,6 +41,7 @@ function getHistoryReasonKey(reason) {
   if (r.includes('Trùng lặp')) return 'Trùng lặp';
   if (r.includes('tỉnh thành')) return 'Khác tỉnh thành';
   if (r.includes('từ khóa') || r.includes('cảnh báo')) return 'Từ khóa Smart Filter';
+  if (r.includes('dấu -') || r.includes('dấu (-)') || r.includes('Chứa dấu -') || r.includes('chứa dấu -') || r.includes('Tên chứa dấu (-)')) return 'Tên chứa dấu (-)';
   if (r.includes('Sai loại hình') || r.includes('sai loại hình')) return 'Sai loại hình';
   if (r.includes('phân loại')) return 'Khác phân loại';
   if (r.includes('NV gọi')) return 'Khác NV gọi';
@@ -787,6 +789,7 @@ function renderFilterHistoryTable() {
     else if (entry.reason && entry.reason.includes('Trùng Email')) reasonBadgeClass = 'badge-reason-email';
     else if (entry.reason && entry.reason.includes('tỉnh thành')) reasonBadgeClass = 'badge-reason-province';
     else if (entry.reason && entry.reason.includes('từ khóa')) reasonBadgeClass = 'badge-reason-smart';
+    else if (entry.reason && (entry.reason.includes('dấu -') || entry.reason.includes('dấu (-)') || entry.reason.includes('Chứa dấu -') || entry.reason.includes('Tên chứa dấu (-)'))) reasonBadgeClass = 'badge-reason-dash';
     else if (entry.reason && (entry.reason.includes('Sai loại hình') || entry.reason.includes('sai loại hình'))) reasonBadgeClass = 'badge-reason-format';
 
     return `

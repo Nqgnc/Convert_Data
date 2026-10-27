@@ -246,7 +246,8 @@ function executeFormatNameCheck() {
   switchActiveWarningType('format');
   closeFormatKeywordsModal();
 
-  let warned = 0;
+  let warnedDash = 0;
+  let warnedKeywords = 0;
   hotelDataset.forEach(item => {
     // 1. Kiểm tra phạm vi an toàn: CÓ SỐ SAO VÀ CÓ SỐ ĐIỆN THOẠI
     const catVal = item.cells[3] || '';
@@ -257,6 +258,7 @@ function executeFormatNameCheck() {
     if (hasStar && hasPhone) {
       // AN TOÀN TUYỆT ĐỐI: Cơ sở có số sao (1-5 sao tại CategoryName) VÀ có số điện thoại
       item.isFormatWarned = false;
+      item.formatWarnReason = '';
       return;
     }
 
@@ -271,12 +273,12 @@ function executeFormatNameCheck() {
     const hasDash = /[-\u2010-\u2015\u2212]/.test(rawHotelName);
 
     if (hasDash) {
-      // Tự động cảnh báo loại bỏ vì Tên chứa ký tự gạch nối (-)
+      // Nguyên nhân 1: Tên chứa ký tự gạch nối (-)
       item.isFormatWarned = true;
-      item.formatWarnReason = 'Sai loại hình (Chứa dấu -)';
-      warned++;
+      item.formatWarnReason = 'Tên chứa dấu (-)';
+      warnedDash++;
     } else {
-      // Khách sạn hợp lệ là khách sạn mà trong tên bao gồm ít nhất một từ khóa hợp lệ
+      // Nguyên nhân 2 (Logic cũ): Khách sạn trong tên phải bao gồm ít nhất một từ khóa hợp lệ
       const isNameValid = formatKeywords.some(kw => {
         const k = kw.trim().toLowerCase();
         if (!k) return false;
@@ -292,14 +294,15 @@ function executeFormatNameCheck() {
         item.isFormatWarned = false;
         item.formatWarnReason = '';
       } else {
-        // Bị cảnh báo loại bỏ vì SAI LOẠI HÌNH
+        // Bị cảnh báo loại bỏ vì SAI LOẠI HÌNH (không chứa từ khóa chuẩn)
         item.isFormatWarned = true;
         item.formatWarnReason = 'Sai loại hình';
-        warned++;
+        warnedKeywords++;
       }
     }
   });
 
+  const warned = warnedDash + warnedKeywords;
   formatCheckPerformed = true;
   formatWarnedCount = warned;
 
@@ -308,7 +311,7 @@ function executeFormatNameCheck() {
   applyFilters();
 
   if (warned > 0) {
-    showToast(`⚡ Đã kiểm tra tên chuẩn: Phát hiện ${warned} cơ sở sai loại hình / chứa dấu (-) (cảnh báo vi phạm)!`, 'warning');
+    showToast(`⚡ Đã kiểm tra tên chuẩn: Phát hiện ${warned} cơ sở vi phạm (${warnedDash} chứa dấu (-), ${warnedKeywords} sai loại hình)!`, 'warning');
   } else {
     showToast('⚡ Đã kiểm tra tên chuẩn: 100% cơ sở đều hợp lệ hoặc nằm trong nhóm an toàn (có sao & có phone)!', 'success');
   }
@@ -317,7 +320,7 @@ function executeFormatNameCheck() {
 function deleteFormatInvalidRows() {
   const warnedItems = hotelDataset.filter(i => i.isFormatWarned);
   if (warnedItems.length === 0) {
-    showToast('Không có cơ sở nào bị cảnh báo sai loại hình để xóa!', 'info');
+    showToast('Không có cơ sở nào bị cảnh báo format để xóa!', 'info');
     return;
   }
 
@@ -330,11 +333,14 @@ function deleteFormatInvalidRows() {
     return;
   }
 
-  let confirmMsg = `Bạn có chắc chắn muốn xóa ${trulyDeletable.length} nhà cung cấp bị cảnh báo "Sai loại hình"?`;
+  const dashCount = trulyDeletable.filter(i => i.formatWarnReason && (i.formatWarnReason.includes('dấu') || i.formatWarnReason.includes('-'))).length;
+  const kwCount = trulyDeletable.length - dashCount;
+
+  let confirmMsg = `Bạn có chắc chắn muốn xóa ${trulyDeletable.length} nhà cung cấp bị cảnh báo format (${dashCount} chứa dấu (-), ${kwCount} sai loại hình)?`;
   if (shieldedCount > 0) {
     confirmMsg += `\n\n* LƯU Ý BẢO VỆ:\n- Có ${shieldedCount} cơ sở mang khiên bảo vệ 🛡️ sẽ được GIỮ LẠI AN TOÀN, không bị xóa.`;
   }
-  confirmMsg += `\n\n💡 Dữ liệu sau khi xóa sẽ được lưu vào 📜 Lịch sử lọc và có thể khôi phục lại bất kỳ lúc nào.`;
+  confirmMsg += `\n\n💡 Dữ liệu sau khi xóa sẽ được lưu vào 📜 Lịch sử lọc (tách biệt 2 nguyên nhân) và có thể khôi phục lại bất kỳ lúc nào.`;
 
   if (!confirm(confirmMsg)) return;
 
@@ -373,7 +379,7 @@ function deleteFormatInvalidRows() {
   updateFormatUIStats();
   if (typeof updateFilterHistoryButtons === 'function') updateFilterHistoryButtons();
 
-  showToast(`Đã xóa thành công ${deletedCount} cơ sở sai loại hình! Đã lưu vào Lịch sử lọc.`, 'success');
+  showToast(`Đã xóa thành công ${deletedCount} cơ sở vi phạm format (${dashCount} chứa dấu (-), ${kwCount} sai loại hình)! Đã lưu vào Lịch sử lọc.`, 'success');
 }
 
 function restoreFormatOriginalData() {
@@ -514,6 +520,10 @@ function updateFormatUIStats() {
   const totalEl = document.getElementById('formatStatTotal');
   const validEl = document.getElementById('formatStatValid');
   const warnedEl = document.getElementById('formatStatWarned');
+  const dashBadge = document.getElementById('formatStatDashBadge');
+  const dashEl = document.getElementById('formatStatDash');
+  const typeBadge = document.getElementById('formatStatTypeBadge');
+  const typeEl = document.getElementById('formatStatType');
   const deleteCountEl = document.getElementById('deleteFormatCount');
   const btnDelete = document.getElementById('btnDeleteFormatInvalid');
   const btnRestore = document.getElementById('btnRestoreFormatOriginal');
@@ -522,10 +532,24 @@ function updateFormatUIStats() {
   const count = (activeWarningType === 'format') ? formatWarnedCount : 0;
   const valid = Math.max(0, total - count);
 
+  let dashCount = 0;
+  let typeCount = 0;
+  if (activeWarningType === 'format' && Array.isArray(hotelDataset)) {
+    hotelDataset.forEach(i => {
+      if (i.isFormatWarned) {
+        if (i.formatWarnReason && (i.formatWarnReason.includes('dấu') || i.formatWarnReason.includes('-'))) {
+          dashCount++;
+        } else {
+          typeCount++;
+        }
+      }
+    });
+  }
+
   if (statusEl) {
     if (activeWarningType === 'format') {
       statusEl.innerHTML = count > 0 
-        ? `<span style="color: #dc2626; font-weight: 800;">Đang cảnh báo (${count} sai format)</span>`
+        ? `<span style="color: #dc2626; font-weight: 800;">Đang cảnh báo (${count} cơ sở: ${dashCount} chứa dấu (-), ${typeCount} sai loại hình)</span>`
         : `<span style="color: #059669; font-weight: 800;">100% tên chuẩn hợp lệ</span>`;
     } else {
       statusEl.textContent = 'Chưa kiểm tra';
@@ -537,14 +561,20 @@ function updateFormatUIStats() {
   if (warnedEl) warnedEl.textContent = count.toLocaleString();
   if (deleteCountEl) deleteCountEl.textContent = count.toLocaleString();
 
+  if (dashEl) dashEl.textContent = dashCount.toLocaleString();
+  if (dashBadge) dashBadge.style.display = (count > 0 && dashCount > 0) ? 'inline-block' : 'none';
+
+  if (typeEl) typeEl.textContent = typeCount.toLocaleString();
+  if (typeBadge) typeBadge.style.display = (count > 0 && typeCount > 0) ? 'inline-block' : 'none';
+
   if (btnDelete) {
     const canDelete = count > 0;
     btnDelete.disabled = !canDelete;
     btnDelete.style.opacity = canDelete ? '1' : '0.5';
     btnDelete.style.cursor = canDelete ? 'pointer' : 'not-allowed';
     btnDelete.title = canDelete
-      ? `Xóa ngay ${count} cơ sở bị cảnh báo sai loại hình`
-      : 'Chưa có cơ sở nào bị cảnh báo sai loại hình';
+      ? `Xóa ngay ${count} cơ sở bị cảnh báo (${dashCount} chứa dấu (-), ${typeCount} sai loại hình)`
+      : 'Chưa có cơ sở nào bị cảnh báo sai format';
   }
 
   if (btnRestore) {

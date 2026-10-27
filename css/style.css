@@ -836,6 +836,26 @@ tbody tr.is-smart-protected td.col-hotel-name {
   border-color: #7f1d1d;
 }
 
+.badge-warn-format-dash {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: #ffedd5;
+  color: #c2410c;
+  border: 1px solid #fdba74;
+  padding: 2px 7px;
+  border-radius: var(--radius-full);
+  font-size: 0.72rem;
+  font-weight: 800;
+  margin-left: 6px;
+  letter-spacing: 0.2px;
+}
+[data-theme="dark"] .badge-warn-format-dash {
+  background: #431407;
+  color: #fdba74;
+  border-color: #9a3412;
+}
+
 /* KÝ HIỆU CẢNH BÁO Ở Ô STT KHI SAI FORMAT (ĐỒNG BỘ VỚI TRÙNG LẶP) */
 .stt-format-warning {
   display: inline-block;
@@ -853,6 +873,24 @@ tbody tr.is-smart-protected td.col-hotel-name {
   background: #450a0a;
   color: #fca5a5;
   border-color: #7f1d1d;
+}
+
+.stt-format-warning-dash {
+  display: inline-block;
+  background: #ffedd5;
+  color: #c2410c;
+  border: 1px solid #fdba74;
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-size: 0.7rem;
+  font-weight: 800;
+  margin-top: 3px;
+  white-space: nowrap;
+}
+[data-theme="dark"] .stt-format-warning-dash {
+  background: #431407;
+  color: #fdba74;
+  border-color: #9a3412;
 }
 
 /* BÔI ĐỎ TOÀN BỘ DÒNG CÓ DỮ LIỆU BỊ SAI FORMAT (ĐỒNG BỘ CẢNH BÁO TRÙNG LẶP) */
@@ -2558,7 +2596,13 @@ textarea.form-control {
 }
 
 .badge-reason-format {
-  background: #fff7ed;
+  background: #fee2e2;
+  color: #dc2626;
+  border: 1px solid #fca5a5;
+}
+
+.badge-reason-dash {
+  background: #ffedd5;
   color: #c2410c;
   border: 1px solid #fdba74;
 }
@@ -2595,6 +2639,11 @@ textarea.form-control {
   border-color: #701a75;
 }
 [data-theme="dark"] .badge-reason-format {
+  background: #450a0a;
+  color: #fca5a5;
+  border-color: #7f1d1d;
+}
+[data-theme="dark"] .badge-reason-dash {
   background: #431407;
   color: #fdba74;
   border-color: #9a3412;
