@@ -453,6 +453,9 @@
 
           <!-- NÚT COPY JSON & SẮP XẾP ƯU TIÊN (GÓC DƯỚI BÊN PHẢI) -->
           <div class="sort-priority-wrapper">
+            <button type="button" class="btn btn-danger" id="btnMainTableBulkDelete" style="display: none; padding: 6px 14px; font-size: 0.82rem; font-weight: 700; align-items: center; gap: 6px;" onclick="mainTableBulkManager.promptDelete()" title="Xóa các bản ghi đã chọn khỏi bảng">
+              🗑️ Xóa đã chọn (0)
+            </button>
             <button type="button" class="btn btn-outline-blue" id="btnCopyJson" onclick="copyTableToJson()" title="Sao chép toàn bộ dữ liệu bảng hiển thị hiện tại dưới dạng JSON" style="padding: 6px 14px; font-size: 0.82rem; font-weight: 600; display: inline-flex; align-items: center; gap: 6px;">
               <span>📋</span> Copy Json
             </button>
@@ -879,6 +882,10 @@
             </div>
           </div>
 
+          <button type="button" class="btn btn-danger" id="btnHistoryBulkDeleteToolbar" style="display: none; padding: 6px 12px; font-size: 0.8rem; font-weight: 700; align-items: center; gap: 6px;" onclick="historyBulkManager.promptDelete()" title="Xóa bỏ vĩnh viễn các bản ghi đã tích chọn">
+            🗑️ Xóa đã chọn (0)
+          </button>
+
           <button type="button" class="btn btn-subtle btn-history-sticky" id="historyStickyToggleBtn" onclick="toggleHistoryStickyMode()" title="Bật / Tắt cố định cột Tên khách sạn khi cuộn ngang">
             📌 Cố định tên: <strong style="color: #10b981;">BẬT</strong>
           </button>
@@ -891,6 +898,9 @@
           <table class="history-table" id="historyTable">
             <thead>
               <tr>
+                <th class="history-col-checkbox" id="historyThCheckbox" style="width: 44px; min-width: 44px; max-width: 44px; text-align: center;">
+                  <input type="checkbox" id="historySelectAll" title="Chọn / Bỏ chọn tất cả các dòng đang hiển thị" onchange="historyBulkManager.toggleSelectAll(this.checked)">
+                </th>
                 <th class="history-col-name" style="width: 250px; min-width: 250px; max-width: 250px;" id="historyThHotelName">
                   <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px;">
                     <span>Tên khách sạn</span>
@@ -921,8 +931,11 @@
 
       <!-- FOOTER THAO TÁC HÀNG LOẠT -->
       <div class="modal-footer" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
-        <div style="font-size: 0.84rem; color: var(--text-muted);">
-          Đang hiển thị: <strong id="historyShowingCount" style="color: var(--accent);">0</strong> mục
+        <div style="font-size: 0.84rem; color: var(--text-muted); display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
+          <span>Đang hiển thị: <strong id="historyShowingCount" style="color: var(--accent);">0</strong> mục</span>
+          <button type="button" class="btn btn-danger" id="btnHistoryBulkDelete" style="display: none; padding: 5px 12px; font-size: 0.82rem; font-weight: 700; align-items: center; gap: 6px;" onclick="historyBulkManager.promptDelete()" title="Xóa bỏ vĩnh viễn các bản ghi đã tích chọn khỏi lịch sử">
+            🗑️ Xóa đã chọn (0)
+          </button>
         </div>
         <div style="display: flex; gap: 8px; flex-wrap: wrap;">
           <button type="button" class="btn btn-outline-blue" id="btnHistoryRestoreAll" onclick="restoreAllHistoryItems()" title="Khôi phục toàn bộ các dòng đang hiển thị trở lại bảng chính">
@@ -1010,6 +1023,36 @@
     </div>
   </div>
 
+  <!-- MODAL XÁC NHẬN XÓA HÀNG LOẠT (BULK DELETE CONFIRM MODAL) -->
+  <div class="modal-backdrop" id="bulkDeleteConfirmModal">
+    <div class="modal-dialog" style="max-width: 520px;">
+      <div class="modal-header" style="border-bottom: 1px solid var(--border-color);">
+        <div class="modal-title" style="display: flex; align-items: center; gap: 8px; color: var(--danger);">
+          <span>🗑️</span>
+          <span id="bulkDeleteModalTitle">Xác Nhận Xóa Dữ Liệu Đã Chọn</span>
+        </div>
+        <button class="close-btn" onclick="closeBulkDeleteModal()">✕</button>
+      </div>
+
+      <div class="modal-body" style="padding: 18px 22px; display: flex; flex-direction: column; gap: 14px;">
+        <div style="font-size: 0.92rem; color: var(--text-main); line-height: 1.5;" id="bulkDeleteModalMessage">
+          Bạn có chắc chắn muốn xóa các bản ghi đã chọn?
+        </div>
+
+        <div id="bulkDeleteModalExtraNote" style="background: var(--bg-card-subtle); border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 10px 14px; font-size: 0.82rem; color: var(--text-muted); line-height: 1.45;">
+          <!-- Ghi chú động do BulkSelectionManager thiết lập -->
+        </div>
+      </div>
+
+      <div class="modal-footer" style="display: flex; justify-content: flex-end; gap: 8px;">
+        <button type="button" class="btn btn-subtle" onclick="closeBulkDeleteModal()">Hủy bỏ</button>
+        <button type="button" class="btn btn-danger" id="btnConfirmBulkDeleteExecute">
+          🗑️ Xác nhận xóa
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- TOAST CONTAINER -->
   <div class="toast-container" id="toastContainer"></div>
 
@@ -1018,6 +1061,7 @@
   <script src="js/constants.js"></script>
   <script src="js/state.js"></script>
   <script src="js/utils.js"></script>
+  <script src="js/bulk-select.js"></script>
   <script src="js/sample-data.js"></script>
   <script src="js/db.js"></script>
   <script src="js/history.js"></script>

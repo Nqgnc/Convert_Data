@@ -15,6 +15,32 @@ let lastRenderedDropdownTab = null;
 let lastRenderedDropdownKeys = '';
 let lastRenderedTotalProvinces = -1;
 
+// BULK SELECTION MANAGER CHO BẢNG LỊCH SỬ LỌC
+let historyBulkManager = null;
+function initHistoryBulkManager() {
+  if (typeof BulkSelectionManager === 'undefined') return;
+  historyBulkManager = new BulkSelectionManager({
+    tableId: 'historyTable',
+    selectAllId: 'historySelectAll',
+    rowCheckboxClass: 'history-row-cb',
+    buttonIds: ['btnHistoryBulkDelete', 'btnHistoryBulkDeleteToolbar'],
+    getVisibleIds: () => (currentHistoryFilteredItems || []).map(entry => entry.id),
+    getAllItemIds: () => {
+      const histIds = filterHistoryList.map(h => h.id);
+      const tableIds = (typeof getTableFilteredOutItems === 'function') ? getTableFilteredOutItems().map(t => t.id) : [];
+      return [...histIds, ...tableIds];
+    },
+    confirmTitle: 'Xác Nhận Xóa Dữ Liệu Lịch Sử',
+    confirmMessage: (count) => `Bạn có chắc chắn muốn xóa vĩnh viễn <strong style="color: var(--danger); font-size: 1.05rem;">${count}</strong> bản ghi đã chọn khỏi lịch sử?`,
+    confirmNote: '⚠️ <strong>Cảnh báo:</strong> Các bản ghi này sẽ bị loại bỏ vĩnh viễn khỏi danh sách lịch sử và không thể khôi phục.',
+    confirmBtnText: '🗑️ Xác nhận xóa vĩnh viễn',
+    btnLabelTemplate: (count) => `🗑️ Xóa đã chọn (${count})`,
+    onDelete: (selectedIds) => {
+      bulkDeleteHistoryItems(selectedIds);
+    }
+  });
+}
+
 const REASON_METADATA = {
   'Trùng tên': { label: 'Trùng tên', icon: '🏷️' },
   'Trùng SĐT': { label: 'Trùng Số điện thoại', icon: '📞' },
@@ -619,6 +645,7 @@ function closeFilterHistoryModal() {
   const modal = document.getElementById('filterHistoryModal');
   if (modal) modal.classList.remove('open');
   closeHistoryReasonDropdown();
+  if (historyBulkManager) historyBulkManager.clearSelection();
 }
 
 function setHistorySourceFilter(source) {
@@ -629,6 +656,7 @@ function setHistorySourceFilter(source) {
   provinceSearchFilterQuery = '';
   lastRenderedDropdownTab = null;
   closeHistoryReasonDropdown();
+  if (historyBulkManager) historyBulkManager.clearSelection();
   document.querySelectorAll('.history-tab-btn').forEach(btn => {
     btn.classList.toggle('active', btn.getAttribute('data-source') === currentHistorySource);
   });
@@ -792,16 +820,22 @@ function renderFilterHistoryTable() {
     else if (entry.reason && (entry.reason.includes('dấu -') || entry.reason.includes('dấu (-)') || entry.reason.includes('Chứa dấu -') || entry.reason.includes('Tên chứa dấu (-)'))) reasonBadgeClass = 'badge-reason-dash';
     else if (entry.reason && (entry.reason.includes('Sai loại hình') || entry.reason.includes('sai loại hình'))) reasonBadgeClass = 'badge-reason-format';
 
+    const isChecked = historyBulkManager ? historyBulkManager.isSelected(entry.id) : false;
+    const rowSelectedAttr = isChecked ? ' class="is-row-selected"' : '';
+
     return `
-      <tr>
+      <tr${rowSelectedAttr}>
+        <td class="history-col-checkbox">
+          <input type="checkbox" class="history-row-cb" data-id="${escapeHtml(entry.id)}" ${isChecked ? 'checked' : ''} onchange="historyBulkManager && historyBulkManager.toggleRow('${escapeHtml(entry.id)}', this.checked)">
+        </td>
         <td class="history-col-name font-semibold" title="${hotelName}">${hotelName}</td>
         <td title="${email}">${email}</td>
         <td>${phone}</td>
         <td><span class="badge-cat-tag">${category}</span></td>
         <td title="${address}">${address}</td>
-        <td style="text-align: center; white-space: nowrap;">${mapUrlHtml}</td>
+        <td class="history-col-maps" style="text-align: center; white-space: nowrap;">${mapUrlHtml}</td>
         <td><span class="badge-reason ${reasonBadgeClass}">${reason}</span></td>
-        <td style="text-align: center; white-space: nowrap;">
+        <td class="history-col-action" style="text-align: center; white-space: nowrap;">
           <div style="display: inline-flex; gap: 6px;">
             <button type="button" class="btn-action-restore" onclick="restoreHistoryItem('${entry.id}')" title="Khôi phục dòng này trở lại bảng dữ liệu chính">
               ↩️ Khôi phục
@@ -814,6 +848,10 @@ function renderFilterHistoryTable() {
       </tr>
     `;
   }).join('');
+
+  // Đồng bộ trạng thái chọn hàng loạt & nút Xóa đã chọn
+  if (!historyBulkManager) initHistoryBulkManager();
+  if (historyBulkManager) historyBulkManager.syncUI();
 }
 
 // ========================================================
@@ -980,10 +1018,61 @@ function clearAllHistoryItems() {
     }
   });
 
+  // Reset bộ lọc trong modal để tự động chuyển sang hiển thị các dữ liệu còn lại
+  selectedHistoryReasons = null;
+  selectedHistoryProvinces = null;
+  lastRenderedDropdownTab = null;
+  if (historyBulkManager) historyBulkManager.clearSelection();
+
+  // Áp dụng lại toàn bộ hệ thống
+  analyzeAndCheckDuplicates();
+  evaluatePassiveProtectionOnDataset();
+  evaluateSmartFiltersOnDataset();
+  populateDropdownFilters();
+  applyFilters();
+  renderFilterHistoryTable();
+  updateFilterHistoryButtons();
+
+  showToast(`Đã khôi phục thành công ${restoredCount} nhà cung cấp theo bộ lọc trở lại bảng chính!`, 'success');
+}
+
+// ========================================================
+// 8. LOẠI BỎ TẤT CẢ (🗑️ Loại bỏ tất cả theo bộ lọc đang chọn)
+// ========================================================
+function clearAllHistoryItems() {
+  const targetList = (currentHistoryFilteredItems && currentHistoryFilteredItems.length > 0)
+    ? currentHistoryFilteredItems
+    : [];
+
+  if (targetList.length === 0) {
+    showToast('Danh sách hiển thị hiện đang trống!', 'info');
+    return;
+  }
+
+  const msg = `Bạn có chắc chắn muốn xóa vĩnh viễn toàn bộ ${targetList.length} dòng đang hiển thị theo bộ lọc này khỏi lịch sử?\n\n* Các dòng thuộc nguyên nhân khác đang ẩn sẽ được bảo tồn nguyên vẹn.`;
+  if (!confirm(msg)) return;
+
+  // Loại bỏ các dòng trong filterHistoryList
+  const toRemoveHist = targetList.filter(t => !t.id.startsWith('tbl_'));
+  toRemoveHist.forEach(entry => {
+    const idx = filterHistoryList.findIndex(h => h.id === entry.id);
+    if (idx !== -1) filterHistoryList.splice(idx, 1);
+  });
+
+  // Xóa vĩnh viễn các dòng đang bị ẩn trên bảng khỏi hotelDataset
+  const toRemoveTable = targetList.filter(t => t.id.startsWith('tbl_'));
+  toRemoveTable.forEach(entry => {
+    if (entry.item) {
+      const idx = hotelDataset.indexOf(entry.item);
+      if (idx !== -1) hotelDataset.splice(idx, 1);
+    }
+  });
+
   // Reset bộ lọc trong modal để tự động hiển thị dữ liệu còn lại
   selectedHistoryReasons = null;
   selectedHistoryProvinces = null;
   lastRenderedDropdownTab = null;
+  if (historyBulkManager) historyBulkManager.clearSelection();
 
   applyFilters();
   updateGeneralStats();
@@ -991,4 +1080,53 @@ function clearAllHistoryItems() {
   updateFilterHistoryButtons();
 
   showToast(`Đã loại bỏ vĩnh viễn ${targetList.length} dòng thành công!`, 'info');
+}
+
+// ========================================================
+// 8.5. XÓA HÀNG LOẠT CÁC BẢN GHI ĐÃ CHỌN (BULK DELETE)
+// ========================================================
+function bulkDeleteHistoryItems(selectedIds) {
+  if (!selectedIds || selectedIds.length === 0) return;
+  const set = new Set(selectedIds);
+  let histDeletedCount = 0;
+
+  // 1. Loại bỏ các dòng trong filterHistoryList
+  filterHistoryList = filterHistoryList.filter(h => {
+    if (set.has(h.id)) {
+      histDeletedCount++;
+      return false;
+    }
+    return true;
+  });
+
+  // 2. Xóa các dòng đang bị ẩn trên bảng chính khỏi hotelDataset
+  const tableItems = getTableFilteredOutItems();
+  const itemsToRemoveDataset = new Set();
+  tableItems.forEach(t => {
+    if (set.has(t.id) && t.item) {
+      itemsToRemoveDataset.add(t.item);
+    }
+  });
+
+  if (itemsToRemoveDataset.size > 0) {
+    hotelDataset = hotelDataset.filter(it => !itemsToRemoveDataset.has(it));
+    histDeletedCount += itemsToRemoveDataset.size;
+  }
+
+  // Reset dropdown cache
+  if (typeof lastRenderedDropdownTab !== 'undefined') {
+    lastRenderedDropdownTab = null;
+  }
+
+  applyFilters();
+  updateGeneralStats();
+  renderFilterHistoryTable();
+  updateFilterHistoryButtons();
+
+  showToast(`Đã xóa vĩnh viễn ${histDeletedCount} bản ghi đã chọn khỏi lịch sử!`, 'success');
+}
+
+// Khởi tạo đối tượng Bulk Manager ngay khi tải mã nguồn
+if (typeof window !== 'undefined') {
+  initHistoryBulkManager();
 }
