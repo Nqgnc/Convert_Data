@@ -263,6 +263,13 @@ function renderTable() {
     if (isDup) trClasses.push('is-duplicate');
     if (isDupFirst) trClasses.push('is-duplicate-first');
     if (isPassiveProtected) trClasses.push('is-passive-protected');
+    if (row._isDashDup) {
+      trClasses.push('row-dash-group-member');
+      const prevRow = pageRows[idx - 1];
+      if (prevRow && prevRow._dashGroupNum !== row._dashGroupNum) {
+        trClasses.push('row-dash-group-start');
+      }
+    }
     if (isFormatWarned) {
       trClasses.push('is-format-warned');
     } else if (isDual) {
@@ -333,6 +340,17 @@ function renderTable() {
       nameDupTag = ` <span class="badge-dup-orig-tag" title="Tên cơ sở gốc đầu tiên tại STT #${displayStt}">[Gốc #${displayStt}]</span>`;
     }
 
+    // Nhãn gom nhóm Dấu (-)
+    let dashGroupTag = '';
+    if (row._isDashDup && row._dashGroupNum) {
+      dashGroupTag = `<span class="badge-dash-group" title="Cơ sở thuộc nhóm trùng tên #${row._dashGroupNum}">[Nhóm ${row._dashGroupNum}]</span>`;
+      if (row._dashRoomSuffix) {
+        dashGroupTag += `<span class="badge-room-suffix" title="Hạng phòng nhận diện được">🏷️ ${escapeHtml(row._dashRoomSuffix)}</span>`;
+      } else {
+        dashGroupTag += `<span class="badge-room-suffix badge-room-base" title="Cơ sở gốc">⭐ Gốc</span>`;
+      }
+    }
+
     let rowHtml = `
       <tr class="${trClasses.join(' ')}">
         <td class="col-checkbox" style="text-align: center;">
@@ -346,9 +364,11 @@ function renderTable() {
             ${formatSttWarning}
           </div>
         </td>
+
         <td class="col-hotel-name">
           <div class="hotel-name-cell" title="${escapeHtml(hotelName)}">
             <span>🏨</span>
+            ${dashGroupTag}
             <span style="overflow: hidden; text-overflow: ellipsis;">${escapeHtml(hotelName)}</span>
             ${nameDupTag}
             ${statusBadge}

@@ -736,6 +736,30 @@ function renderFilterHistoryTable() {
     });
   }
 
+  // ĐỒNG BỘ NÚT KIỂM TRA TRÙNG LẶP TRONG BẢNG NGUYÊN NHÂN DẤU GẠCH (-)
+  const isOnlyDashReason = (selectedHistoryReasons && selectedHistoryReasons.size === 1 && selectedHistoryReasons.has('Tên chứa dấu (-)')) ||
+                           (currentHistorySource === 'format' && selectedHistoryReasons && selectedHistoryReasons.has('Tên chứa dấu (-)') && !selectedHistoryReasons.has('Sai loại hình'));
+  
+  const btnHistDashCheck = document.getElementById('btnHistoryCheckDashDups');
+  const btnHistDashRestore = document.getElementById('btnHistoryRestoreDashBeforeCheck');
+  if (btnHistDashCheck) {
+    btnHistDashCheck.style.display = isOnlyDashReason ? 'inline-flex' : 'none';
+  }
+  if (btnHistDashRestore) {
+    btnHistDashRestore.style.display = (isOnlyDashReason && historyDashDupsChecked) ? 'inline-flex' : 'none';
+  }
+
+  if (isOnlyDashReason && historyDashDupsChecked) {
+    activeItems = activeItems.filter(entry => entry.item._isDashDup);
+    activeItems.sort((a, b) => {
+      const gA = a.item._dashGroupNum || 999999;
+      const gB = b.item._dashGroupNum || 999999;
+      if (gA !== gB) return gA - gB;
+      if (a.item._dashIsFirst !== b.item._dashIsFirst) return a.item._dashIsFirst ? -1 : 1;
+      return (a.item.originalStt || 0) - (b.item.originalStt || 0);
+    });
+  }
+
   // Lọc theo từ khóa tìm kiếm trong popup
   const searchInput = document.getElementById('historySearchInput');
   const query = searchInput ? searchInput.value.trim().toLowerCase() : '';
@@ -828,7 +852,11 @@ function renderFilterHistoryTable() {
         <td class="history-col-checkbox">
           <input type="checkbox" class="history-row-cb" data-id="${escapeHtml(entry.id)}" ${isChecked ? 'checked' : ''} onchange="historyBulkManager && historyBulkManager.toggleRow('${escapeHtml(entry.id)}', this.checked)">
         </td>
-        <td class="history-col-name font-semibold" title="${hotelName}">${hotelName}</td>
+        <td class="history-col-name font-semibold" title="${hotelName}">
+          ${(it._isDashDup && it._dashGroupNum) ? `<span class="badge-dash-group" style="padding: 1px 6px; font-size: 0.68rem; margin-right: 4px;">[Nhóm ${it._dashGroupNum}]</span>` : ''}
+          ${escapeHtml(hotelName)}
+          ${(it._isDashDup && it._dashRoomSuffix) ? `<span class="badge-room-suffix" style="padding: 1px 6px; font-size: 0.68rem; margin-left: 4px;">🏷️ ${escapeHtml(it._dashRoomSuffix)}</span>` : ''}
+        </td>
         <td title="${email}">${email}</td>
         <td>${phone}</td>
         <td><span class="badge-cat-tag">${category}</span></td>
@@ -1129,4 +1157,107 @@ function bulkDeleteHistoryItems(selectedIds) {
 // Khởi tạo đối tượng Bulk Manager ngay khi tải mã nguồn
 if (typeof window !== 'undefined') {
   initHistoryBulkManager();
+}
+
+
+// ========================================================
+// KIỂM TRA VÀ GOM NHÓM TRÙNG LẶP DẤU GẠCH (-) TRONG LỊCH SỬ LỌC
+// ========================================================
+function runHistoryDashDuplicatesCheck() {
+  const dashEntries = filterHistoryList.filter(entry => {
+    return entry.reason && (entry.reason.includes('dấu -') || entry.reason.includes('dấu (-)') || entry.reason.includes('Tên chứa dấu (-)'));
+  });
+
+  if (dashEntries.length === 0) {
+    showToast('Không có dữ liệu dấu (-) trong lịch sử để kiểm tra!', 'info');
+    return;
+  }
+
+  // Dọn cờ cũ
+  filterHistoryList.forEach(entry => {
+    if (entry.item) {
+      delete entry.item._isDashDup;
+      delete entry.item._dashGroupNum;
+      delete entry.item._dashBaseName;
+      delete entry.item._dashRoomSuffix;
+      delete entry.item._dashIsFirst;
+    }
+  });
+
+  const groupMap = new Map();
+  dashEntries.forEach(entry => {
+    const rawName = String(entry.item.cells ? entry.item.cells[0] : (entry.item.hotelName || '')).trim();
+    const parsed = (typeof parseDashHotelName === 'function') ? parseDashHotelName(rawName) : { baseName: rawName, roomSuffix: '', isSplit: false };
+    entry.item._dashBaseName = parsed.baseName;
+    entry.item._dashRoomSuffix = parsed.roomSuffix;
+    entry.item._dashIsSplit = parsed.isSplit;
+
+    const key = (typeof getNormalizedDashBaseKey === 'function') ? getNormalizedDashBaseKey(parsed.baseName) : parsed.baseName.toLowerCase();
+    if (!key) return;
+
+    if (!groupMap.has(key)) {
+      groupMap.set(key, {
+        baseName: parsed.baseName,
+        entries: [],
+        hasRoomCount: 0
+      });
+    }
+    const grp = groupMap.get(key);
+    grp.entries.push(entry);
+    if (parsed.isSplit && parsed.roomSuffix) {
+      grp.hasRoomCount++;
+    }
+  });
+
+  let groupNum = 0;
+  let totalDupCount = 0;
+  historyDashDupsGroups = [];
+
+  groupMap.forEach((grp) => {
+    if (grp.entries.length >= 2 && grp.hasRoomCount >= 1) {
+      groupNum++;
+      grp.groupNum = groupNum;
+      historyDashDupsGroups.push(grp);
+
+      grp.entries.sort((a, b) => {
+        if (!a.item._dashRoomSuffix && b.item._dashRoomSuffix) return -1;
+        if (a.item._dashRoomSuffix && !b.item._dashRoomSuffix) return 1;
+        return (a.item.originalStt || 0) - (b.item.originalStt || 0);
+      });
+
+      grp.entries.forEach((entry, idx) => {
+        entry.item._isDashDup = true;
+        entry.item._dashGroupNum = groupNum;
+        entry.item._dashIsFirst = (idx === 0);
+        totalDupCount++;
+      });
+    }
+  });
+
+  if (groupNum === 0) {
+    showToast('Không phát hiện cơ sở nào trùng tên kèm hạng phòng trong nhóm dấu (-) ở lịch sử!', 'info');
+    return;
+  }
+
+  historyDashDupsChecked = true;
+  renderFilterHistoryTable();
+
+  showToast(`⚡ Đã phát hiện ${groupNum} nhóm trùng lặp (${totalDupCount} cơ sở)! Đã sắp xếp và gom nhóm trong bảng lịch sử.`, 'success');
+}
+
+function restoreHistoryDashBeforeCheck() {
+  historyDashDupsChecked = false;
+
+  filterHistoryList.forEach(entry => {
+    if (entry.item) {
+      delete entry.item._isDashDup;
+      delete entry.item._dashGroupNum;
+      delete entry.item._dashBaseName;
+      delete entry.item._dashRoomSuffix;
+      delete entry.item._dashIsFirst;
+    }
+  });
+
+  renderFilterHistoryTable();
+  showToast('Đã khôi phục lại bảng nguyên nhân Dấu (-) về trạng thái ban đầu trước khi kiểm tra!', 'info');
 }

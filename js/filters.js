@@ -410,9 +410,18 @@ function restoreFormatOriginalData() {
 
 function clearFormatWarnings() {
   if (Array.isArray(hotelDataset)) {
-    hotelDataset.forEach(i => { i.isFormatWarned = false; });
+    hotelDataset.forEach(i => {
+      i.isFormatWarned = false;
+      delete i._isDashDup;
+      delete i._dashGroupNum;
+      delete i._dashBaseName;
+      delete i._dashRoomSuffix;
+      delete i._dashIsFirst;
+    });
   }
   formatWarnedCount = 0;
+  formatActiveReasonFilter = null;
+  dashDupsChecked = false;
   switchActiveWarningType('none');
   updateFormatUIStats();
   applyFilters();
@@ -515,6 +524,212 @@ function standardizeFormatPhoneNumbers() {
 }
 
 
+// ========================================================
+// BỘ LỌC NGUYÊN NHÂN FORMAT & KIỂM TRA TRÙNG LẶP DẤU GẠCH (-)
+// ========================================================
+const DASH_NUMBER_WORDS = /^(?:one|two|three|four|five|six|seven|eight|nine|ten|\d+)$/i;
+const DASH_ROOM_KEYWORDS = [
+  'bungalow', 'bungalovw', 'chalet', 'villa', 'biệt thự', 'apartment', 'căn hộ',
+  'residence', 'studio', 'suite', 'deluxe', 'superior', 'standard', 'executive',
+  'family', 'double', 'twin', 'single', 'king', 'queen', 'dorm', 'dormitory',
+  'room', 'phòng', 'bed', 'giường', 'phòng ngủ', 'view', 'hướng',
+  'lake view', 'sea view', 'city view', 'garden view', 'mountain view', 'river view',
+  'beachside', 'beachfront', 'water front', 'lakefront', 'ocean view', 'private pool', 'hồ bơi'
+];
+
+function isDashRoomKeyword(str) {
+  const s = String(str || '').trim().toLowerCase();
+  if (/\b(?:bedroom|phòng|giường)\b/i.test(s)) return true;
+  return DASH_ROOM_KEYWORDS.some(kw => s.includes(kw));
+}
+
+function parseDashHotelName(rawName) {
+  const parts = String(rawName || '').split(/[-\u2010-\u2015\u2212]/).map(p => p.trim()).filter(Boolean);
+  if (parts.length <= 1) {
+    return { baseName: rawName, roomSuffix: '', isSplit: false };
+  }
+
+  let splitIndex = -1;
+  for (let i = 1; i < parts.length; i++) {
+    if (isDashRoomKeyword(parts[i])) {
+      if (i > 1 && DASH_NUMBER_WORDS.test(parts[i - 1])) {
+        splitIndex = i - 1;
+      } else {
+        splitIndex = i;
+      }
+      break;
+    }
+  }
+
+  if (splitIndex !== -1) {
+    const baseName = parts.slice(0, splitIndex).join(' - ').trim();
+    const roomSuffix = parts.slice(splitIndex).join(' - ').trim();
+    return { baseName, roomSuffix, isSplit: true };
+  }
+
+  return { baseName: rawName, roomSuffix: '', isSplit: false };
+}
+
+function getNormalizedDashBaseKey(baseName) {
+  const noTone = (typeof removeVietnameseTones === 'function') ? removeVietnameseTones(baseName) : baseName;
+  return noTone.toLowerCase().replace(/[^a-z0-9]/g, '');
+}
+
+function toggleFormatReasonFilter(reason) {
+  if (formatActiveReasonFilter === reason) {
+    formatActiveReasonFilter = null; // Bỏ lọc để xem toàn bộ
+  } else {
+    formatActiveReasonFilter = reason;
+  }
+
+  // Cập nhật UI nút bấm
+  const dashBadge = document.getElementById('formatStatDashBadge');
+  const typeBadge = document.getElementById('formatStatTypeBadge');
+  const toolsEl = document.getElementById('formatDashTools');
+
+  if (dashBadge) dashBadge.classList.toggle('active', formatActiveReasonFilter === 'dash');
+  if (typeBadge) typeBadge.classList.toggle('active', formatActiveReasonFilter === 'type');
+
+  if (toolsEl) {
+    toolsEl.style.display = (formatActiveReasonFilter === 'dash') ? 'flex' : 'none';
+  }
+
+  // Nếu chuyển sang không phải 'dash', tắt cờ kiểm tra trùng lặp
+  if (formatActiveReasonFilter !== 'dash') {
+    dashDupsChecked = false;
+    const btnRestore = document.getElementById('btnRestoreDashBeforeCheck');
+    const badgeStat = document.getElementById('dashDupStatBadge');
+    if (btnRestore) btnRestore.style.display = 'none';
+    if (badgeStat) badgeStat.style.display = 'none';
+  }
+
+  currentPage = 1;
+  applyFilters();
+}
+
+function runDashDuplicatesCheck() {
+  if (!hotelDataset || hotelDataset.length === 0) {
+    showToast('Chưa có dữ liệu để kiểm tra!', 'warning');
+    return;
+  }
+
+  // Dọn cờ cũ
+  hotelDataset.forEach(i => {
+    delete i._isDashDup;
+    delete i._dashGroupNum;
+    delete i._dashBaseName;
+    delete i._dashRoomSuffix;
+    delete i._dashIsFirst;
+  });
+
+  // Lọc riêng các dòng thuộc nhóm dấu (-)
+  const dashItems = hotelDataset.filter(i => {
+    return i.isFormatWarned && i.formatWarnReason && (i.formatWarnReason.includes('dấu') || i.formatWarnReason.includes('-'));
+  });
+
+  if (dashItems.length === 0) {
+    showToast('Không có cơ sở nào thuộc nhóm Tên chứa dấu (-) để kiểm tra!', 'info');
+    return;
+  }
+
+  // Gom nhóm theo tên cơ sở gốc (Base Name)
+  const groupMap = new Map();
+  dashItems.forEach(item => {
+    const rawName = String(item.cells[0] || '').trim();
+    const parsed = parseDashHotelName(rawName);
+    item._dashBaseName = parsed.baseName;
+    item._dashRoomSuffix = parsed.roomSuffix;
+    item._dashIsSplit = parsed.isSplit;
+
+    const key = getNormalizedDashBaseKey(parsed.baseName);
+    if (!key) return;
+
+    if (!groupMap.has(key)) {
+      groupMap.set(key, {
+        baseName: parsed.baseName,
+        items: [],
+        hasRoomCount: 0
+      });
+    }
+    const grp = groupMap.get(key);
+    grp.items.push(item);
+    if (parsed.isSplit && parsed.roomSuffix) {
+      grp.hasRoomCount++;
+    }
+  });
+
+  let groupNum = 0;
+  let totalDupCount = 0;
+  dashDupsGroups = [];
+
+  groupMap.forEach((grp, key) => {
+    if (grp.items.length >= 2 && grp.hasRoomCount >= 1) {
+      groupNum++;
+      grp.groupNum = groupNum;
+      dashDupsGroups.push(grp);
+
+      // Sắp xếp trong nhóm: cơ sở gốc (không có roomSuffix) lên đầu
+      grp.items.sort((a, b) => {
+        if (!a._dashRoomSuffix && b._dashRoomSuffix) return -1;
+        if (a._dashRoomSuffix && !b._dashRoomSuffix) return 1;
+        return (a.originalStt || 0) - (b.originalStt || 0);
+      });
+
+      grp.items.forEach((item, idx) => {
+        item._isDashDup = true;
+        item._dashGroupNum = groupNum;
+        item._dashIsFirst = (idx === 0);
+        totalDupCount++;
+      });
+    }
+  });
+
+  if (groupNum === 0) {
+    showToast('Không phát hiện cơ sở nào trùng tên kèm hạng phòng trong nhóm dấu (-)!', 'info');
+    return;
+  }
+
+  dashDupsChecked = true;
+
+  // Cập nhật giao diện
+  const btnRestore = document.getElementById('btnRestoreDashBeforeCheck');
+  const badgeStat = document.getElementById('dashDupStatBadge');
+  const countEl = document.getElementById('dashDupCountText');
+  const groupEl = document.getElementById('dashDupGroupCountText');
+
+  if (btnRestore) btnRestore.style.display = 'inline-flex';
+  if (badgeStat) badgeStat.style.display = 'inline-flex';
+  if (countEl) countEl.textContent = totalDupCount;
+  if (groupEl) groupEl.textContent = groupNum;
+
+  currentPage = 1;
+  applyFilters();
+
+  showToast(`⚡ Đã phát hiện ${groupNum} nhóm trùng lặp (${totalDupCount} cơ sở)! Đã sắp xếp và gom nhóm trên bảng để bạn xác nhận.`, 'success');
+}
+
+function restoreDashBeforeCheck() {
+  dashDupsChecked = false;
+
+  hotelDataset.forEach(i => {
+    delete i._isDashDup;
+    delete i._dashGroupNum;
+    delete i._dashBaseName;
+    delete i._dashRoomSuffix;
+    delete i._dashIsFirst;
+  });
+
+  const btnRestore = document.getElementById('btnRestoreDashBeforeCheck');
+  const badgeStat = document.getElementById('dashDupStatBadge');
+  if (btnRestore) btnRestore.style.display = 'none';
+  if (badgeStat) badgeStat.style.display = 'none';
+
+  currentPage = 1;
+  applyFilters();
+
+  showToast('Đã khôi phục lại bảng nguyên nhân Dấu (-) về trạng thái ban đầu trước khi kiểm tra!', 'info');
+}
+
 function updateFormatUIStats() {
   const statusEl = document.getElementById('formatStatusText');
   const totalEl = document.getElementById('formatStatTotal');
@@ -562,10 +777,21 @@ function updateFormatUIStats() {
   if (deleteCountEl) deleteCountEl.textContent = count.toLocaleString();
 
   if (dashEl) dashEl.textContent = dashCount.toLocaleString();
-  if (dashBadge) dashBadge.style.display = (count > 0 && dashCount > 0) ? 'inline-block' : 'none';
+  if (dashBadge) {
+    dashBadge.style.display = (count > 0 && dashCount > 0) ? 'inline-flex' : 'none';
+    dashBadge.classList.toggle('active', formatActiveReasonFilter === 'dash');
+  }
 
   if (typeEl) typeEl.textContent = typeCount.toLocaleString();
-  if (typeBadge) typeBadge.style.display = (count > 0 && typeCount > 0) ? 'inline-block' : 'none';
+  if (typeBadge) {
+    typeBadge.style.display = (count > 0 && typeCount > 0) ? 'inline-flex' : 'none';
+    typeBadge.classList.toggle('active', formatActiveReasonFilter === 'type');
+  }
+
+  const toolsEl = document.getElementById('formatDashTools');
+  if (toolsEl) {
+    toolsEl.style.display = (count > 0 && dashCount > 0 && formatActiveReasonFilter === 'dash') ? 'flex' : 'none';
+  }
 
   if (btnDelete) {
     const canDelete = count > 0;
@@ -1163,6 +1389,18 @@ function applyFilters() {
     if (currentFilter === 'zalo-x' && item.cells[15] !== 'x' && !item.cells[16]) return false;
     if (currentFilter === 'ai-read' && !item.cells[13] && !item.cells[21]) return false;
 
+    // 2.1 BỘ LỌC NGUYÊN NHÂN FORMAT (KHI CHỌN QUA NGUYÊN NHÂN DẤU GẠCH HOẶC SAI LOẠI HÌNH)
+    if (activeWarningType === 'format' && formatActiveReasonFilter) {
+      if (!item.isFormatWarned) return false;
+      const isDash = item.formatWarnReason && (item.formatWarnReason.includes('dấu') || item.formatWarnReason.includes('-'));
+      if (formatActiveReasonFilter === 'dash') {
+        if (!isDash) return false;
+        if (dashDupsChecked && !item._isDashDup) return false;
+      } else if (formatActiveReasonFilter === 'type') {
+        if (isDash) return false;
+      }
+    }
+
     // 3. Nếu dòng này được chỉ định khôi phục hiển thị trực tiếp từ lịch sử
     if (item._forceVisible) return true;
 
@@ -1194,6 +1432,17 @@ function applyFilters() {
 
     return true;
   });
+
+  // Gom nhóm và sắp xếp các cơ sở trùng nhau kề sát nhau khi kiểm tra trùng dấu (-)
+  if (activeWarningType === 'format' && formatActiveReasonFilter === 'dash' && dashDupsChecked) {
+    displayedDataset.sort((a, b) => {
+      const gA = a._dashGroupNum || 999999;
+      const gB = b._dashGroupNum || 999999;
+      if (gA !== gB) return gA - gB;
+      if (a._dashIsFirst !== b._dashIsFirst) return a._dashIsFirst ? -1 : 1;
+      return (a.originalStt || 0) - (b.originalStt || 0);
+    });
+  }
 
   document.getElementById('smartStatDisplay').textContent = displayedDataset.length.toLocaleString();
   renderTable();
