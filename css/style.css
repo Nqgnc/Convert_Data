@@ -3082,3 +3082,160 @@ textarea.form-control {
   color: var(--primary);
   border: 1px solid var(--border-blue);
 }
+
+
+/* ========================================================
+   STYLES CHO BẢNG NGUYÊN NHÂN DẤU GẠCH (-) & GOM NHÓM TRÙNG
+   ======================================================== */
+.btn-format-reason-pill {
+  cursor: pointer;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  user-select: none;
+  border: 1px solid transparent;
+  outline: none;
+}
+.btn-format-reason-pill:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.12);
+}
+.btn-format-reason-pill.active {
+  outline: 2px solid #ea580c;
+  outline-offset: 1px;
+  font-weight: 800;
+}
+.btn-format-reason-pill.badge-format-stat-dash.active {
+  background: #ea580c !important;
+  color: #ffffff !important;
+  border-color: #c2410c !important;
+  box-shadow: 0 2px 6px rgba(234, 88, 12, 0.35);
+}
+.btn-format-reason-pill.badge-format-stat-dash.active strong {
+  color: #ffffff !important;
+}
+.btn-format-reason-pill.badge-format-stat-type.active {
+  background: #dc2626 !important;
+  color: #ffffff !important;
+  border-color: #b91c1c !important;
+  box-shadow: 0 2px 6px rgba(220, 38, 38, 0.35);
+}
+.btn-format-reason-pill.badge-format-stat-type.active strong {
+  color: #ffffff !important;
+}
+
+/* THANH CÔNG CỤ DÀNH RIÊNG CHO BẢNG NGUYÊN NHÂN DẤU GẠCH (-) */
+.format-dash-tools {
+  background: #fff7ed;
+  border: 1px solid #fdba74;
+  border-radius: var(--radius-md);
+  padding: 8px 14px;
+  margin-top: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+[data-theme="dark"] .format-dash-tools {
+  background: #2a1205;
+  border-color: #9a3412;
+}
+.format-dash-tools-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.format-dash-badge-indicator {
+  font-size: 0.82rem;
+  color: #9a3412;
+  font-weight: 600;
+}
+[data-theme="dark"] .format-dash-badge-indicator {
+  color: #fdba74;
+}
+.btn-dash-check {
+  background: #ea580c !important;
+  border-color: #ea580c !important;
+  color: #ffffff !important;
+  font-weight: 700 !important;
+  padding: 5px 14px !important;
+  font-size: 0.8rem !important;
+  box-shadow: 0 1px 3px rgba(234, 88, 12, 0.3);
+  transition: all 0.2s ease;
+}
+.btn-dash-check:hover {
+  background: #c2410c !important;
+  border-color: #c2410c !important;
+  transform: translateY(-1px);
+}
+.badge-dash-dup-stat {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #c2410c;
+  background: #ffedd5;
+  padding: 3px 10px;
+  border-radius: var(--radius-full);
+  border: 1px solid #fdba74;
+}
+[data-theme="dark"] .badge-dash-dup-stat {
+  background: #431407;
+  color: #fdba74;
+  border-color: #9a3412;
+}
+
+/* HUY HIỆU GOM NHÓM VÀ HẠNG PHÒNG TRÊN BẢNG */
+.badge-dash-group {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  background: #ea580c;
+  color: #ffffff;
+  font-size: 0.72rem;
+  font-weight: 800;
+  border-radius: var(--radius-full);
+  margin-right: 6px;
+  letter-spacing: 0.3px;
+  box-shadow: 0 1px 2px rgba(234, 88, 12, 0.25);
+}
+.badge-room-suffix {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  background: #e0e7ff;
+  color: #3730a3;
+  border: 1px solid #c7d2fe;
+  font-size: 0.72rem;
+  font-weight: 700;
+  border-radius: var(--radius-full);
+  margin-left: 6px;
+}
+[data-theme="dark"] .badge-room-suffix {
+  background: #1e1b4b;
+  color: #c7d2fe;
+  border-color: #4338ca;
+}
+.badge-room-base {
+  background: #f1f5f9;
+  color: #475569;
+  border-color: #cbd5e1;
+}
+[data-theme="dark"] .badge-room-base {
+  background: #1e293b;
+  color: #94a3b8;
+  border-color: #334155;
+}
+
+/* PHÂN CÁCH TRỰC QUAN GIỮA CÁC NHÓM TRÙNG NHAU TRÊN BẢNG */
+tbody tr.row-dash-group-start td {
+  border-top: 2px solid #ea580c !important;
+}
+tbody tr.row-dash-group-member td {
+  background-color: #fffaf5 !important;
+}
+[data-theme="dark"] tbody tr.row-dash-group-member td {
+  background-color: #210d04 !important;
+}

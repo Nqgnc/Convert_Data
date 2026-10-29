@@ -361,8 +361,8 @@
             <span class="badge-format-stat">Tổng kiểm tra: <strong id="formatStatTotal">0</strong></span>
             <span class="badge-format-valid">✅ Hợp lệ / An toàn: <strong id="formatStatValid">0</strong></span>
             <span class="badge-format-warn">⚠️ Sai format (Cảnh báo): <strong id="formatStatWarned">0</strong></span>
-            <span class="badge-format-warn badge-format-stat-dash" id="formatStatDashBadge" style="display: none;" title="Cơ sở có tên chứa dấu (-)">➖ Dấu (-): <strong id="formatStatDash">0</strong></span>
-            <span class="badge-format-warn badge-format-stat-type" id="formatStatTypeBadge" style="display: none;" title="Cơ sở không chứa từ khóa chuẩn (Sai loại hình)">🏷️ Sai loại hình: <strong id="formatStatType">0</strong></span>
+            <button type="button" class="badge-format-warn badge-format-stat-dash btn-format-reason-pill" id="formatStatDashBadge" style="display: none;" onclick="toggleFormatReasonFilter('dash')" title="Nhấp để lọc bảng chỉ xem các cơ sở có tên chứa dấu (-)">➖ Dấu (-): <strong id="formatStatDash">0</strong></button>
+            <button type="button" class="badge-format-warn badge-format-stat-type btn-format-reason-pill" id="formatStatTypeBadge" style="display: none;" onclick="toggleFormatReasonFilter('type')" title="Nhấp để lọc bảng chỉ xem các cơ sở sai loại hình">🏷️ Sai loại hình: <strong id="formatStatType">0</strong></button>
           </div>
 
           <div style="display: flex; gap: 8px; flex-wrap: wrap;">
@@ -373,6 +373,25 @@
               📞 Chuẩn hóa SĐT
             </button>
           </div>
+        </div>
+
+        <!-- THANH CÔNG CỤ XỬ LÝ RIÊNG CHO BẢNG NGUYÊN NHÂN DẤU GẠCH (-) -->
+        <div class="format-dash-tools" id="formatDashTools" style="display: none;">
+          <div class="format-dash-tools-left">
+            <span class="format-dash-badge-indicator">➖ Đang lọc: <strong>Bảng nguyên nhân Tên chứa dấu (-)</strong></span>
+            <button type="button" class="btn btn-primary btn-dash-check" id="btnCheckDashDuplicates" onclick="runDashDuplicatesCheck()" title="Kiểm tra, gom nhóm và lọc các cơ sở trùng tên có chứa hạng phòng sau dấu gạch (-)">
+              🔍 Kiểm tra trùng lặp
+            </button>
+            <button type="button" class="btn btn-subtle" id="btnRestoreDashBeforeCheck" onclick="restoreDashBeforeCheck()" style="display: none; padding: 5px 12px; font-size: 0.8rem;" title="Khôi phục lại toàn bộ danh sách cơ sở chứa dấu (-) ban đầu trước khi kiểm tra trùng lặp">
+              🔄 Khôi phục lúc chưa kiểm tra
+            </button>
+            <span class="badge-dash-dup-stat" id="dashDupStatBadge" style="display: none;">
+              ⚡ Phát hiện: <strong id="dashDupCountText">0</strong> cơ sở trùng (<strong id="dashDupGroupCountText">0</strong> nhóm)
+            </span>
+          </div>
+          <button type="button" class="btn-tiny btn-tiny-muted" onclick="toggleFormatReasonFilter('all')" title="Quay lại xem toàn bộ bảng">
+            ✕ Bỏ lọc bảng này
+          </button>
         </div>
       </div>
 
@@ -881,6 +900,14 @@
               </div>
             </div>
           </div>
+
+          <!-- NÚT KIỂM TRA TRÙNG LẶP TRONG BẢNG NGUYÊN NHÂN DẤU GẠCH (-) Ở LỊCH SỬ LỌC -->
+          <button type="button" class="btn btn-primary btn-dash-check" id="btnHistoryCheckDashDups" onclick="runHistoryDashDuplicatesCheck()" style="display: none; padding: 6px 12px; font-size: 0.8rem; font-weight: 700; background: #ea580c; border-color: #ea580c;" title="Kiểm tra gom nhóm trùng tên có chứa hạng phòng sau dấu gạch (-)">
+            🔍 Kiểm tra trùng lặp
+          </button>
+          <button type="button" class="btn btn-subtle" id="btnHistoryRestoreDashBeforeCheck" onclick="restoreHistoryDashBeforeCheck()" style="display: none; padding: 6px 12px; font-size: 0.8rem;" title="Khôi phục lại danh sách lúc chưa kiểm tra trùng lặp">
+            🔄 Khôi phục lúc chưa kiểm tra
+          </button>
 
           <button type="button" class="btn btn-danger" id="btnHistoryBulkDeleteToolbar" style="display: none; padding: 6px 12px; font-size: 0.8rem; font-weight: 700; align-items: center; gap: 6px;" onclick="historyBulkManager.promptDelete()" title="Xóa bỏ vĩnh viễn các bản ghi đã tích chọn">
             🗑️ Xóa đã chọn (0)
