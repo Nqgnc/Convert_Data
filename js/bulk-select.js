@@ -23,6 +23,7 @@ class BulkSelectionManager {
     this.selectAllId = options.selectAllId;
     this.rowCheckboxClass = options.rowCheckboxClass;
     this.buttonIds = options.buttonIds || [];
+    this.restoreButtonIds = options.restoreButtonIds || [];
     this.getVisibleIds = options.getVisibleIds || (() => []);
     this.getAllItemIds = options.getAllItemIds || null;
     this.onDelete = options.onDelete || (async () => {});
@@ -31,6 +32,7 @@ class BulkSelectionManager {
     this.confirmNote = options.confirmNote || '';
     this.confirmBtnText = options.confirmBtnText || '🗑️ Xác nhận xóa';
     this.btnLabelTemplate = options.btnLabelTemplate || ((count) => `🗑️ Xóa đã chọn (${count})`);
+    this.restoreBtnLabelTemplate = options.restoreBtnLabelTemplate || ((count) => `↩️ Khôi phục đã chọn (${count})`);
     
     // Lưu trữ các ID đang được chọn dưới dạng Set
     this.selectedIds = new Set();
@@ -197,6 +199,19 @@ class BulkSelectionManager {
         if (count > 0) {
           btn.style.display = 'inline-flex';
           btn.innerHTML = this.btnLabelTemplate(count);
+        } else {
+          btn.style.display = 'none';
+        }
+      }
+    });
+
+    // 4. Cập nhật các nút "Khôi phục đã chọn" (nếu có)
+    this.restoreButtonIds.forEach(btnId => {
+      const btn = document.getElementById(btnId);
+      if (btn) {
+        if (count > 0) {
+          btn.style.display = 'inline-flex';
+          btn.innerHTML = this.restoreBtnLabelTemplate(count);
         } else {
           btn.style.display = 'none';
         }

@@ -868,9 +868,45 @@
         </div>
 
         <div class="history-toolbar-actions">
-          <div class="history-search-wrapper" title="Tìm theo Tên khách sạn, email, Phone, Category, Address, Nguyên nhân...">
+          <div class="history-search-wrapper" id="historySearchWrapper" title="Tìm theo cột chỉ định hoặc tất cả">
             <span class="history-search-icon">🔍</span>
-            <input type="text" id="historySearchInput" class="history-search-input" placeholder="Tìm theo Tên KS, Email, Phone..." oninput="renderFilterHistoryTable()">
+            <input type="text" id="historySearchInput" class="history-search-input" placeholder="Tìm kiếm trong lịch sử..." oninput="renderFilterHistoryTable()">
+            
+            <!-- NÚT GẮN LIỀN VỚI MŨI TÊN ĐI XUỐNG CHỌN CỘT MỤC TIÊU TÌM KIẾM -->
+            <div class="history-search-col-selector" id="historySearchColSelector">
+              <button type="button" class="history-search-col-btn" id="historySearchColBtn" onclick="toggleHistorySearchColDropdown(event)" title="Nhấn để chọn cột mục tiêu tìm kiếm">
+                <span id="historySearchColLabel">Tất cả cột</span>
+                <span class="history-search-col-arrow">▾</span>
+              </button>
+              
+              <div class="history-search-col-menu" id="historySearchColMenu" style="display: none;" onclick="event.stopPropagation()">
+                <div class="history-search-col-header">Cột mục tiêu</div>
+                <button type="button" class="history-search-col-option active" data-col="all" onclick="selectHistorySearchCol('all', 'Tất cả cột')">
+                  <span class="col-opt-icon">🌐</span> Tất cả cột
+                </button>
+                <button type="button" class="history-search-col-option" data-col="name" onclick="selectHistorySearchCol('name', 'Tên khách sạn')">
+                  <span class="col-opt-icon">🏨</span> Tên khách sạn
+                </button>
+                <button type="button" class="history-search-col-option" data-col="email" onclick="selectHistorySearchCol('email', 'Email')">
+                  <span class="col-opt-icon">✉️</span> Email
+                </button>
+                <button type="button" class="history-search-col-option" data-col="phone" onclick="selectHistorySearchCol('phone', 'Phone')">
+                  <span class="col-opt-icon">📞</span> Phone
+                </button>
+                <button type="button" class="history-search-col-option" data-col="category" onclick="selectHistorySearchCol('category', 'CategoryName')">
+                  <span class="col-opt-icon">🏷️</span> CategoryName
+                </button>
+                <button type="button" class="history-search-col-option" data-col="address" onclick="selectHistorySearchCol('address', 'Address')">
+                  <span class="col-opt-icon">📍</span> Address
+                </button>
+                <button type="button" class="history-search-col-option" data-col="maps" onclick="selectHistorySearchCol('maps', 'Maps Url')">
+                  <span class="col-opt-icon">🗺️</span> Maps Url
+                </button>
+                <button type="button" class="history-search-col-option" data-col="reason" onclick="selectHistorySearchCol('reason', 'Nguyên nhân')">
+                  <span class="col-opt-icon">⚠️</span> Nguyên nhân
+                </button>
+              </div>
+            </div>
           </div>
 
           <!-- NÚT CHỌN TỔNG HỢP NGUYÊN NHÂN (LIST + ĐẾM) -->
@@ -909,6 +945,9 @@
             🔄 Khôi phục lúc chưa kiểm tra
           </button>
 
+          <button type="button" class="btn btn-outline-blue btn-history-bulk-restore" id="btnHistoryBulkRestoreToolbar" style="display: none; padding: 6px 12px; font-size: 0.8rem; font-weight: 700; align-items: center; gap: 6px;" onclick="bulkRestoreHistorySelected()" title="Khôi phục các bản ghi đã tích chọn trở lại bảng chính">
+            ↩️ Khôi phục đã chọn (0)
+          </button>
           <button type="button" class="btn btn-danger" id="btnHistoryBulkDeleteToolbar" style="display: none; padding: 6px 12px; font-size: 0.8rem; font-weight: 700; align-items: center; gap: 6px;" onclick="historyBulkManager.promptDelete()" title="Xóa bỏ vĩnh viễn các bản ghi đã tích chọn">
             🗑️ Xóa đã chọn (0)
           </button>
@@ -960,6 +999,9 @@
       <div class="modal-footer" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
         <div style="font-size: 0.84rem; color: var(--text-muted); display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
           <span>Đang hiển thị: <strong id="historyShowingCount" style="color: var(--accent);">0</strong> mục</span>
+          <button type="button" class="btn btn-outline-blue btn-history-bulk-restore" id="btnHistoryBulkRestore" style="display: none; padding: 5px 12px; font-size: 0.82rem; font-weight: 700; align-items: center; gap: 6px;" onclick="bulkRestoreHistorySelected()" title="Khôi phục các bản ghi đã tích chọn trở lại bảng chính">
+            ↩️ Khôi phục đã chọn (0)
+          </button>
           <button type="button" class="btn btn-danger" id="btnHistoryBulkDelete" style="display: none; padding: 5px 12px; font-size: 0.82rem; font-weight: 700; align-items: center; gap: 6px;" onclick="historyBulkManager.promptDelete()" title="Xóa bỏ vĩnh viễn các bản ghi đã tích chọn khỏi lịch sử">
             🗑️ Xóa đã chọn (0)
           </button>

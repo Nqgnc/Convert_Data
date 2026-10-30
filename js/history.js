@@ -24,6 +24,8 @@ function initHistoryBulkManager() {
     selectAllId: 'historySelectAll',
     rowCheckboxClass: 'history-row-cb',
     buttonIds: ['btnHistoryBulkDelete', 'btnHistoryBulkDeleteToolbar'],
+    restoreButtonIds: ['btnHistoryBulkRestore', 'btnHistoryBulkRestoreToolbar'],
+    restoreBtnLabelTemplate: (count) => `↩️ Khôi phục đã chọn (${count})`,
     getVisibleIds: () => (currentHistoryFilteredItems || []).map(entry => entry.id),
     getAllItemIds: () => {
       const histIds = filterHistoryList.map(h => h.id);
@@ -247,6 +249,47 @@ function toggleHistoryReasonDropdown(e) {
 function closeHistoryReasonDropdown() {
   const menu = document.getElementById('historyReasonDropdownMenu');
   if (menu) menu.style.display = 'none';
+}
+
+// ========================================================
+// 2.7. TÌM KIẾM THEO CỘT CHỈ ĐỊNH TRONG LỊCH SỬ LỌC
+// ========================================================
+let currentHistorySearchColumn = 'all';
+
+function toggleHistorySearchColDropdown(e) {
+  if (e) e.stopPropagation();
+  const menu = document.getElementById('historySearchColMenu');
+  if (!menu) return;
+  const isHidden = menu.style.display === 'none' || !menu.style.display;
+  menu.style.display = isHidden ? 'flex' : 'none';
+}
+
+function closeHistorySearchColDropdown() {
+  const menu = document.getElementById('historySearchColMenu');
+  if (menu) menu.style.display = 'none';
+}
+
+function selectHistorySearchCol(colKey, colLabel) {
+  currentHistorySearchColumn = colKey;
+  const labelEl = document.getElementById('historySearchColLabel');
+  if (labelEl) labelEl.textContent = colLabel;
+
+  document.querySelectorAll('.history-search-col-option').forEach(opt => {
+    opt.classList.toggle('active', opt.getAttribute('data-col') === colKey);
+  });
+
+  const searchInput = document.getElementById('historySearchInput');
+  if (searchInput) {
+    if (colKey === 'all') {
+      searchInput.placeholder = 'Tìm kiếm trong lịch sử...';
+    } else {
+      searchInput.placeholder = `Tìm trong cột "${colLabel}"...`;
+    }
+    searchInput.focus();
+  }
+
+  closeHistorySearchColDropdown();
+  renderFilterHistoryTable();
 }
 
 function toggleProvinceSubmenu(e) {
@@ -605,11 +648,19 @@ function deselectAllHistoryReasons(e) {
 document.addEventListener('click', (e) => {
   const wrapper = document.getElementById('historyReasonDropdownWrapper');
   const menu = document.getElementById('historyReasonDropdownMenu');
-  if (!wrapper || !menu) return;
-  if (e.target && (wrapper.contains(e.target) || (e.target.closest && e.target.closest('#historyReasonDropdownWrapper')))) {
-    return;
+  if (wrapper && menu) {
+    if (!e.target || (!wrapper.contains(e.target) && (!e.target.closest || !e.target.closest('#historyReasonDropdownWrapper')))) {
+      menu.style.display = 'none';
+    }
   }
-  menu.style.display = 'none';
+
+  const colWrapper = document.getElementById('historySearchColSelector');
+  const colMenu = document.getElementById('historySearchColMenu');
+  if (colWrapper && colMenu) {
+    if (!e.target || (!colWrapper.contains(e.target) && (!e.target.closest || !e.target.closest('#historySearchColSelector')))) {
+      colMenu.style.display = 'none';
+    }
+  }
 });
 
 // ========================================================
@@ -623,6 +674,15 @@ function openFilterHistoryModal(source) {
 
   const searchInput = document.getElementById('historySearchInput');
   if (searchInput) searchInput.value = '';
+
+  currentHistorySearchColumn = 'all';
+  const colLabel = document.getElementById('historySearchColLabel');
+  if (colLabel) colLabel.textContent = 'Tất cả cột';
+  document.querySelectorAll('.history-search-col-option').forEach(opt => {
+    opt.classList.toggle('active', opt.getAttribute('data-col') === 'all');
+  });
+  if (searchInput) searchInput.placeholder = 'Tìm kiếm trong lịch sử...';
+  closeHistorySearchColDropdown();
 
   selectedHistoryReasons = null;
   selectedHistoryProvinces = null;
@@ -645,6 +705,7 @@ function closeFilterHistoryModal() {
   const modal = document.getElementById('filterHistoryModal');
   if (modal) modal.classList.remove('open');
   closeHistoryReasonDropdown();
+  closeHistorySearchColDropdown();
   if (historyBulkManager) historyBulkManager.clearSelection();
 }
 
@@ -760,15 +821,63 @@ function renderFilterHistoryTable() {
     });
   }
 
-  // Lọc theo từ khóa tìm kiếm trong popup
+  // Lọc theo từ khóa tìm kiếm trong popup (kết hợp chọn cột mục tiêu)
   const searchInput = document.getElementById('historySearchInput');
   const query = searchInput ? searchInput.value.trim().toLowerCase() : '';
   if (query) {
     const qNoTone = (typeof removeVietnameseTones === 'function') ? removeVietnameseTones(query) : query;
     const qDigits = query.replace(/[^\d]/g, '');
 
+    function matchField(val) {
+      if (!val) return false;
+      const valStr = String(val);
+      const lower = valStr.toLowerCase();
+      if (lower.includes(query)) return true;
+      if (qNoTone && typeof removeVietnameseTones === 'function') {
+        if (removeVietnameseTones(lower).includes(qNoTone)) return true;
+      }
+      if (qDigits && qDigits.length >= 3) {
+        const valDigits = lower.replace(/[^\d]/g, '');
+        if (valDigits.includes(qDigits)) return true;
+      }
+      return false;
+    }
+
     activeItems = activeItems.filter(entry => {
       const it = entry.item;
+      if (!it) return false;
+
+      // 1. Chỉ định cột Tên khách sạn
+      if (currentHistorySearchColumn === 'name') {
+        return matchField(it.cells ? it.cells[0] : (it.hotelName || ''));
+      }
+      // 2. Chỉ định cột Email
+      if (currentHistorySearchColumn === 'email') {
+        return matchField(it.cells ? it.cells[1] : (it.email || ''));
+      }
+      // 3. Chỉ định cột Phone
+      if (currentHistorySearchColumn === 'phone') {
+        return matchField(it.cells ? it.cells[2] : (it.phone || ''));
+      }
+      // 4. Chỉ định cột CategoryName
+      if (currentHistorySearchColumn === 'category') {
+        return matchField(it.cells ? it.cells[3] : (it.category || ''));
+      }
+      // 5. Chỉ định cột Address
+      if (currentHistorySearchColumn === 'address') {
+        return matchField(it.cells ? it.cells[24] : (it.address || ''));
+      }
+      // 6. Chỉ định cột Maps Url
+      if (currentHistorySearchColumn === 'maps') {
+        const mapVal = (it.cells && it.cells[25] !== undefined) ? it.cells[25] : (it.url || it.link || it.maps || '');
+        return matchField(mapVal);
+      }
+      // 7. Chỉ định cột Nguyên nhân
+      if (currentHistorySearchColumn === 'reason') {
+        return matchField(entry.reason || '');
+      }
+
+      // Mặc định: Tìm trên tất cả các cột
       const fields = [
         String(it.cells ? it.cells[0] : (it.hotelName || '')),
         String(it.cells ? it.cells[1] : (it.email || '')),
@@ -779,18 +888,7 @@ function renderFilterHistoryTable() {
         String(entry.reason || '')
       ];
 
-      return fields.some(val => {
-        const lower = val.toLowerCase();
-        if (lower.includes(query)) return true;
-        if (qNoTone && typeof removeVietnameseTones === 'function') {
-          if (removeVietnameseTones(lower).includes(qNoTone)) return true;
-        }
-        if (qDigits.length >= 3) {
-          const valDigits = lower.replace(/[^\d]/g, '');
-          if (valDigits.includes(qDigits)) return true;
-        }
-        return false;
-      });
+      return fields.some(val => matchField(val));
     });
   }
 
@@ -1152,6 +1250,67 @@ function bulkDeleteHistoryItems(selectedIds) {
   updateFilterHistoryButtons();
 
   showToast(`Đã xóa vĩnh viễn ${histDeletedCount} bản ghi đã chọn khỏi lịch sử!`, 'success');
+}
+
+// ========================================================
+// 8.6. KHÔI PHỤC HÀNG LOẠT CÁC BẢN GHI ĐÃ CHỌN (BULK RESTORE)
+// ========================================================
+function bulkRestoreHistorySelected() {
+  if (!historyBulkManager) return;
+  const selectedIds = historyBulkManager.getSelectedIds();
+  if (!selectedIds || selectedIds.length === 0) {
+    showToast('Vui lòng chọn ít nhất một bản ghi để khôi phục!', 'info');
+    return;
+  }
+
+  const set = new Set(selectedIds);
+  let restoredCount = 0;
+
+  // 1. Khôi phục các dòng từ filterHistoryList (do xóa bởi trùng lặp, smart filter, format filter)
+  const toRestoreFromHist = filterHistoryList.filter(h => set.has(h.id));
+  toRestoreFromHist.forEach(entry => {
+    entry.item._forceVisible = true;
+    hotelDataset.push(entry.item);
+    const idx = filterHistoryList.findIndex(h => h.id === entry.id);
+    if (idx !== -1) filterHistoryList.splice(idx, 1);
+    restoredCount++;
+  });
+
+  // 2. Khôi phục các dòng đang bị ẩn trên bảng chính (sourceType = 'table')
+  const tableItems = getTableFilteredOutItems();
+  tableItems.forEach(t => {
+    if (set.has(t.id) && t.item) {
+      t.item._forceVisible = true;
+      restoredCount++;
+    }
+  });
+
+  if (restoredCount === 0) {
+    showToast('Không tìm thấy bản ghi hợp lệ nào để khôi phục!', 'warning');
+    return;
+  }
+
+  // Bảo toàn thứ tự dòng gốc của hotelDataset
+  hotelDataset.sort((a, b) => (a.originalStt || 0) - (b.originalStt || 0));
+
+  // Reset lựa chọn checkbox
+  historyBulkManager.clearSelection();
+
+  // Reset dropdown cache
+  if (typeof lastRenderedDropdownTab !== 'undefined') {
+    lastRenderedDropdownTab = null;
+  }
+
+  // Cập nhật lại toàn bộ hệ thống
+  analyzeAndCheckDuplicates();
+  evaluatePassiveProtectionOnDataset();
+  evaluateSmartFiltersOnDataset();
+  populateDropdownFilters();
+  applyFilters();
+  renderFilterHistoryTable();
+  updateFilterHistoryButtons();
+
+  showToast(`Đã khôi phục thành công ${restoredCount} nhà cung cấp đã chọn trở lại bảng chính!`, 'success');
 }
 
 // Khởi tạo đối tượng Bulk Manager ngay khi tải mã nguồn
