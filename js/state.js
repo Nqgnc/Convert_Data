@@ -71,6 +71,7 @@ try {
 
 let formatCheckPerformed = false;
 let formatWarnedCount = 0;
+let formatTotalChecked = 0;
 
 // QUẢN LÝ ĐỘ ƯU TIÊN VÀ NHƯỜNG CHỖ CẢNH BÁO TRÊN BẢNG ('none' | 'dup' | 'smart' | 'format')
 let activeWarningType = 'none';
