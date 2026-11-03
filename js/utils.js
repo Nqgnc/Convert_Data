@@ -335,3 +335,113 @@ function isAddressMatchingProvince(addressStr, targetProvinceName) {
   return false;
 }
 
+
+
+/**
+ * KIỂM TRA MỘT DÒNG CÓ KHỚP VỚI TỪ KHÓA TÌM KIẾM THEO CỘT CHỈ ĐỊNH HAY KHÔNG
+ * targetCol:
+ * - 'all': Tìm trên tất cả các cột
+ * - 'name': Tên khách sạn (cells[0])
+ * - 'email': Email (cells[1])
+ * - 'phone': Phone (cells[2])
+ * - 'category': CategoryName (cells[3])
+ * - 'notes': Ghi Chú (cells[4])
+ * - 'mail_mark': email (cells[7])
+ * - 'address': Địa chỉ (cells[24])
+ * - 'url': Url (cells[25])
+ */
+function isItemMatchingSearch(item, qLower, qNoTone, qDigits, targetCol) {
+  if (!qLower) return true;
+  if (!item || !item.cells) return false;
+
+  const testVal = (val) => {
+    if (val === null || val === undefined) return false;
+    const cellStr = String(val).toLowerCase();
+    if (cellStr.includes(qLower)) return true;
+    if (qNoTone && typeof removeVietnameseTones === 'function') {
+      if (removeVietnameseTones(cellStr).includes(qNoTone)) return true;
+    }
+    if (qDigits && qDigits.length >= 3) {
+      const cellDigits = cellStr.replace(/[^\d]/g, '');
+      if (cellDigits.includes(qDigits)) return true;
+    }
+    return false;
+  };
+
+  const col = targetCol || 'all';
+  switch (col) {
+    case 'name':
+      return testVal(item.cells[0]);
+    case 'email':
+      return testVal(item.cells[1]);
+    case 'phone':
+      return testVal(item.cells[2]);
+    case 'category':
+      return testVal(item.cells[3]);
+    case 'notes':
+      return testVal(item.cells[4]);
+    case 'mail_mark':
+      return testVal(item.cells[7]);
+    case 'address':
+      return testVal(item.cells[24]);
+    case 'url':
+      return testVal(item.cells[25]);
+    case 'all':
+    default:
+      return item.cells.some(c => testVal(c));
+  }
+}
+
+/**
+ * KIỂM TRA MỘT DÒNG CÓ BỊ ẨN BỞI BỘ LỌC BẢNG (ĐỊA CHỈ, PHÂN LOẠI, NHÂN VIÊN, TÌM KIẾM) HAY KHÔNG
+ * Dùng để phân định ranh giới tuyệt đối giữa:
+ * - Bảng hiển thị chính (Main Active Dataset): Chỉ gồm các dòng không bị lọc bởi bảng
+ * - Tab "Bị ẩn do lọc bảng": Các dòng bị loại trừ bởi bộ lọc bảng (địa chỉ, phân loại, nhân viên, tìm kiếm)
+ */
+function isItemHiddenByTableFilters(item) {
+  if (!item) return false;
+  // Dòng được người dùng khôi phục thủ công hiển thị trên bảng
+  if (item._forceVisible) return false;
+
+  // 1. Lọc theo 63 tỉnh thành (Địa chỉ - cells[24])
+  if (typeof selectedProvinces !== 'undefined' && selectedProvinces && selectedProvinces.size > 0 && typeof isAddressMatchingProvince === 'function') {
+    const address = String((item.cells && item.cells[24]) || item.address || '').trim();
+    const matchesAnyProvince = Array.from(selectedProvinces).some(p => isAddressMatchingProvince(address, p));
+    if (!matchesAnyProvince) return true;
+  }
+
+  // 2. Lọc theo Phân loại (Category - cells[3])
+  if (typeof filterCategoryVal !== 'undefined' && filterCategoryVal && item.cells && item.cells[3] !== filterCategoryVal) {
+    return true;
+  }
+
+  // 3. Lọc theo Nhân viên gọi (Staff - cells[6])
+  if (typeof filterStaffVal !== 'undefined' && filterStaffVal && item.cells && item.cells[6] !== filterStaffVal) {
+    return true;
+  }
+
+  // 4. Lọc theo từ khóa tìm kiếm trên ô tìm kiếm chính (theo cột chỉ định hoặc tất cả)
+  if (typeof searchQuery !== 'undefined' && searchQuery) {
+    const qLower = searchQuery.toLowerCase();
+    const qNoTone = (typeof removeVietnameseTones === 'function') ? removeVietnameseTones(qLower) : qLower;
+    const qDigits = qLower.replace(/[^\d]/g, '');
+    const targetCol = (typeof currentMainSearchColumn !== 'undefined') ? currentMainSearchColumn : 'all';
+    const match = isItemMatchingSearch(item, qLower, qNoTone, qDigits, targetCol);
+    if (!match) return true;
+  }
+
+  return false;
+}
+
+/**
+ * LẤY TẬP DỮ LIỆU ĐANG HOẠT ĐỘNG TRÊN BẢNG CHÍNH (MAIN ACTIVE DATASET)
+ * Toàn bộ các bộ lọc (Format, Trùng lặp, Smart Filter) CHỈ ĐƯỢC PHÉP
+ * lấy tập dữ liệu này làm đối tượng áp dụng kiểm tra hoặc xóa,
+ * tuyệt đối không xâm lấn vào các dòng thuộc tab "Bị ẩn do lọc bảng" hay các tab khác.
+ */
+function getMainActiveDataset() {
+  if (typeof hotelDataset === 'undefined' || !Array.isArray(hotelDataset) || hotelDataset.length === 0) {
+    return [];
+  }
+  return hotelDataset.filter(item => !isItemHiddenByTableFilters(item));
+}
