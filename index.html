@@ -194,9 +194,6 @@
             <button type="button" class="btn btn-danger" id="btnOpenDupDeleteModal" onclick="openDupDeleteModal()">
               🗑️ Xóa dữ liệu
             </button>
-            <button type="button" class="btn btn-subtle" id="btnRestoreOriginal" onclick="restoreOriginalData()">
-              🔄 Đưa dữ liệu về ban đầu
-            </button>
             <button type="button" class="btn btn-subtle" id="btnHistoryDup" onclick="openFilterHistoryModal('dup')" disabled title="Chưa có dữ liệu bị xóa từ Khối trùng lặp" style="opacity: 0.45; cursor: not-allowed;">
               📜 Lịch sử lọc
             </button>
@@ -346,9 +343,6 @@
             <button type="button" class="btn btn-danger" id="btnDeleteFormatInvalid" onclick="deleteFormatInvalidRows()" disabled style="opacity: 0.5; cursor: not-allowed;" title="Chưa có cơ sở nào bị cảnh báo sai loại hình">
               🗑️ Xóa tên không phù hợp (<span id="deleteFormatCount">0</span>)
             </button>
-            <button type="button" class="btn btn-subtle" id="btnRestoreFormatOriginal" onclick="restoreFormatOriginalData()" title="Khôi phục lại toàn bộ dữ liệu ban đầu trước khi lọc">
-              🔄 Đưa dữ liệu về ban đầu
-            </button>
             <button type="button" class="btn btn-subtle" id="btnHistoryFormat" onclick="openFilterHistoryModal('format')" disabled title="Chưa có dữ liệu bị xóa từ Bộ lọc format" style="opacity: 0.45; cursor: not-allowed;">
               📜 Lịch sử lọc
             </button>
@@ -405,9 +399,48 @@
             <span class="file-badge-name" id="currentFileNameText">Chưa nạp tệp</span>
           </div>
 
-          <div class="search-input-wrapper">
-            <span>🔍</span>
+          <div class="search-input-wrapper" id="mainSearchWrapper" title="Tìm theo cột chỉ định hoặc tất cả">
+            <span class="search-input-icon">🔍</span>
             <input type="text" id="searchInput" placeholder="Tìm theo Tên khách sạn, Phone, Email, NV gọi..." oninput="handleSearch()">
+            
+            <!-- NÚT GẮN LIỀN VỚI MŨI TÊN ĐI XUỐNG CHỌN CỘT MỤC TIÊU TÌM KIẾM CHO BẢNG CHÍNH -->
+            <div class="main-search-col-selector" id="mainSearchColSelector">
+              <button type="button" class="main-search-col-btn" id="mainSearchColBtn" onclick="toggleMainSearchColDropdown(event)" title="Nhấn để chọn cột mục tiêu tìm kiếm">
+                <span id="mainSearchColLabel">Tất cả cột</span>
+                <span class="main-search-col-arrow">▾</span>
+              </button>
+              
+              <div class="main-search-col-menu" id="mainSearchColMenu" style="display: none;" onclick="event.stopPropagation()">
+                <div class="main-search-col-header">Cột mục tiêu</div>
+                <button type="button" class="main-search-col-option active" data-col="all" onclick="selectMainSearchCol('all', 'Tất cả cột')">
+                  <span class="col-opt-icon">📋</span> Tất cả cột
+                </button>
+                <button type="button" class="main-search-col-option" data-col="name" onclick="selectMainSearchCol('name', 'Tên khách sạn')">
+                  <span class="col-opt-icon">🏨</span> Tên khách sạn
+                </button>
+                <button type="button" class="main-search-col-option" data-col="email" onclick="selectMainSearchCol('email', 'Email')">
+                  <span class="col-opt-icon">✉️</span> Email
+                </button>
+                <button type="button" class="main-search-col-option" data-col="phone" onclick="selectMainSearchCol('phone', 'Phone')">
+                  <span class="col-opt-icon">📞</span> Phone
+                </button>
+                <button type="button" class="main-search-col-option" data-col="category" onclick="selectMainSearchCol('category', 'CategoryName')">
+                  <span class="col-opt-icon">🏷️</span> CategoryName
+                </button>
+                <button type="button" class="main-search-col-option" data-col="notes" onclick="selectMainSearchCol('notes', 'Ghi Chú')">
+                  <span class="col-opt-icon">📝</span> Ghi Chú
+                </button>
+                <button type="button" class="main-search-col-option" data-col="mail_mark" onclick="selectMainSearchCol('mail_mark', 'email')">
+                  <span class="col-opt-icon">📧</span> email
+                </button>
+                <button type="button" class="main-search-col-option" data-col="address" onclick="selectMainSearchCol('address', 'Địa chỉ')">
+                  <span class="col-opt-icon">📍</span> Địa chỉ
+                </button>
+                <button type="button" class="main-search-col-option" data-col="url" onclick="selectMainSearchCol('url', 'Url')">
+                  <span class="col-opt-icon">🔗</span> Url
+                </button>
+              </div>
+            </div>
           </div>
         </div>
 

@@ -91,20 +91,29 @@ function extractProvinceFromReason(reason) {
 // ========================================================
 function getTableFilteredOutItems() {
   if (!hotelDataset || hotelDataset.length === 0) return [];
-  const displayedSet = new Set(displayedDataset);
-  const hiddenItems = hotelDataset.filter(item => !displayedSet.has(item));
+  // CHỈ lấy các dòng thực sự bị lọc/ẩn bởi bộ lọc bảng (địa chỉ, phân loại, nhân viên, tìm kiếm)
+  // Tuyệt đối không lấy các dòng bị ẩn do đang xem pill trùng lặp, cảnh báo format hoặc smart filter
+  const hiddenItems = hotelDataset.filter(item => {
+    if (typeof isItemHiddenByTableFilters === 'function') {
+      return isItemHiddenByTableFilters(item);
+    }
+    const displayedSet = new Set(displayedDataset);
+    return !displayedSet.has(item);
+  });
 
   return hiddenItems.map(item => {
     let reason = 'Ẩn bởi bộ lọc';
-    if (selectedProvinces && selectedProvinces.size > 0 && (typeof isAddressMatchingProvince === 'function') && !Array.from(selectedProvinces).some(p => isAddressMatchingProvince(item.cells[24], p))) {
-      const extracted = (typeof extractProvinceFromAddress === 'function') ? extractProvinceFromAddress(item.cells[24]) : '';
-      reason = extracted ? `Khác tỉnh thành (${extracted})` : 'Khác tỉnh thành';
-    } else if (filterCategoryVal && item.cells[3] !== filterCategoryVal) {
+    if (selectedProvinces && selectedProvinces.size > 0 && (typeof isAddressMatchingProvince === 'function')) {
+      const address = String((item.cells && item.cells[24]) || item.address || '').trim();
+      const matchesAnyProvince = Array.from(selectedProvinces).some(p => isAddressMatchingProvince(address, p));
+      if (!matchesAnyProvince) {
+        const extracted = (typeof extractProvinceFromAddress === 'function') ? extractProvinceFromAddress(address) : '';
+        reason = extracted ? `Khác tỉnh thành (${extracted})` : 'Khác tỉnh thành';
+      }
+    } else if (filterCategoryVal && item.cells && item.cells[3] !== filterCategoryVal) {
       reason = `Khác phân loại (${filterCategoryVal})`;
-    } else if (filterStaffVal && item.cells[6] !== filterStaffVal) {
+    } else if (filterStaffVal && item.cells && item.cells[6] !== filterStaffVal) {
       reason = `Khác NV gọi (${filterStaffVal})`;
-    } else if (currentFilter && currentFilter !== 'all') {
-      reason = `Không khớp tab (${currentFilter})`;
     } else if (searchQuery) {
       reason = 'Không khớp từ khóa tìm kiếm';
     }
@@ -164,7 +173,8 @@ function updateFilterHistoryButtons() {
 
   // Khối tương tác với bảng: Hiển thị số lượng dữ liệu bị ẩn bởi bộ lọc HOẶC xóa chủ động tại bảng
   const manualTableCount = filterHistoryList.filter(h => h.sourceType === 'table').length;
-  const hiddenTableCount = Math.max(0, hotelDataset.length - displayedDataset.length);
+  const hiddenTableItems = (typeof getTableFilteredOutItems === 'function') ? getTableFilteredOutItems() : [];
+  const hiddenTableCount = hiddenTableItems.length;
   const totalTableHistoryCount = hiddenTableCount + manualTableCount;
   const isTableReduced = (hotelDataset.length > 0 && hiddenTableCount > 0) || manualTableCount > 0;
   const countSpan = document.getElementById('historyTableCount');

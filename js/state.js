@@ -8,6 +8,7 @@ let displayedDataset = [];
 let currentFileName = '';
 let currentFilter = 'all';
 let searchQuery = '';
+let currentMainSearchColumn = 'all';
 let filterStaffVal = '';
 let filterCategoryVal = '';
 let selectedProvinces = new Set();

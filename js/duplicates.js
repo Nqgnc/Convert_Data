@@ -72,6 +72,9 @@ function runDuplicateCheckFile() {
   dupCheckMode = 'file';
   if (typeof switchActiveWarningType === 'function') switchActiveWarningType('dup');
 
+  const targetItems = (typeof getMainActiveDataset === 'function') ? getMainActiveDataset() : hotelDataset;
+  const targetSet = new Set(targetItems);
+
   // 1. Reset all duplicate flags
   hotelDataset.forEach((item, idx) => {
     if (!item.originalStt) item.originalStt = idx + 1;
@@ -89,12 +92,12 @@ function runDuplicateCheckFile() {
     item.dupDbEmail = false;
   });
 
-  // 2. Build maps of first occurrence and counts trong tệp
+  // 2. Build maps of first occurrence and counts trong tệp (CHỈ trên bảng chính hiện tại)
   const nameMap = new Map();
   const phoneMap = new Map();
   const emailMap = new Map();
 
-  hotelDataset.forEach((item, idx) => {
+  targetItems.forEach((item, idx) => {
     const stt = item.originalStt || (idx + 1);
     const name = String(item.cells[0] || '').trim().toLowerCase();
     const phone = String(item.cells[2] || '').replace(/[^\d]/g, '');
@@ -131,13 +134,13 @@ function runDuplicateCheckFile() {
     }
   });
 
-  // 3. Mark duplicate rows and first occurrence rows
+  // 3. Mark duplicate rows and first occurrence rows (CHỈ trên bảng chính hiện tại)
   let dupNameCount = 0;
   let dupPhoneCount = 0;
   let dupEmailCount = 0;
   let totalDupRows = 0;
 
-  hotelDataset.forEach((item, idx) => {
+  targetItems.forEach((item, idx) => {
     const name = String(item.cells[0] || '').trim().toLowerCase();
     const phone = String(item.cells[2] || '').replace(/[^\d]/g, '');
     const email = String(item.cells[1] || '').trim().toLowerCase();
@@ -290,13 +293,16 @@ async function runDuplicateCheckDb() {
       if (email && email.includes('@')) dbEmailSet.add(email);
     });
 
-    // 3. So khớp tệp hiện tại với kho DB (Đánh dấu cảnh báo những dữ liệu bị trùng với kho)
+    const targetItems = (typeof getMainActiveDataset === 'function') ? getMainActiveDataset() : hotelDataset;
+    const targetSet = new Set(targetItems);
+
+    // 3. So khớp tệp hiện tại với kho DB (CHỈ áp dụng cho bảng chính hiện tại)
     let dupNameCount = 0;
     let dupPhoneCount = 0;
     let dupEmailCount = 0;
     let totalDupRows = 0;
 
-    hotelDataset.forEach(item => {
+    targetItems.forEach(item => {
       const name = String(item.cells[0] || '').trim().toLowerCase();
       const phone = String(item.cells[2] || '').replace(/[^\d]/g, '');
       const email = String(item.cells[1] || '').trim().toLowerCase();
@@ -533,8 +539,11 @@ async function confirmExecuteDupDelete() {
 
   // 1. XÓA THEO TỆP
   if (target === 'file' || target === 'both') {
+    const targetItems = (typeof getMainActiveDataset === 'function') ? getMainActiveDataset() : hotelDataset;
+    const targetSet = new Set(targetItems);
     const beforeCount = hotelDataset.length;
-    const itemsToDelete = hotelDataset.filter(i => i.isDup && !i.isPassiveProtected);
+    // CHỈ xóa các dòng trùng lặp thuộc bảng chính hiện tại
+    const itemsToDelete = hotelDataset.filter(i => targetSet.has(i) && i.isDup && !i.isPassiveProtected);
 
     // Ghi nhận các dòng bị xóa vào Lịch sử lọc (filterHistoryList)
     const checkName = document.getElementById('chkDupName').checked;
@@ -560,7 +569,8 @@ async function confirmExecuteDupDelete() {
     });
 
     // Giữ lại cơ sở đầu tiên HOẶC cơ sở có khiên bảo vệ thụ động tối cao (dù bị trùng vẫn không xóa)
-    hotelDataset = hotelDataset.filter(i => !i.isDup || i.isPassiveProtected);
+    const deletableSet = new Set(itemsToDelete);
+    hotelDataset = hotelDataset.filter(i => !deletableSet.has(i));
     deletedFileCount = beforeCount - hotelDataset.length;
 
     // Cập nhật lại STT gốc và xóa cờ trùng
@@ -667,63 +677,7 @@ async function confirmExecuteDupDelete() {
   showToast(`Đã xóa thành công ${deletedFileCount} dòng trùng lặp trong tệp! (Cơ sở đầu tiên đã được giữ lại)`, 'success');
 }
 
-// ĐƯA DỮ LIỆU VỀ BAN ĐẦU
-async function restoreOriginalData() {
-  if (!originalDatasetSnapshot && !originalDbSnapshot) {
-    showToast('Dữ liệu đang ở trạng thái ban đầu, chưa có dữ liệu nào bị xóa!', 'info');
-    return;
-  }
 
-  const msg = 'Bạn có chắc chắn muốn đưa toàn bộ dữ liệu về trạng thái ban đầu?\n\n* Toàn bộ các dòng đã bị xóa trước đó sẽ được khôi phục nguyên vẹn.';
-  if (!confirm(msg)) return;
-
-  // Khôi phục tệp dữ liệu
-  if (originalDatasetSnapshot) {
-    hotelDataset = JSON.parse(JSON.stringify(originalDatasetSnapshot));
-  }
-
-  // Khôi phục Kho DB nếu có bản sao
-  if (originalDbSnapshot && dbInstance) {
-    const tx = dbInstance.transaction(STORE_NAME, 'readwrite');
-    const store = tx.objectStore(STORE_NAME);
-    store.clear();
-    originalDbSnapshot.forEach(item => {
-      store.add(item);
-    });
-    tx.oncomplete = () => {
-      updateDbBadge();
-      loadDbRecordsList();
-    };
-  }
-
-  // Đặt lại các cờ trạng thái trùng
-  dupCheckPerformed = false;
-  dupStats = { total: 0, name: 0, phone: 0, email: 0 };
-  hotelDataset.forEach((i, idx) => {
-    i.originalStt = idx + 1;
-    i.isDup = false;
-    i.isDupFirst = false;
-    i.dupNameFirstStt = null;
-    i.dupPhoneFirstStt = null;
-    i.dupEmailFirstStt = null;
-    i.hasDupNameFollowers = false;
-    i.hasDupPhoneFollowers = false;
-    i.hasDupEmailFollowers = false;
-  });
-
-  evaluatePassiveProtectionOnDataset();
-  updateGeneralStats();
-  evaluateSmartFiltersOnDataset();
-  populateDropdownFilters();
-  setFilter('all');
-  applyFilters();
-  updateDupUIStats();
-
-  const btn = document.getElementById('btnToggleDupFilter');
-  if (btn) btn.textContent = '👁️ Chỉ xem các dòng trùng';
-
-  showToast('Đã khôi phục toàn bộ dữ liệu về trạng thái ban đầu thành công!', 'success');
-}
 
 
 // KIỂM TRA TRÙNG LẶP NHANH VÀ LỌC BẢNG
