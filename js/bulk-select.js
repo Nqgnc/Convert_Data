@@ -68,6 +68,11 @@ class BulkSelectionManager {
       const td = e.target.closest('td');
       if (!td) return;
 
+      // Bỏ qua nếu ô đang ở chế độ chỉnh sửa trực tiếp (inline editing)
+      if (td.classList.contains('is-editing') || td.querySelector('.inline-cell-editor')) {
+        return;
+      }
+
       // 4. Bỏ qua nếu click trúng ô Thao tác hoặc ô Bản đồ (Maps)
       if (
         td.classList.contains('col-action') ||
