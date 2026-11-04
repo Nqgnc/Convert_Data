@@ -73,6 +73,13 @@ try {
 let formatCheckPerformed = false;
 let formatWarnedCount = 0;
 let formatTotalChecked = 0;
+let isFormatDashEnabled = true;
+try {
+  const savedDashOpt = localStorage.getItem('format_check_dash_enabled');
+  if (savedDashOpt !== null) {
+    isFormatDashEnabled = savedDashOpt === 'true';
+  }
+} catch (e) {}
 
 // QUẢN LÝ ĐỘ ƯU TIÊN VÀ NHƯỜNG CHỖ CẢNH BÁO TRÊN BẢNG ('none' | 'dup' | 'smart' | 'format')
 let activeWarningType = 'none';

@@ -189,6 +189,64 @@ function switchActiveWarningType(type) {
 }
 
 // ========================================================
+// NÚT GẠT BẬT/TẮT LỌC KÝ TỰ GẠCH NỐI (-) TRONG BỘ LỌC FORMAT
+// ========================================================
+function toggleFormatDashSetting(enabled) {
+  isFormatDashEnabled = !!enabled;
+  try {
+    localStorage.setItem('format_check_dash_enabled', isFormatDashEnabled ? 'true' : 'false');
+  } catch (e) {}
+
+  updateFormatDashToggleUI();
+
+  // Nếu đang lọc theo nguyên nhân dấu (-) mà bị tắt option, tự động đưa về xem tất cả
+  if (!isFormatDashEnabled && formatActiveReasonFilter === 'dash') {
+    formatActiveReasonFilter = null;
+    dashDupsChecked = false;
+  }
+
+  // Nếu đã chạy kiểm tra format trước đó và đang ở chế độ cảnh báo format,
+  // tự động đánh giá lại ngay để bảng và số liệu thống kê phản hồi tức thì
+  if (formatCheckPerformed && activeWarningType === 'format') {
+    executeFormatNameCheck();
+  } else {
+    updateFormatUIStats();
+  }
+}
+
+function updateFormatDashToggleUI() {
+  const cbMain = document.getElementById('toggleFormatDash');
+  const txtMain = document.getElementById('toggleFormatDashText');
+  const cbModal = document.getElementById('modalToggleFormatDash');
+  const txtModal = document.getElementById('modalToggleFormatDashText');
+
+  const enabled = (typeof isFormatDashEnabled !== 'undefined') ? isFormatDashEnabled : true;
+
+  if (cbMain) cbMain.checked = enabled;
+  if (cbModal) cbModal.checked = enabled;
+
+  const statusText = enabled ? 'BẬT' : 'TẮT';
+  const statusColor = enabled ? '#10b981' : '#ef4444';
+
+  if (txtMain) {
+    txtMain.textContent = statusText;
+    txtMain.style.color = statusColor;
+  }
+  if (txtModal) {
+    txtModal.textContent = statusText;
+    txtModal.style.color = statusColor;
+  }
+}
+
+if (typeof document !== 'undefined') {
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', updateFormatDashToggleUI);
+  } else {
+    setTimeout(updateFormatDashToggleUI, 0);
+  }
+}
+
+// ========================================================
 // BỘ LỌC FORMAT (KIỂM TRA TÊN CHUẨN & LOẠI BỎ SAI LOẠI HÌNH)
 // ========================================================
 function openFormatKeywordsModal() {
@@ -197,6 +255,7 @@ function openFormatKeywordsModal() {
   if (input) {
     input.value = (formatKeywords || []).join(', ');
   }
+  updateFormatDashToggleUI();
   if (modal) modal.classList.add('open');
 }
 
@@ -281,7 +340,7 @@ function executeFormatNameCheck() {
 
     // Tự động kiểm tra ký tự gạch nối (-)
     // Hỗ trợ các biến thể gạch ngang: '-' (hyphen), '–' (en-dash), '—' (em-dash), '‐' (hyphen), '−' (minus)
-    const hasDash = /[-\u2010-\u2015\u2212]/.test(rawHotelName);
+    const hasDash = (typeof isFormatDashEnabled !== "undefined" ? isFormatDashEnabled : true) && /[-\u2010-\u2015\u2212]/.test(rawHotelName);
 
     if (hasDash) {
       // Nguyên nhân 1: Tên chứa ký tự gạch nối (-)
@@ -322,7 +381,10 @@ function executeFormatNameCheck() {
   applyFilters();
 
   if (warned > 0) {
-    showToast(`⚡ Đã kiểm tra tên chuẩn: Phát hiện ${warned} cơ sở vi phạm (${warnedDash} chứa dấu (-), ${warnedKeywords} sai loại hình)!`, 'warning');
+    const detailMsg = (typeof isFormatDashEnabled !== 'undefined' && !isFormatDashEnabled)
+      ? `(${warnedKeywords.toLocaleString()} sai loại hình - đã tắt lọc dấu (-))`
+      : `(${warnedDash.toLocaleString()} chứa dấu (-), ${warnedKeywords.toLocaleString()} sai loại hình)`;
+    showToast(`⚡ Đã kiểm tra tên chuẩn: Phát hiện ${warned.toLocaleString()} cơ sở vi phạm ${detailMsg}!`, 'warning');
   } else {
     showToast('⚡ Đã kiểm tra tên chuẩn: 100% cơ sở đều hợp lệ hoặc nằm trong nhóm an toàn (có sao & có phone)!', 'success');
   }
