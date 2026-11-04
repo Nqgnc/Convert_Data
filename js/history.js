@@ -708,6 +708,7 @@ function openFilterHistoryModal(source) {
 
   updateHistoryStickyUI();
   renderFilterHistoryTable();
+  if (typeof initInlineEditing === 'function') initInlineEditing();
   modal.classList.add('open');
 }
 
@@ -956,21 +957,21 @@ function renderFilterHistoryTable() {
     const rowSelectedAttr = isChecked ? ' class="is-row-selected"' : '';
 
     return `
-      <tr${rowSelectedAttr}>
+      <tr${rowSelectedAttr} data-history-id="${escapeHtml(entry.id)}">
         <td class="history-col-checkbox">
           <input type="checkbox" class="history-row-cb" data-id="${escapeHtml(entry.id)}" ${isChecked ? 'checked' : ''} onchange="historyBulkManager && historyBulkManager.toggleRow('${escapeHtml(entry.id)}', this.checked)">
         </td>
-        <td class="history-col-name font-semibold" title="${hotelName}">
+        <td class="history-col-name font-semibold editable-cell" data-col-id="0" title="${hotelName}">
           ${(it._isDashDup && it._dashGroupNum) ? `<span class="badge-dash-group" style="padding: 1px 6px; font-size: 0.68rem; margin-right: 4px;">[Nhóm ${it._dashGroupNum}]</span>` : ''}
           ${escapeHtml(hotelName)}
           ${(it._isDashDup && it._dashRoomSuffix) ? `<span class="badge-room-suffix" style="padding: 1px 6px; font-size: 0.68rem; margin-left: 4px;">🏷️ ${escapeHtml(it._dashRoomSuffix)}</span>` : ''}
         </td>
-        <td title="${email}">${email}</td>
-        <td>${phone}</td>
-        <td><span class="badge-cat-tag">${category}</span></td>
-        <td title="${address}">${address}</td>
-        <td class="history-col-maps" style="text-align: center; white-space: nowrap;">${mapUrlHtml}</td>
-        <td><span class="badge-reason ${reasonBadgeClass}">${reason}</span></td>
+        <td class="editable-cell" data-col-id="1" title="${email}">${email}</td>
+        <td class="editable-cell" data-col-id="2">${phone}</td>
+        <td class="editable-cell" data-col-id="3"><span class="badge-cat-tag">${category}</span></td>
+        <td class="editable-cell" data-col-id="24" title="${address}">${address}</td>
+        <td class="history-col-maps" data-col-id="25" style="text-align: center; white-space: nowrap;">${mapUrlHtml}</td>
+        <td class="history-col-reason"><span class="badge-reason ${reasonBadgeClass}">${reason}</span></td>
         <td class="history-col-action" style="text-align: center; white-space: nowrap;">
           <div style="display: inline-flex; gap: 6px;">
             <button type="button" class="btn-action-restore" onclick="restoreHistoryItem('${entry.id}')" title="Khôi phục dòng này trở lại bảng dữ liệu chính">

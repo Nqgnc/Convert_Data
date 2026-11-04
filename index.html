@@ -521,6 +521,9 @@
             <button type="button" class="btn btn-outline-blue" id="btnCopyJson" onclick="copyTableToJson()" title="Sao chép toàn bộ dữ liệu bảng hiển thị hiện tại dưới dạng JSON" style="padding: 6px 14px; font-size: 0.82rem; font-weight: 600; display: inline-flex; align-items: center; gap: 6px;">
               <span>📋</span> Copy Json
             </button>
+            <button type="button" class="btn btn-outline-green" id="btnCopyData" onclick="copyTableData()" title="Sao chép toàn bộ dữ liệu 26 cột đang hiển thị trong bảng chính vào Clipboard (dán trực tiếp vào Excel)" style="padding: 6px 14px; font-size: 0.82rem; font-weight: 600; display: inline-flex; align-items: center; gap: 6px;">
+              <span>📋</span> Copy Dữ Liệu
+            </button>
             <button type="button" class="btn btn-subtle" id="btnResetSort" onclick="resetSortOrder()" style="display: none; padding: 6px 12px; font-size: 0.8rem;" title="Khôi phục thứ tự dữ liệu ban đầu">
               🔄 Thứ tự gốc
             </button>
@@ -1204,6 +1207,7 @@
   <script src="js/duplicates.js"></script>
   <script src="js/parser.js"></script>
   <script src="js/table.js"></script>
+  <script src="js/inline-edit.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>
