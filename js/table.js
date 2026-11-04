@@ -3,6 +3,38 @@
  * Hiển thị bảng 26 cột, phân trang, ghim cột, thống kê tổng quát, xem chi tiết hàng
  */
 
+// BULK SELECTION MANAGER CHO BẢNG CHÍNH
+let mainTableBulkManager = null;
+function initMainTableBulkManager() {
+  if (typeof BulkSelectionManager === 'undefined') return;
+  mainTableBulkManager = new BulkSelectionManager({
+    tableId: 'dataTable',
+    selectAllId: 'mainTableSelectAll',
+    rowCheckboxClass: 'main-row-cb',
+    buttonIds: ['btnMainTableBulkDelete'],
+    getVisibleIds: () => {
+      const totalRows = displayedDataset.length;
+      const currentLimit = (pageSize === 'all' || pageSize >= 999999) ? (totalRows || 1) : pageSize;
+      const totalPages = Math.max(1, Math.ceil(totalRows / currentLimit));
+      let p = currentPage;
+      if (p > totalPages) p = totalPages;
+      if (p < 1) p = 1;
+      const startIndex = (p - 1) * currentLimit;
+      const endIndex = Math.min(startIndex + currentLimit, totalRows);
+      return displayedDataset.slice(startIndex, endIndex).map(r => r.id);
+    },
+    getAllItemIds: () => (hotelDataset || []).map(r => r.id),
+    confirmTitle: 'Xác Nhận Xóa Nhà Cung Cấp Hàng Loạt',
+    confirmMessage: (count) => `Bạn có chắc chắn muốn xóa chủ động <strong style="color: var(--danger); font-size: 1.05rem;">${count}</strong> nhà cung cấp đã chọn khỏi bảng không?`,
+    confirmNote: '💡 <em>An toàn: Dữ liệu sau khi xóa sẽ được lưu vào <strong>📜 Lịch sử lọc</strong>, bạn luôn có thể khôi phục lại bất cứ lúc nào!</em>',
+    confirmBtnText: '🗑️ Xác nhận xóa',
+    btnLabelTemplate: (count) => `🗑️ Xóa đã chọn (${count})`,
+    onDelete: (selectedIds) => {
+      bulkDeleteMainTableRows(selectedIds);
+    }
+  });
+}
+
 // ========================================================
 // ĐIỀU HƯỚNG TAB & GHIM CỘT ĐẦU TIÊN (STICKY MODE)
 // ========================================================
@@ -174,7 +206,10 @@ function renderTable() {
 
   let headerHtml = `
     <tr>
-      <th class="col-stt" style="width: 65px; min-width: 65px; text-align: center;">STT</th>
+      <th class="col-checkbox" style="width: 44px; min-width: 44px; text-align: center;">
+        <input type="checkbox" id="mainTableSelectAll" title="Chọn / Bỏ chọn tất cả các dòng trên trang này" onchange="mainTableBulkManager && mainTableBulkManager.toggleSelectAll(this.checked)">
+      </th>
+      <th class="col-stt" style="width: 60px; min-width: 60px; text-align: center;">STT</th>
       <th class="col-hotel-name" style="width: 250px; min-width: 250px;">
         <span class="th-badge b-base">Cơ bản</span><br>
         Tên khách sạn
@@ -221,10 +256,20 @@ function renderTable() {
     const isPassiveProtected = !!row.isPassiveProtected;
     const hotelName = row.cells[0] || '(Chưa có tên)';
 
+    const isChecked = mainTableBulkManager ? mainTableBulkManager.isSelected(row.id) : false;
+
     let trClasses = [];
+    if (isChecked) trClasses.push('is-row-selected');
     if (isDup) trClasses.push('is-duplicate');
     if (isDupFirst) trClasses.push('is-duplicate-first');
     if (isPassiveProtected) trClasses.push('is-passive-protected');
+    if (row._isDashDup) {
+      trClasses.push('row-dash-group-member');
+      const prevRow = pageRows[idx - 1];
+      if (prevRow && prevRow._dashGroupNum !== row._dashGroupNum) {
+        trClasses.push('row-dash-group-start');
+      }
+    }
     if (isFormatWarned) {
       trClasses.push('is-format-warned');
     } else if (isDual) {
@@ -238,7 +283,12 @@ function renderTable() {
     // Status badge next to hotel name
     let statusBadge = '';
     if (isFormatWarned) {
-      statusBadge = `<span class="badge-warn-format" title="Sai loại hình: Tên không chứa từ khóa chuẩn (không đồng thời có số sao và số điện thoại)">⚠️ Sai format</span>`;
+      const isDash = row.formatWarnReason && (row.formatWarnReason.includes('dấu') || row.formatWarnReason.includes('-'));
+      const formatWarnClass = isDash ? 'badge-warn-format-dash' : 'badge-warn-format';
+      const formatWarnTitle = row.formatWarnReason
+        ? `Cảnh báo format: ${escapeHtml(row.formatWarnReason)}`
+        : 'Sai loại hình: Tên không chứa từ khóa chuẩn hoặc chứa dấu (-) (không đồng thời có số sao và số điện thoại)';
+      statusBadge = `<span class="${formatWarnClass}" title="${formatWarnTitle}">⚠️ ${escapeHtml(row.formatWarnReason || 'Sai format')}</span>`;
     } else if (isDual) {
       statusBadge = `<span class="badge-dual-shield-warn" title="Được bảo vệ bởi: '${escapeHtml(row.matchedProtectKw)}' (Dính cảnh báo: ${escapeHtml(row.matchedWarnKw)} - Ưu tiên bảo vệ, tuyệt đối không bị xóa)">🛡️⚠️ Bảo vệ</span>`;
     } else if (isProtected) {
@@ -272,7 +322,12 @@ function renderTable() {
     // Cảnh báo sai format ở ô STT
     let formatSttWarning = '';
     if (isFormatWarned) {
-      formatSttWarning = `<span class="stt-format-warning" title="Sai loại hình: Tên không chứa từ khóa chuẩn (không đồng thời có số sao và số điện thoại)">⚠️ Sai format</span>`;
+      const isDash = row.formatWarnReason && (row.formatWarnReason.includes('dấu') || row.formatWarnReason.includes('-'));
+      const formatSttClass = isDash ? 'stt-format-warning-dash' : 'stt-format-warning';
+      const formatWarnTitle = row.formatWarnReason
+        ? `Cảnh báo format: ${escapeHtml(row.formatWarnReason)}`
+        : 'Sai loại hình: Tên không chứa từ khóa chuẩn hoặc chứa dấu (-) (không đồng thời có số sao và số điện thoại)';
+      formatSttWarning = `<span class="${formatSttClass}" title="${formatWarnTitle}">⚠️ ${escapeHtml(row.formatWarnReason || 'Sai format')}</span>`;
     }
 
     // Nhãn trùng lặp đằng sau Tên nhà cung cấp
@@ -285,8 +340,22 @@ function renderTable() {
       nameDupTag = ` <span class="badge-dup-orig-tag" title="Tên cơ sở gốc đầu tiên tại STT #${displayStt}">[Gốc #${displayStt}]</span>`;
     }
 
+    // Nhãn gom nhóm Dấu (-)
+    let dashGroupTag = '';
+    if (row._isDashDup && row._dashGroupNum) {
+      dashGroupTag = `<span class="badge-dash-group" title="Cơ sở thuộc nhóm trùng tên #${row._dashGroupNum}">[Nhóm ${row._dashGroupNum}]</span>`;
+      if (row._dashRoomSuffix) {
+        dashGroupTag += `<span class="badge-room-suffix" title="Hạng phòng nhận diện được">🏷️ ${escapeHtml(row._dashRoomSuffix)}</span>`;
+      } else {
+        dashGroupTag += `<span class="badge-room-suffix badge-room-base" title="Cơ sở gốc">⭐ Gốc</span>`;
+      }
+    }
+
     let rowHtml = `
       <tr class="${trClasses.join(' ')}">
+        <td class="col-checkbox" style="text-align: center;">
+          <input type="checkbox" class="main-row-cb" data-id="${row.id}" ${isChecked ? 'checked' : ''} onchange="mainTableBulkManager && mainTableBulkManager.toggleRow('${row.id}', this.checked)">
+        </td>
         <td class="col-stt" style="text-align: center; font-weight: 700; color: var(--text-muted);">
           <div class="stt-cell-content">
             ${sttShieldHtml}
@@ -295,9 +364,11 @@ function renderTable() {
             ${formatSttWarning}
           </div>
         </td>
+
         <td class="col-hotel-name">
           <div class="hotel-name-cell" title="${escapeHtml(hotelName)}">
             <span>🏨</span>
+            ${dashGroupTag}
             <span style="overflow: hidden; text-overflow: ellipsis;">${escapeHtml(hotelName)}</span>
             ${nameDupTag}
             ${statusBadge}
@@ -349,14 +420,14 @@ function renderTable() {
       } else if (colDef.type === 'ai-c') {
         rowHtml += `<td><span class="cell-ai-chk">✨ ${escapeHtml(val)}</span></td>`;
       } else if (colDef.type === 'url' && val.startsWith('http')) {
-        rowHtml += `<td><a class="cell-link" href="${escapeHtml(val)}" target="_blank" rel="noreferrer">📍 Mở Maps</a></td>`;
+        rowHtml += `<td class="col-maps"><a class="cell-link" href="${escapeHtml(val)}" target="_blank" rel="noreferrer">📍 Mở Maps</a></td>`;
       } else {
         rowHtml += `<td><div class="cell-text-truncated" title="${escapeHtml(val)}">${escapeHtml(val)}</div></td>`;
       }
     }
 
     rowHtml += `
-      <td style="text-align: center; white-space: nowrap;">
+      <td class="col-action" style="text-align: center; white-space: nowrap;">
         <div style="display: inline-flex; align-items: center; justify-content: center; gap: 6px;">
           <button type="button" class="btn-view-row" onclick="openRowDetail(${row.id})" title="Xem đầy đủ 26 trường">
             👁️ Xem
@@ -412,6 +483,10 @@ function renderTable() {
 
   const btnLastPage = document.getElementById('btnLastPage');
   if (btnLastPage) btnLastPage.disabled = currentPage >= totalPages;
+
+  // Đồng bộ trạng thái chọn hàng loạt & nút Xóa đã chọn trên bảng chính
+  if (!mainTableBulkManager) initMainTableBulkManager();
+  if (mainTableBulkManager) mainTableBulkManager.syncUI();
 }
 
 function changePage(delta) {
@@ -624,6 +699,59 @@ function executeDeleteSingleRow() {
 }
 
 // ========================================================
+// XÓA HÀNG LOẠT TRÊN BẢNG CHÍNH (BULK DELETE MAIN TABLE)
+// ========================================================
+function bulkDeleteMainTableRows(selectedIds) {
+  if (!selectedIds || selectedIds.length === 0) return;
+  const set = new Set(selectedIds.map(String));
+
+  const itemsToDelete = [];
+  hotelDataset = hotelDataset.filter(item => {
+    if (set.has(String(item.id))) {
+      itemsToDelete.push(item);
+      return false;
+    }
+    return true;
+  });
+
+  if (itemsToDelete.length > 0 && typeof filterHistoryList !== 'undefined') {
+    const timestamp = new Date().toLocaleTimeString('vi-VN');
+    itemsToDelete.forEach(targetItem => {
+      const isPassive = !!targetItem.isPassiveProtected;
+      const isSmart = !!(targetItem.isSmartProtected || targetItem.isSmartDual);
+      const isShielded = isPassive || isSmart;
+      const historyReason = isShielded
+        ? `Xóa chủ động hàng loạt (Có khiên 🛡️: ${isPassive ? 'Thụ động' : 'Từ khóa'})`
+        : 'Xóa chủ động hàng loạt';
+
+      filterHistoryList.push({
+        id: 'hist_' + Date.now() + '_' + Math.random().toString(36).substr(2, 7),
+        item: JSON.parse(JSON.stringify(targetItem)),
+        sourceType: 'table',
+        reason: historyReason,
+        timestamp: timestamp
+      });
+    });
+  }
+
+  if (typeof lastRenderedDropdownTab !== 'undefined') {
+    lastRenderedDropdownTab = null;
+  }
+
+  // Đánh giá lại toàn bộ và cập nhật giao diện
+  if (typeof analyzeAndCheckDuplicates === 'function') analyzeAndCheckDuplicates();
+  if (typeof evaluatePassiveProtectionOnDataset === 'function') evaluatePassiveProtectionOnDataset();
+  if (typeof evaluateSmartFiltersOnDataset === 'function') evaluateSmartFiltersOnDataset();
+  if (typeof populateDropdownFilters === 'function') populateDropdownFilters();
+  if (typeof applyFilters === 'function') applyFilters();
+  if (typeof updateGeneralStats === 'function') updateGeneralStats();
+  if (typeof updateDupUIStats === 'function') updateDupUIStats();
+  if (typeof updateFilterHistoryButtons === 'function') updateFilterHistoryButtons();
+
+  showToast(`Đã xóa thành công ${itemsToDelete.length} cơ sở đã chọn (đã lưu vào Lịch sử lọc)!`, 'success');
+}
+
+// ========================================================
 // XÓA TRẮNG DỮ LIỆU HIỆN TẠI
 // ========================================================
 
@@ -638,6 +766,7 @@ function clearCurrentData() {
     dupStats = { total: 0, name: 0, phone: 0, email: 0 };
     formatCheckPerformed = false;
     formatWarnedCount = 0;
+    if (mainTableBulkManager) mainTableBulkManager.clearSelection();
     if (typeof switchActiveWarningType === 'function') switchActiveWarningType('none');
     document.getElementById('fileInput').value = '';
     updateCurrentFileNameDisplay('');
@@ -650,5 +779,10 @@ function clearCurrentData() {
     updateDupUIStats();
     showToast('Đã xóa dữ liệu trên bảng.', 'info');
   }
+}
+
+// Khởi tạo Bulk Manager cho bảng chính
+if (typeof window !== 'undefined') {
+  initMainTableBulkManager();
 }
 

@@ -8,6 +8,7 @@ let displayedDataset = [];
 let currentFileName = '';
 let currentFilter = 'all';
 let searchQuery = '';
+let currentMainSearchColumn = 'all';
 let filterStaffVal = '';
 let filterCategoryVal = '';
 let selectedProvinces = new Set();
@@ -76,3 +77,10 @@ let formatWarnedCount = 0;
 let activeWarningType = 'none';
 
 
+
+// FORMAT REASON FILTER & DASH DUPLICATE CHECK STATE
+let formatActiveReasonFilter = null; // null | 'dash' | 'type'
+let dashDupsChecked = false;
+let dashDupsGroups = [];
+let historyDashDupsChecked = false;
+let historyDashDupsGroups = [];

@@ -194,9 +194,6 @@
             <button type="button" class="btn btn-danger" id="btnOpenDupDeleteModal" onclick="openDupDeleteModal()">
               🗑️ Xóa dữ liệu
             </button>
-            <button type="button" class="btn btn-subtle" id="btnRestoreOriginal" onclick="restoreOriginalData()">
-              🔄 Đưa dữ liệu về ban đầu
-            </button>
             <button type="button" class="btn btn-subtle" id="btnHistoryDup" onclick="openFilterHistoryModal('dup')" disabled title="Chưa có dữ liệu bị xóa từ Khối trùng lặp" style="opacity: 0.45; cursor: not-allowed;">
               📜 Lịch sử lọc
             </button>
@@ -346,9 +343,6 @@
             <button type="button" class="btn btn-danger" id="btnDeleteFormatInvalid" onclick="deleteFormatInvalidRows()" disabled style="opacity: 0.5; cursor: not-allowed;" title="Chưa có cơ sở nào bị cảnh báo sai loại hình">
               🗑️ Xóa tên không phù hợp (<span id="deleteFormatCount">0</span>)
             </button>
-            <button type="button" class="btn btn-subtle" id="btnRestoreFormatOriginal" onclick="restoreFormatOriginalData()" title="Khôi phục lại toàn bộ dữ liệu ban đầu trước khi lọc">
-              🔄 Đưa dữ liệu về ban đầu
-            </button>
             <button type="button" class="btn btn-subtle" id="btnHistoryFormat" onclick="openFilterHistoryModal('format')" disabled title="Chưa có dữ liệu bị xóa từ Bộ lọc format" style="opacity: 0.45; cursor: not-allowed;">
               📜 Lịch sử lọc
             </button>
@@ -361,6 +355,8 @@
             <span class="badge-format-stat">Tổng kiểm tra: <strong id="formatStatTotal">0</strong></span>
             <span class="badge-format-valid">✅ Hợp lệ / An toàn: <strong id="formatStatValid">0</strong></span>
             <span class="badge-format-warn">⚠️ Sai format (Cảnh báo): <strong id="formatStatWarned">0</strong></span>
+            <button type="button" class="badge-format-warn badge-format-stat-dash btn-format-reason-pill" id="formatStatDashBadge" style="display: none;" onclick="toggleFormatReasonFilter('dash')" title="Nhấp để lọc bảng chỉ xem các cơ sở có tên chứa dấu (-)">➖ Dấu (-): <strong id="formatStatDash">0</strong></button>
+            <button type="button" class="badge-format-warn badge-format-stat-type btn-format-reason-pill" id="formatStatTypeBadge" style="display: none;" onclick="toggleFormatReasonFilter('type')" title="Nhấp để lọc bảng chỉ xem các cơ sở sai loại hình">🏷️ Sai loại hình: <strong id="formatStatType">0</strong></button>
           </div>
 
           <div style="display: flex; gap: 8px; flex-wrap: wrap;">
@@ -371,6 +367,25 @@
               📞 Chuẩn hóa SĐT
             </button>
           </div>
+        </div>
+
+        <!-- THANH CÔNG CỤ XỬ LÝ RIÊNG CHO BẢNG NGUYÊN NHÂN DẤU GẠCH (-) -->
+        <div class="format-dash-tools" id="formatDashTools" style="display: none;">
+          <div class="format-dash-tools-left">
+            <span class="format-dash-badge-indicator">➖ Đang lọc: <strong>Bảng nguyên nhân Tên chứa dấu (-)</strong></span>
+            <button type="button" class="btn btn-primary btn-dash-check" id="btnCheckDashDuplicates" onclick="runDashDuplicatesCheck()" title="Kiểm tra, gom nhóm và lọc các cơ sở trùng tên có chứa hạng phòng sau dấu gạch (-)">
+              🔍 Kiểm tra trùng lặp
+            </button>
+            <button type="button" class="btn btn-subtle" id="btnRestoreDashBeforeCheck" onclick="restoreDashBeforeCheck()" style="display: none; padding: 5px 12px; font-size: 0.8rem;" title="Khôi phục lại toàn bộ danh sách cơ sở chứa dấu (-) ban đầu trước khi kiểm tra trùng lặp">
+              🔄 Khôi phục lúc chưa kiểm tra
+            </button>
+            <span class="badge-dash-dup-stat" id="dashDupStatBadge" style="display: none;">
+              ⚡ Phát hiện: <strong id="dashDupCountText">0</strong> cơ sở trùng (<strong id="dashDupGroupCountText">0</strong> nhóm)
+            </span>
+          </div>
+          <button type="button" class="btn-tiny btn-tiny-muted" onclick="toggleFormatReasonFilter('all')" title="Quay lại xem toàn bộ bảng">
+            ✕ Bỏ lọc bảng này
+          </button>
         </div>
       </div>
 
@@ -384,9 +399,48 @@
             <span class="file-badge-name" id="currentFileNameText">Chưa nạp tệp</span>
           </div>
 
-          <div class="search-input-wrapper">
-            <span>🔍</span>
+          <div class="search-input-wrapper" id="mainSearchWrapper" title="Tìm theo cột chỉ định hoặc tất cả">
+            <span class="search-input-icon">🔍</span>
             <input type="text" id="searchInput" placeholder="Tìm theo Tên khách sạn, Phone, Email, NV gọi..." oninput="handleSearch()">
+            
+            <!-- NÚT GẮN LIỀN VỚI MŨI TÊN ĐI XUỐNG CHỌN CỘT MỤC TIÊU TÌM KIẾM CHO BẢNG CHÍNH -->
+            <div class="main-search-col-selector" id="mainSearchColSelector">
+              <button type="button" class="main-search-col-btn" id="mainSearchColBtn" onclick="toggleMainSearchColDropdown(event)" title="Nhấn để chọn cột mục tiêu tìm kiếm">
+                <span id="mainSearchColLabel">Tất cả cột</span>
+                <span class="main-search-col-arrow">▾</span>
+              </button>
+              
+              <div class="main-search-col-menu" id="mainSearchColMenu" style="display: none;" onclick="event.stopPropagation()">
+                <div class="main-search-col-header">Cột mục tiêu</div>
+                <button type="button" class="main-search-col-option active" data-col="all" onclick="selectMainSearchCol('all', 'Tất cả cột')">
+                  <span class="col-opt-icon">📋</span> Tất cả cột
+                </button>
+                <button type="button" class="main-search-col-option" data-col="name" onclick="selectMainSearchCol('name', 'Tên khách sạn')">
+                  <span class="col-opt-icon">🏨</span> Tên khách sạn
+                </button>
+                <button type="button" class="main-search-col-option" data-col="email" onclick="selectMainSearchCol('email', 'Email')">
+                  <span class="col-opt-icon">✉️</span> Email
+                </button>
+                <button type="button" class="main-search-col-option" data-col="phone" onclick="selectMainSearchCol('phone', 'Phone')">
+                  <span class="col-opt-icon">📞</span> Phone
+                </button>
+                <button type="button" class="main-search-col-option" data-col="category" onclick="selectMainSearchCol('category', 'CategoryName')">
+                  <span class="col-opt-icon">🏷️</span> CategoryName
+                </button>
+                <button type="button" class="main-search-col-option" data-col="notes" onclick="selectMainSearchCol('notes', 'Ghi Chú')">
+                  <span class="col-opt-icon">📝</span> Ghi Chú
+                </button>
+                <button type="button" class="main-search-col-option" data-col="mail_mark" onclick="selectMainSearchCol('mail_mark', 'email')">
+                  <span class="col-opt-icon">📧</span> email
+                </button>
+                <button type="button" class="main-search-col-option" data-col="address" onclick="selectMainSearchCol('address', 'Địa chỉ')">
+                  <span class="col-opt-icon">📍</span> Địa chỉ
+                </button>
+                <button type="button" class="main-search-col-option" data-col="url" onclick="selectMainSearchCol('url', 'Url')">
+                  <span class="col-opt-icon">🔗</span> Url
+                </button>
+              </div>
+            </div>
           </div>
         </div>
 
@@ -451,6 +505,9 @@
 
           <!-- NÚT COPY JSON & SẮP XẾP ƯU TIÊN (GÓC DƯỚI BÊN PHẢI) -->
           <div class="sort-priority-wrapper">
+            <button type="button" class="btn btn-danger" id="btnMainTableBulkDelete" style="display: none; padding: 6px 14px; font-size: 0.82rem; font-weight: 700; align-items: center; gap: 6px;" onclick="mainTableBulkManager.promptDelete()" title="Xóa các bản ghi đã chọn khỏi bảng">
+              🗑️ Xóa đã chọn (0)
+            </button>
             <button type="button" class="btn btn-outline-blue" id="btnCopyJson" onclick="copyTableToJson()" title="Sao chép toàn bộ dữ liệu bảng hiển thị hiện tại dưới dạng JSON" style="padding: 6px 14px; font-size: 0.82rem; font-weight: 600; display: inline-flex; align-items: center; gap: 6px;">
               <span>📋</span> Copy Json
             </button>
@@ -735,7 +792,7 @@
 
       <div class="modal-body" style="padding: 18px 22px; display: flex; flex-direction: column; gap: 14px;">
         <div style="font-size: 0.88rem; color: var(--text-main); line-height: 1.5;">
-          Điền các từ khóa của các khách sạn hợp lệ. Bất kỳ khách sạn nào <strong>nằm ngoài nguyên tắc an toàn (không đồng thời có số sao và số điện thoại)</strong> mà trong tên <strong>không bao gồm</strong> những từ khóa này sẽ bị cảnh báo loại bỏ.
+          Điền các từ khóa của các khách sạn hợp lệ. Bất kỳ khách sạn nào <strong>nằm ngoài nguyên tắc an toàn (không đồng thời có số sao và số điện thoại)</strong> mà trong tên <strong>không bao gồm</strong> những từ khóa này hoặc <strong>chứa ký tự gạch nối (-)</strong> sẽ tự động bị cảnh báo để lọc vào lịch sử.
         </div>
 
         <div style="background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: var(--radius-sm); padding: 10px 14px; font-size: 0.82rem; color: #166534; line-height: 1.5;">
@@ -844,9 +901,45 @@
         </div>
 
         <div class="history-toolbar-actions">
-          <div class="history-search-wrapper" title="Tìm theo Tên khách sạn, email, Phone, Category, Address, Nguyên nhân...">
+          <div class="history-search-wrapper" id="historySearchWrapper" title="Tìm theo cột chỉ định hoặc tất cả">
             <span class="history-search-icon">🔍</span>
-            <input type="text" id="historySearchInput" class="history-search-input" placeholder="Tìm theo Tên KS, Email, Phone..." oninput="renderFilterHistoryTable()">
+            <input type="text" id="historySearchInput" class="history-search-input" placeholder="Tìm kiếm trong lịch sử..." oninput="renderFilterHistoryTable()">
+            
+            <!-- NÚT GẮN LIỀN VỚI MŨI TÊN ĐI XUỐNG CHỌN CỘT MỤC TIÊU TÌM KIẾM -->
+            <div class="history-search-col-selector" id="historySearchColSelector">
+              <button type="button" class="history-search-col-btn" id="historySearchColBtn" onclick="toggleHistorySearchColDropdown(event)" title="Nhấn để chọn cột mục tiêu tìm kiếm">
+                <span id="historySearchColLabel">Tất cả cột</span>
+                <span class="history-search-col-arrow">▾</span>
+              </button>
+              
+              <div class="history-search-col-menu" id="historySearchColMenu" style="display: none;" onclick="event.stopPropagation()">
+                <div class="history-search-col-header">Cột mục tiêu</div>
+                <button type="button" class="history-search-col-option active" data-col="all" onclick="selectHistorySearchCol('all', 'Tất cả cột')">
+                  <span class="col-opt-icon">🌐</span> Tất cả cột
+                </button>
+                <button type="button" class="history-search-col-option" data-col="name" onclick="selectHistorySearchCol('name', 'Tên khách sạn')">
+                  <span class="col-opt-icon">🏨</span> Tên khách sạn
+                </button>
+                <button type="button" class="history-search-col-option" data-col="email" onclick="selectHistorySearchCol('email', 'Email')">
+                  <span class="col-opt-icon">✉️</span> Email
+                </button>
+                <button type="button" class="history-search-col-option" data-col="phone" onclick="selectHistorySearchCol('phone', 'Phone')">
+                  <span class="col-opt-icon">📞</span> Phone
+                </button>
+                <button type="button" class="history-search-col-option" data-col="category" onclick="selectHistorySearchCol('category', 'CategoryName')">
+                  <span class="col-opt-icon">🏷️</span> CategoryName
+                </button>
+                <button type="button" class="history-search-col-option" data-col="address" onclick="selectHistorySearchCol('address', 'Address')">
+                  <span class="col-opt-icon">📍</span> Address
+                </button>
+                <button type="button" class="history-search-col-option" data-col="maps" onclick="selectHistorySearchCol('maps', 'Maps Url')">
+                  <span class="col-opt-icon">🗺️</span> Maps Url
+                </button>
+                <button type="button" class="history-search-col-option" data-col="reason" onclick="selectHistorySearchCol('reason', 'Nguyên nhân')">
+                  <span class="col-opt-icon">⚠️</span> Nguyên nhân
+                </button>
+              </div>
+            </div>
           </div>
 
           <!-- NÚT CHỌN TỔNG HỢP NGUYÊN NHÂN (LIST + ĐẾM) -->
@@ -877,6 +970,21 @@
             </div>
           </div>
 
+          <!-- NÚT KIỂM TRA TRÙNG LẶP TRONG BẢNG NGUYÊN NHÂN DẤU GẠCH (-) Ở LỊCH SỬ LỌC -->
+          <button type="button" class="btn btn-primary btn-dash-check" id="btnHistoryCheckDashDups" onclick="runHistoryDashDuplicatesCheck()" style="display: none; padding: 6px 12px; font-size: 0.8rem; font-weight: 700; background: #ea580c; border-color: #ea580c;" title="Kiểm tra gom nhóm trùng tên có chứa hạng phòng sau dấu gạch (-)">
+            🔍 Kiểm tra trùng lặp
+          </button>
+          <button type="button" class="btn btn-subtle" id="btnHistoryRestoreDashBeforeCheck" onclick="restoreHistoryDashBeforeCheck()" style="display: none; padding: 6px 12px; font-size: 0.8rem;" title="Khôi phục lại danh sách lúc chưa kiểm tra trùng lặp">
+            🔄 Khôi phục lúc chưa kiểm tra
+          </button>
+
+          <button type="button" class="btn btn-outline-blue btn-history-bulk-restore" id="btnHistoryBulkRestoreToolbar" style="display: none; padding: 6px 12px; font-size: 0.8rem; font-weight: 700; align-items: center; gap: 6px;" onclick="bulkRestoreHistorySelected()" title="Khôi phục các bản ghi đã tích chọn trở lại bảng chính">
+            ↩️ Khôi phục đã chọn (0)
+          </button>
+          <button type="button" class="btn btn-danger" id="btnHistoryBulkDeleteToolbar" style="display: none; padding: 6px 12px; font-size: 0.8rem; font-weight: 700; align-items: center; gap: 6px;" onclick="historyBulkManager.promptDelete()" title="Xóa bỏ vĩnh viễn các bản ghi đã tích chọn">
+            🗑️ Xóa đã chọn (0)
+          </button>
+
           <button type="button" class="btn btn-subtle btn-history-sticky" id="historyStickyToggleBtn" onclick="toggleHistoryStickyMode()" title="Bật / Tắt cố định cột Tên khách sạn khi cuộn ngang">
             📌 Cố định tên: <strong style="color: #10b981;">BẬT</strong>
           </button>
@@ -889,6 +997,9 @@
           <table class="history-table" id="historyTable">
             <thead>
               <tr>
+                <th class="history-col-checkbox" id="historyThCheckbox" style="width: 44px; min-width: 44px; max-width: 44px; text-align: center;">
+                  <input type="checkbox" id="historySelectAll" title="Chọn / Bỏ chọn tất cả các dòng đang hiển thị" onchange="historyBulkManager.toggleSelectAll(this.checked)">
+                </th>
                 <th class="history-col-name" style="width: 250px; min-width: 250px; max-width: 250px;" id="historyThHotelName">
                   <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px;">
                     <span>Tên khách sạn</span>
@@ -919,8 +1030,14 @@
 
       <!-- FOOTER THAO TÁC HÀNG LOẠT -->
       <div class="modal-footer" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
-        <div style="font-size: 0.84rem; color: var(--text-muted);">
-          Đang hiển thị: <strong id="historyShowingCount" style="color: var(--accent);">0</strong> mục
+        <div style="font-size: 0.84rem; color: var(--text-muted); display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
+          <span>Đang hiển thị: <strong id="historyShowingCount" style="color: var(--accent);">0</strong> mục</span>
+          <button type="button" class="btn btn-outline-blue btn-history-bulk-restore" id="btnHistoryBulkRestore" style="display: none; padding: 5px 12px; font-size: 0.82rem; font-weight: 700; align-items: center; gap: 6px;" onclick="bulkRestoreHistorySelected()" title="Khôi phục các bản ghi đã tích chọn trở lại bảng chính">
+            ↩️ Khôi phục đã chọn (0)
+          </button>
+          <button type="button" class="btn btn-danger" id="btnHistoryBulkDelete" style="display: none; padding: 5px 12px; font-size: 0.82rem; font-weight: 700; align-items: center; gap: 6px;" onclick="historyBulkManager.promptDelete()" title="Xóa bỏ vĩnh viễn các bản ghi đã tích chọn khỏi lịch sử">
+            🗑️ Xóa đã chọn (0)
+          </button>
         </div>
         <div style="display: flex; gap: 8px; flex-wrap: wrap;">
           <button type="button" class="btn btn-outline-blue" id="btnHistoryRestoreAll" onclick="restoreAllHistoryItems()" title="Khôi phục toàn bộ các dòng đang hiển thị trở lại bảng chính">
@@ -1008,6 +1125,36 @@
     </div>
   </div>
 
+  <!-- MODAL XÁC NHẬN XÓA HÀNG LOẠT (BULK DELETE CONFIRM MODAL) -->
+  <div class="modal-backdrop" id="bulkDeleteConfirmModal">
+    <div class="modal-dialog" style="max-width: 520px;">
+      <div class="modal-header" style="border-bottom: 1px solid var(--border-color);">
+        <div class="modal-title" style="display: flex; align-items: center; gap: 8px; color: var(--danger);">
+          <span>🗑️</span>
+          <span id="bulkDeleteModalTitle">Xác Nhận Xóa Dữ Liệu Đã Chọn</span>
+        </div>
+        <button class="close-btn" onclick="closeBulkDeleteModal()">✕</button>
+      </div>
+
+      <div class="modal-body" style="padding: 18px 22px; display: flex; flex-direction: column; gap: 14px;">
+        <div style="font-size: 0.92rem; color: var(--text-main); line-height: 1.5;" id="bulkDeleteModalMessage">
+          Bạn có chắc chắn muốn xóa các bản ghi đã chọn?
+        </div>
+
+        <div id="bulkDeleteModalExtraNote" style="background: var(--bg-card-subtle); border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 10px 14px; font-size: 0.82rem; color: var(--text-muted); line-height: 1.45;">
+          <!-- Ghi chú động do BulkSelectionManager thiết lập -->
+        </div>
+      </div>
+
+      <div class="modal-footer" style="display: flex; justify-content: flex-end; gap: 8px;">
+        <button type="button" class="btn btn-subtle" onclick="closeBulkDeleteModal()">Hủy bỏ</button>
+        <button type="button" class="btn btn-danger" id="btnConfirmBulkDeleteExecute">
+          🗑️ Xác nhận xóa
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- TOAST CONTAINER -->
   <div class="toast-container" id="toastContainer"></div>
 
@@ -1016,6 +1163,7 @@
   <script src="js/constants.js"></script>
   <script src="js/state.js"></script>
   <script src="js/utils.js"></script>
+  <script src="js/bulk-select.js"></script>
   <script src="js/sample-data.js"></script>
   <script src="js/db.js"></script>
   <script src="js/history.js"></script>
