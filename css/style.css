@@ -3506,3 +3506,134 @@ tbody tr.row-dash-group-member td {
 [data-theme="dark"] tbody tr.row-dash-group-member td {
   background-color: #210d04 !important;
 }
+
+
+/* ========================================================
+   CUSTOM TOGGLE SWITCH (NÚT GẠT BẬT/TẮT LỌC DẤU (-))
+   ======================================================== */
+.toggle-switch-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  padding: 5px 10px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-main);
+  cursor: pointer;
+  user-select: none;
+  transition: all 0.2s ease;
+}
+
+.toggle-switch-badge:hover {
+  border-color: var(--primary);
+  background: var(--bg-card-subtle);
+}
+
+.toggle-switch-badge .toggle-switch-icon {
+  font-size: 0.85rem;
+}
+
+.toggle-switch-badge .toggle-switch-title {
+  color: var(--text-main);
+}
+
+.toggle-switch-badge .toggle-switch-state {
+  font-size: 0.78rem;
+  font-weight: 800;
+  min-width: 26px;
+  text-align: center;
+}
+
+/* Custom switch slider */
+.custom-switch {
+  position: relative;
+  display: inline-block;
+  width: 34px;
+  height: 18px;
+  flex-shrink: 0;
+}
+
+.custom-switch input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+  position: absolute;
+}
+
+.custom-switch .slider {
+  position: absolute;
+  cursor: pointer;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-color: #cbd5e1;
+  transition: 0.25s ease;
+  border-radius: 20px;
+}
+
+.custom-switch .slider:before {
+  position: absolute;
+  content: "";
+  height: 14px;
+  width: 14px;
+  left: 2px;
+  bottom: 2px;
+  background-color: white;
+  transition: 0.25s ease;
+  border-radius: 50%;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+}
+
+.custom-switch input:checked + .slider {
+  background-color: #2563eb;
+}
+
+.custom-switch input:checked + .slider:before {
+  transform: translateX(16px);
+}
+
+[data-theme="dark"] .custom-switch .slider {
+  background-color: #475569;
+}
+
+[data-theme="dark"] .custom-switch input:checked + .slider {
+  background-color: #3b82f6;
+}
+
+/* Modal row for dash toggle */
+.modal-format-dash-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  background: var(--bg-card-subtle);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  padding: 11px 14px;
+}
+
+.modal-format-dash-info {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  flex: 1;
+}
+
+.modal-format-dash-title {
+  font-weight: 700;
+  font-size: 0.88rem;
+  color: var(--text-main);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.modal-format-dash-desc {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  line-height: 1.45;
+}

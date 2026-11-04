@@ -337,6 +337,16 @@
           </div>
 
           <div class="format-filter-actions">
+            <!-- NÚT GẠT BẬT TẮT LỌC DẤU (-) -->
+            <label class="toggle-switch-badge" id="formatDashToggleBadge" title="Bật/Tắt kiểm tra ký tự gạch nối (-) khi kiểm tra tên chuẩn">
+              <span class="toggle-switch-icon">➖</span>
+              <span class="toggle-switch-title">Lọc dấu (-)</span>
+              <span class="custom-switch">
+                <input type="checkbox" id="toggleFormatDash" checked onchange="toggleFormatDashSetting(this.checked)">
+                <span class="slider round"></span>
+              </span>
+              <strong class="toggle-switch-state" id="toggleFormatDashText">BẬT</strong>
+            </label>
             <button type="button" class="btn btn-primary" id="btnCheckFormatName" onclick="openFormatKeywordsModal()" title="Cài đặt từ khóa và kiểm tra các tên cơ sở không có số sao và không có SĐT">
               🔍 Kiểm tra tên chuẩn
             </button>
@@ -797,6 +807,29 @@
 
         <div style="background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: var(--radius-sm); padding: 10px 14px; font-size: 0.82rem; color: #166534; line-height: 1.5;">
           🛡️ <strong>Nguyên tắc an toàn:</strong> Toàn bộ cơ sở có số sao (1-5 sao tại CategoryName) và có số điện thoại sẽ <strong>luôn được bảo toàn nguyên vẹn</strong>, không bao giờ bị ảnh hưởng bởi bộ lọc này.
+        </div>
+
+        <div id="formatCheckScopeNotice" style="background: #eff6ff; border: 1px solid #bfdbfe; border-radius: var(--radius-sm); padding: 10px 14px; font-size: 0.82rem; color: #1e40af; line-height: 1.5; display: flex; align-items: center; gap: 8px;">
+          📍 <strong>Phạm vi kiểm tra:</strong> Chỉ kiểm tra trên <strong>Bảng làm việc hiện tại</strong>. Dữ liệu bảng ẩn do lọc địa chỉ hoặc bộ lọc khác sẽ không bị ảnh hưởng.
+        </div>
+
+        <!-- NÚT GẠT BẬT TẮT DẤU (-) TRONG MODAL -->
+        <div class="modal-format-dash-row">
+          <div class="modal-format-dash-info">
+            <div class="modal-format-dash-title">
+              <span>➖</span> Kiểm tra ký tự gạch nối (-)
+            </div>
+            <div class="modal-format-dash-desc">
+              Tự động phát hiện và cảnh báo các cơ sở dính kèm hạng phòng/cơ sở phụ sau dấu gạch nối (-) (ví dụ: "Khách sạn A - Phòng VIP"). Nếu tắt, tên có dấu (-) chứa từ khóa chuẩn vẫn được coi là hợp lệ.
+            </div>
+          </div>
+          <label class="toggle-switch-badge" title="Bật/Tắt kiểm tra ký tự gạch nối (-)">
+            <span class="custom-switch">
+              <input type="checkbox" id="modalToggleFormatDash" checked onchange="toggleFormatDashSetting(this.checked)">
+              <span class="slider round"></span>
+            </span>
+            <strong class="toggle-switch-state" id="modalToggleFormatDashText">BẬT</strong>
+          </label>
         </div>
 
         <div class="form-group" style="margin-bottom: 0;">

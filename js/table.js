@@ -766,6 +766,7 @@ function clearCurrentData() {
     dupStats = { total: 0, name: 0, phone: 0, email: 0 };
     formatCheckPerformed = false;
     formatWarnedCount = 0;
+    formatTotalChecked = 0;
     if (mainTableBulkManager) mainTableBulkManager.clearSelection();
     if (typeof switchActiveWarningType === 'function') switchActiveWarningType('none');
     document.getElementById('fileInput').value = '';
