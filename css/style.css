@@ -3667,8 +3667,12 @@ tbody tr.row-dash-group-member td {
    ======================================================== */
 .editable-cell {
   position: relative;
-  cursor: cell;
   transition: background-color 0.15s ease, outline 0.15s ease;
+}
+
+.editable-cell:hover,
+.editable-cell:hover * {
+  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22' viewBox='0 0 24 24' fill='%232563eb' stroke='%23ffffff' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z'/%3E%3Cpath d='m15 5 4 4'/%3E%3C/svg%3E") 2 20, pointer !important;
 }
 
 .editable-cell:hover {
@@ -3677,9 +3681,19 @@ tbody tr.row-dash-group-member td {
   background-color: rgba(37, 99, 235, 0.05) !important;
 }
 
+[data-theme="dark"] .editable-cell:hover,
+[data-theme="dark"] .editable-cell:hover * {
+  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22' viewBox='0 0 24 24' fill='%2360a5fa' stroke='%230f172a' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z'/%3E%3Cpath d='m15 5 4 4'/%3E%3C/svg%3E") 2 20, pointer !important;
+}
+
 [data-theme="dark"] .editable-cell:hover {
   outline-color: #60a5fa;
   background-color: rgba(96, 165, 250, 0.1) !important;
+}
+
+.editable-cell.is-editing,
+.editable-cell.is-editing * {
+  cursor: text !important;
 }
 
 .editable-cell.is-editing {

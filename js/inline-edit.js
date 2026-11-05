@@ -23,9 +23,9 @@ function cancelActiveInlineEditor() {
 }
 
 /**
- * XỬ LÝ DOUBLE CLICK TRÊN BẢNG CHÍNH
+ * XỬ LÝ CLICK CHUỘT PHẢI (CONTEXTMENU) TRÊN BẢNG CHÍNH
  */
-function handleMainTableDblClick(e) {
+function handleMainTableContextMenu(e) {
   const td = e.target.closest('td');
   if (!td) return;
   if (!td.classList.contains('editable-cell')) return;
@@ -52,6 +52,10 @@ function handleMainTableDblClick(e) {
     ? hotelDataset.find(r => String(r.id) === String(rowId))
     : null;
   if (!item) return;
+
+  // Ngăn chặn menu chuột phải mặc định của trình duyệt
+  e.preventDefault();
+  e.stopPropagation();
 
   const rawVal = (item.cells && item.cells[colId] !== undefined) ? item.cells[colId] : '';
 
@@ -120,9 +124,9 @@ function handleMainTableDblClick(e) {
 }
 
 /**
- * XỬ LÝ DOUBLE CLICK TRÊN BẢNG LỊCH SỬ LỌC (TẤT CẢ CÁC TAB)
+ * XỬ LÝ CLICK CHUỘT PHẢI (CONTEXTMENU) TRÊN BẢNG LỊCH SỬ LỌC (TẤT CẢ CÁC TAB)
  */
-function handleHistoryTableDblClick(e) {
+function handleHistoryTableContextMenu(e) {
   const td = e.target.closest('td');
   if (!td) return;
   if (!td.classList.contains('editable-cell')) return;
@@ -154,6 +158,10 @@ function handleHistoryTableDblClick(e) {
     entry = getTableFilteredOutItems().find(e => String(e.id) === String(historyId));
   }
   if (!entry || !entry.item) return;
+
+  // Ngăn chặn menu chuột phải mặc định của trình duyệt
+  e.preventDefault();
+  e.stopPropagation();
 
   const it = entry.item;
   const rawVal = (it.cells && it.cells[colId] !== undefined)
@@ -232,15 +240,6 @@ function startInlineEdit(options) {
   // Nếu có ô khác đang mở thì chốt trước
   commitActiveInlineEditor();
 
-  // Khôi phục lại trạng thái checkbox nếu double click vô tình làm toggle chọn dòng
-  if (tableType === 'main' && typeof mainTableBulkManager !== 'undefined' && mainTableBulkManager) {
-    const isSelected = mainTableBulkManager.isSelected(rowId);
-    mainTableBulkManager.toggleRow(rowId, !isSelected);
-  } else if (tableType === 'history' && typeof historyBulkManager !== 'undefined' && historyBulkManager) {
-    const isSelected = historyBulkManager.isSelected(rowId);
-    historyBulkManager.toggleRow(rowId, !isSelected);
-  }
-
   td.classList.add('is-editing');
   const originalHtml = td.innerHTML;
 
@@ -300,6 +299,7 @@ function startInlineEdit(options) {
 
   input.addEventListener('click', (e) => e.stopPropagation());
   input.addEventListener('dblclick', (e) => e.stopPropagation());
+  input.addEventListener('contextmenu', (e) => e.stopPropagation());
 
   td.innerHTML = '';
   td.appendChild(input);
@@ -308,21 +308,25 @@ function startInlineEdit(options) {
 }
 
 /**
- * KHỞI TẠO VÀ LẮNG NGHE SỰ KIỆN DOUBLE CLICK TRÊN TẤT CẢ CÁC BẢNG
+ * KHỞI TẠO VÀ LẮNG NGHE SỰ KIỆN CLICK CHUỘT PHẢI TRÊN TẤT CẢ CÁC BẢNG
  */
 function initInlineEditing() {
   const dataTable = document.getElementById('dataTable');
-  if (dataTable && !dataTable._hasInlineEditDblClick) {
-    dataTable._hasInlineEditDblClick = true;
-    dataTable.addEventListener('dblclick', handleMainTableDblClick);
+  if (dataTable && !dataTable._hasInlineEditContextMenu) {
+    dataTable._hasInlineEditContextMenu = true;
+    dataTable.addEventListener('contextmenu', handleMainTableContextMenu);
   }
 
   const historyTable = document.getElementById('historyTable');
-  if (historyTable && !historyTable._hasInlineEditDblClick) {
-    historyTable._hasInlineEditDblClick = true;
-    historyTable.addEventListener('dblclick', handleHistoryTableDblClick);
+  if (historyTable && !historyTable._hasInlineEditContextMenu) {
+    historyTable._hasInlineEditContextMenu = true;
+    historyTable.addEventListener('contextmenu', handleHistoryTableContextMenu);
   }
 }
+
+// Giữ alias tương thích ngược
+window.handleMainTableDblClick = handleMainTableContextMenu;
+window.handleHistoryTableDblClick = handleHistoryTableContextMenu;
 
 // Tự động khởi tạo khi DOM sẵn sàng
 if (typeof document !== 'undefined') {
