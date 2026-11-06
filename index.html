@@ -1010,6 +1010,9 @@
           <button type="button" class="btn btn-primary btn-dash-check" id="btnHistoryCheckDashDups" onclick="runHistoryDashDuplicatesCheck()" style="display: none; padding: 6px 12px; font-size: 0.8rem; font-weight: 700; background: #ea580c; border-color: #ea580c;" title="Kiểm tra gom nhóm trùng tên có chứa hạng phòng sau dấu gạch (-)">
             🔍 Kiểm tra trùng lặp
           </button>
+          <button type="button" class="btn btn-purple" id="btnHistoryBatchEditDash" onclick="openHistoryBatchEditDashModal()" style="display: none; padding: 6px 12px; font-size: 0.8rem; font-weight: 700; align-items: center; gap: 6px;" title="Chỉnh sửa hàng loạt các cụm từ trong tên chứa dấu gạch (-)">
+            ✏️ Chỉnh sửa hàng loạt
+          </button>
           <button type="button" class="btn btn-subtle" id="btnHistoryRestoreDashBeforeCheck" onclick="restoreHistoryDashBeforeCheck()" style="display: none; padding: 6px 12px; font-size: 0.8rem;" title="Khôi phục lại danh sách lúc chưa kiểm tra trùng lặp">
             🔄 Khôi phục lúc chưa kiểm tra
           </button>
@@ -1073,6 +1076,9 @@
           </button>
           <button type="button" class="btn btn-danger" id="btnHistoryBulkDelete" style="display: none; padding: 5px 12px; font-size: 0.82rem; font-weight: 700; align-items: center; gap: 6px;" onclick="historyBulkManager.promptDelete()" title="Xóa bỏ vĩnh viễn các bản ghi đã tích chọn khỏi lịch sử">
             🗑️ Xóa đã chọn (0)
+          </button>
+          <button type="button" class="btn btn-history-confirm-edit" id="btnHistoryConfirmBatchEdit" style="display: none; padding: 5px 12px; font-size: 0.82rem; font-weight: 700; align-items: center; gap: 6px;" onclick="confirmHistoryBatchEditDash()" title="Xác nhận chỉnh sửa tên các cơ sở đã được tích chọn">
+            ✏️ Xác nhận chỉnh sửa (0)
           </button>
         </div>
         <div style="display: flex; gap: 8px; flex-wrap: wrap;">
@@ -1186,6 +1192,54 @@
         <button type="button" class="btn btn-subtle" onclick="closeBulkDeleteModal()">Hủy bỏ</button>
         <button type="button" class="btn btn-danger" id="btnConfirmBulkDeleteExecute">
           🗑️ Xác nhận xóa
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL CHỈNH SỬA HÀNG LOẠT TÊN CHỨA DẤU GẠCH (-) -->
+  <div class="modal-backdrop" id="historyBatchEditDashModal" style="z-index: 2100;" onclick="if (event.target === this) closeHistoryBatchEditDashModal()">
+    <div class="modal-dialog" style="max-width: 560px;">
+      <div class="modal-header" style="border-bottom: 1px solid var(--border-color);">
+        <div class="modal-title" style="display: flex; align-items: center; gap: 8px; color: #7c3aed;">
+          <span>✏️</span> Chỉnh Sửa Hàng Loạt Tên Chứa Dấu Gạch (-)
+        </div>
+        <button class="close-btn" onclick="closeHistoryBatchEditDashModal()">✕</button>
+      </div>
+
+      <div class="modal-body" style="padding: 18px 22px; display: flex; flex-direction: column; gap: 14px;">
+        <div style="font-size: 0.88rem; color: var(--text-main); line-height: 1.5;">
+          Hệ thống sẽ chia tên nhà cung cấp thành các cụm phân cách bởi dấu gạch (<strong>-</strong>). Bất kỳ cụm nào chứa các từ khóa dưới đây sẽ <strong>tự động bị loại bỏ</strong> khỏi tên.
+        </div>
+
+        <div style="background: #f5f3ff; border: 1px solid #ddd6fe; border-radius: var(--radius-sm); padding: 10px 14px; font-size: 0.82rem; color: #5b21b6; line-height: 1.5;">
+          💡 <strong>Ví dụ:</strong> Tên gốc <em>"Khách sạn Olympus - Thành Phố Cần Thơ - Deluxe Double Room"</em> với từ khóa <strong>Room</strong> sẽ được sửa thành <strong>"Khách sạn Olympus - Thành Phố Cần Thơ"</strong>.
+        </div>
+
+        <div class="form-group" style="margin-bottom: 0;">
+          <label class="form-label" for="historyBatchEditKeywordsInput" style="font-weight: 700; display: flex; justify-content: space-between; align-items: center;">
+            <span>Các từ khóa cần xóa (cách nhau bởi dấu phẩy hoặc xuống dòng):</span>
+          </label>
+          <textarea id="historyBatchEditKeywordsInput" class="form-control" rows="4" placeholder="Ví dụ: Room, Deluxe, Superior, Suite, Standard, Phòng, Giường..."></textarea>
+        </div>
+
+        <div style="display: flex; flex-wrap: wrap; gap: 6px; align-items: center;">
+          <span style="font-size: 0.78rem; color: var(--text-muted); font-weight: 600;">Gợi ý nhanh:</span>
+          <button type="button" class="btn-badge-chip" onclick="addBatchEditDashKeywordChip('Room')">+ Room</button>
+          <button type="button" class="btn-badge-chip" onclick="addBatchEditDashKeywordChip('Deluxe')">+ Deluxe</button>
+          <button type="button" class="btn-badge-chip" onclick="addBatchEditDashKeywordChip('Superior')">+ Superior</button>
+          <button type="button" class="btn-badge-chip" onclick="addBatchEditDashKeywordChip('Suite')">+ Suite</button>
+          <button type="button" class="btn-badge-chip" onclick="addBatchEditDashKeywordChip('Phòng')">+ Phòng</button>
+          <button type="button" class="btn-badge-chip" onclick="addBatchEditDashKeywordChip('Standard')">+ Standard</button>
+        </div>
+      </div>
+
+      <div class="modal-footer" style="display: flex; justify-content: flex-end; gap: 10px; border-top: 1px solid var(--border-color); padding: 12px 22px;">
+        <button type="button" class="btn btn-subtle" onclick="closeHistoryBatchEditDashModal()">
+          Hủy
+        </button>
+        <button type="button" class="btn btn-purple" onclick="applyHistoryBatchEditDashKeywords()" style="background: #7c3aed; border-color: #7c3aed; color: #ffffff; font-weight: 700;">
+          🔍 Tìm kiếm & Đánh dấu
         </button>
       </div>
     </div>

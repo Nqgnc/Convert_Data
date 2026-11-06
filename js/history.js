@@ -717,6 +717,7 @@ function closeFilterHistoryModal() {
   if (modal) modal.classList.remove('open');
   closeHistoryReasonDropdown();
   closeHistorySearchColDropdown();
+  if (isBatchEditDashActive) cancelBatchEditDashState();
   if (historyBulkManager) historyBulkManager.clearSelection();
 }
 
@@ -819,6 +820,13 @@ function renderFilterHistoryTable() {
   }
   if (btnHistDashRestore) {
     btnHistDashRestore.style.display = (isOnlyDashReason && historyDashDupsChecked) ? 'inline-flex' : 'none';
+  }
+  const btnHistBatchEditDash = document.getElementById('btnHistoryBatchEditDash');
+  if (btnHistBatchEditDash) {
+    btnHistBatchEditDash.style.display = isOnlyDashReason ? 'inline-flex' : 'none';
+  }
+  if (!isOnlyDashReason && isBatchEditDashActive) {
+    cancelBatchEditDashState();
   }
 
   if (isOnlyDashReason && historyDashDupsChecked) {
@@ -954,7 +962,12 @@ function renderFilterHistoryTable() {
     else if (entry.reason && (entry.reason.includes('Sai loại hình') || entry.reason.includes('sai loại hình'))) reasonBadgeClass = 'badge-reason-format';
 
     const isChecked = historyBulkManager ? historyBulkManager.isSelected(entry.id) : false;
-    const rowSelectedAttr = isChecked ? ' class="is-row-selected"' : '';
+    const isCandidate = !!(it._batchEditCandidate && it._batchEditNewName);
+    const rowClasses = [
+      isChecked ? 'is-row-selected' : '',
+      isCandidate ? 'row-batch-edit-candidate' : ''
+    ].filter(Boolean).join(' ');
+    const rowSelectedAttr = rowClasses ? ` class="${rowClasses}"` : '';
 
     return `
       <tr${rowSelectedAttr} data-history-id="${escapeHtml(entry.id)}">
@@ -965,6 +978,13 @@ function renderFilterHistoryTable() {
           ${(it._isDashDup && it._dashGroupNum) ? `<span class="badge-dash-group" style="padding: 1px 6px; font-size: 0.68rem; margin-right: 4px;">[Nhóm ${it._dashGroupNum}]</span>` : ''}
           ${escapeHtml(hotelName)}
           ${(it._isDashDup && it._dashRoomSuffix) ? `<span class="badge-room-suffix" style="padding: 1px 6px; font-size: 0.68rem; margin-left: 4px;">🏷️ ${escapeHtml(it._dashRoomSuffix)}</span>` : ''}
+          ${isCandidate ? `
+            <div class="batch-edit-warning-badge" title="Tên sau khi sửa: ${escapeHtml(it._batchEditNewName)}">
+              <span>⚠️ Sửa thành:</span>
+              <strong style="color: #7c3aed;">${escapeHtml(it._batchEditNewName)}</strong>
+              ${(it._batchEditRemovedParts && it._batchEditRemovedParts.length) ? `<span style="color: #ef4444; font-size: 0.72rem; text-decoration: line-through;">(-${escapeHtml(it._batchEditRemovedParts.join(', '))})</span>` : ''}
+            </div>
+          ` : ''}
         </td>
         <td class="editable-cell" data-col-id="1" title="${email}">${email}</td>
         <td class="editable-cell" data-col-id="2">${phone}</td>
@@ -1430,4 +1450,222 @@ function restoreHistoryDashBeforeCheck() {
 
   renderFilterHistoryTable();
   showToast('Đã khôi phục lại bảng nguyên nhân Dấu (-) về trạng thái ban đầu trước khi kiểm tra!', 'info');
+}
+
+// ========================================================
+// CHỈNH SỬA HÀNG LOẠT TÊN CÓ DẤU GẠCH (-) TRONG LỊCH SỬ LỌC
+// ========================================================
+let isBatchEditDashActive = false;
+let lastBatchEditDashKeywords = '';
+
+function openHistoryBatchEditDashModal() {
+  const modal = document.getElementById('historyBatchEditDashModal');
+  if (!modal) return;
+  modal.classList.add('open');
+  const input = document.getElementById('historyBatchEditKeywordsInput');
+  if (input) {
+    if (!input.value.trim() && lastBatchEditDashKeywords) {
+      input.value = lastBatchEditDashKeywords;
+    }
+    setTimeout(() => input.focus(), 100);
+  }
+}
+
+function closeHistoryBatchEditDashModal() {
+  const modal = document.getElementById('historyBatchEditDashModal');
+  if (modal) modal.classList.remove('open');
+}
+
+function addBatchEditDashKeywordChip(kw) {
+  const input = document.getElementById('historyBatchEditKeywordsInput');
+  if (!input) return;
+  const current = input.value.trim();
+  const list = current ? current.split(/[\n\r,]+/).map(s => s.trim()).filter(Boolean) : [];
+  if (!list.some(item => item.toLowerCase() === kw.toLowerCase())) {
+    list.push(kw);
+    input.value = list.join(', ');
+  }
+}
+
+function applyHistoryBatchEditDashKeywords() {
+  const input = document.getElementById('historyBatchEditKeywordsInput');
+  const rawText = input ? input.value.trim() : '';
+  if (!rawText) {
+    showToast('Vui lòng nhập ít nhất một từ khóa để chỉnh sửa!', 'warning');
+    return;
+  }
+
+  lastBatchEditDashKeywords = rawText;
+  const keywords = rawText.split(/[\n\r,]+/).map(s => s.trim().toLowerCase()).filter(Boolean);
+  if (keywords.length === 0) {
+    showToast('Vui lòng nhập từ khóa hợp lệ!', 'warning');
+    return;
+  }
+
+  closeHistoryBatchEditDashModal();
+
+  // Reset cờ cũ trước
+  filterHistoryList.forEach(entry => {
+    if (entry.item) {
+      delete entry.item._batchEditCandidate;
+      delete entry.item._batchEditNewName;
+      delete entry.item._batchEditOriginalName;
+      delete entry.item._batchEditRemovedParts;
+    }
+  });
+
+  const candidates = [];
+  const targetEntries = (currentHistoryFilteredItems && currentHistoryFilteredItems.length > 0) ? currentHistoryFilteredItems : filterHistoryList;
+
+  targetEntries.forEach(entry => {
+    const it = entry.item;
+    if (!it) return;
+
+    const currentName = String(it.cells ? it.cells[0] : (it.hotelName || '')).trim();
+    if (!currentName) return;
+
+    // Phân tách thành các cụm bởi dấu '-'
+    const parts = currentName.split(/[-\u2010-\u2015\u2212]/).map(p => p.trim()).filter(Boolean);
+    if (parts.length <= 1) return;
+
+    const remainingParts = [];
+    const removedParts = [];
+
+    parts.forEach(part => {
+      const pLower = part.toLowerCase();
+      const matched = keywords.some(kw => pLower.includes(kw));
+      if (matched) {
+        removedParts.push(part);
+      } else {
+        remainingParts.push(part);
+      }
+    });
+
+    // Chỉ xem là candidate nếu có ít nhất 1 cụm bị loại bỏ VÀ còn ít nhất 1 cụm giữ lại
+    if (removedParts.length > 0 && remainingParts.length > 0) {
+      const newName = remainingParts.join(' - ').trim();
+      if (newName && newName !== currentName) {
+        it._batchEditCandidate = true;
+        it._batchEditNewName = newName;
+        it._batchEditOriginalName = currentName;
+        it._batchEditRemovedParts = removedParts;
+        candidates.push(entry);
+      }
+    }
+  });
+
+  if (candidates.length === 0) {
+    isBatchEditDashActive = false;
+    renderFilterHistoryTable();
+    updateConfirmBatchEditBtn();
+    showToast('Không tìm thấy nhà cung cấp nào chứa các từ khóa trên!', 'info');
+    return;
+  }
+
+  isBatchEditDashActive = true;
+
+  // Tự động tích chọn tất cả các dòng candidate
+  if (!historyBulkManager) initHistoryBulkManager();
+  if (historyBulkManager) {
+    historyBulkManager.clearSelection();
+    candidates.forEach(entry => {
+      historyBulkManager.selectedIds.add(String(entry.id));
+    });
+  }
+
+  renderFilterHistoryTable();
+  if (historyBulkManager) historyBulkManager.syncUI();
+  updateConfirmBatchEditBtn();
+
+  showToast(`Phát hiện ${candidates.length} nhà cung cấp có thể chỉnh sửa tên (đã tự động chọn)!`, 'info');
+}
+
+function updateConfirmBatchEditBtn() {
+  const btn = document.getElementById('btnHistoryConfirmBatchEdit');
+  if (!btn) return;
+
+  if (!isBatchEditDashActive) {
+    btn.style.display = 'none';
+    return;
+  }
+
+  let checkedCandidateCount = 0;
+  if (historyBulkManager && currentHistoryFilteredItems) {
+    currentHistoryFilteredItems.forEach(entry => {
+      if (entry.item && entry.item._batchEditCandidate && historyBulkManager.isSelected(entry.id)) {
+        checkedCandidateCount++;
+      }
+    });
+  }
+
+  btn.style.display = 'inline-flex';
+  btn.innerHTML = `✏️ Xác nhận chỉnh sửa (${checkedCandidateCount})`;
+  btn.disabled = (checkedCandidateCount === 0);
+  btn.style.opacity = (checkedCandidateCount === 0) ? '0.6' : '1';
+  btn.style.cursor = (checkedCandidateCount === 0) ? 'not-allowed' : 'pointer';
+}
+
+function confirmHistoryBatchEditDash() {
+  if (!isBatchEditDashActive) return;
+
+  const toEdit = [];
+  if (currentHistoryFilteredItems && historyBulkManager) {
+    currentHistoryFilteredItems.forEach(entry => {
+      const it = entry.item;
+      if (it && it._batchEditCandidate && historyBulkManager.isSelected(entry.id)) {
+        toEdit.push(entry);
+      }
+    });
+  }
+
+  if (toEdit.length === 0) {
+    showToast('Chưa có nhà cung cấp nào được chọn để chỉnh sửa!', 'warning');
+    return;
+  }
+
+  // Thực hiện đổi tên trực tiếp trên thời gian thực
+  toEdit.forEach(entry => {
+    const it = entry.item;
+    const newName = it._batchEditNewName;
+    if (newName) {
+      if (it.cells) {
+        it.cells[0] = newName;
+      }
+      it.hotelName = newName;
+    }
+  });
+
+  const editedCount = toEdit.length;
+
+  // Dọn dẹp trạng thái chỉnh sửa
+  cancelBatchEditDashState();
+
+  if (historyBulkManager) {
+    historyBulkManager.clearSelection();
+  }
+
+  renderFilterHistoryTable();
+  showToast(`Đã chỉnh sửa thành công tên cho ${editedCount} nhà cung cấp!`, 'success');
+}
+
+function cancelBatchEditDashState() {
+  isBatchEditDashActive = false;
+  filterHistoryList.forEach(entry => {
+    if (entry.item) {
+      delete entry.item._batchEditCandidate;
+      delete entry.item._batchEditNewName;
+      delete entry.item._batchEditOriginalName;
+      delete entry.item._batchEditRemovedParts;
+    }
+  });
+  const tableItems = (typeof getTableFilteredOutItems === 'function') ? getTableFilteredOutItems() : [];
+  tableItems.forEach(entry => {
+    if (entry.item) {
+      delete entry.item._batchEditCandidate;
+      delete entry.item._batchEditNewName;
+      delete entry.item._batchEditOriginalName;
+      delete entry.item._batchEditRemovedParts;
+    }
+  });
+  updateConfirmBatchEditBtn();
 }
