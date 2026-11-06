@@ -3744,3 +3744,102 @@ tbody tr.row-dash-group-member td {
 .cell-just-edited {
   animation: cellEditPulse 1.2s ease-out;
 }
+/* ========================================================
+   BATCH EDIT DASH DELIMITED NAMES (CHỈNH SỬA HÀNG LOẠT TÊN CÓ DẤU -)
+   ======================================================== */
+.btn-purple {
+  background: #7c3aed;
+  border: 1px solid #7c3aed;
+  color: #ffffff;
+  font-weight: 700;
+  transition: all 0.2s ease;
+}
+.btn-purple:hover:not(:disabled) {
+  background: #6d28d9;
+  border-color: #6d28d9;
+  transform: translateY(-1px);
+}
+.btn-purple:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+[data-theme="dark"] .btn-purple {
+  background: #6d28d9;
+  border-color: #7c3aed;
+  color: #ffffff;
+}
+[data-theme="dark"] .btn-purple:hover:not(:disabled) {
+  background: #5b21b6;
+}
+
+#historyBatchEditDashModal {
+  z-index: 2100 !important;
+}
+#historyBatchEditDashModal .modal-dialog {
+  z-index: 2101 !important;
+}
+
+.batch-edit-warning-badge {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+  padding: 3px 8px;
+  background: #faf5ff;
+  border: 1px solid #d8b4fe;
+  border-radius: 4px;
+  font-size: 0.75rem;
+  color: #6b21a8;
+  animation: fadeIn 0.2s ease-in;
+}
+[data-theme="dark"] .batch-edit-warning-badge {
+  background: #2e1065;
+  border-color: #7e22ce;
+  color: #e9d5ff;
+}
+
+tr.row-batch-edit-candidate {
+  background-color: rgba(124, 58, 237, 0.04) !important;
+}
+[data-theme="dark"] tr.row-batch-edit-candidate {
+  background-color: rgba(124, 58, 237, 0.12) !important;
+}
+
+.btn-history-confirm-edit {
+  background: #f5f3ff !important;
+  color: #7c3aed !important;
+  border: 1px solid #d8b4fe !important;
+  font-weight: 700;
+  transition: all 0.2s ease;
+}
+.btn-history-confirm-edit:hover:not(:disabled) {
+  background: #7c3aed !important;
+  color: #ffffff !important;
+  border-color: #7c3aed !important;
+  transform: translateY(-1px);
+}
+.btn-history-confirm-edit:disabled {
+  opacity: 0.55 !important;
+  cursor: not-allowed !important;
+}
+[data-theme="dark"] .btn-history-confirm-edit {
+  background: rgba(124, 58, 237, 0.15) !important;
+  color: #c084fc !important;
+  border-color: #7c3aed !important;
+}
+[data-theme="dark"] .btn-history-confirm-edit:hover:not(:disabled) {
+  background: #7c3aed !important;
+  color: #ffffff !important;
+}
+
+body.is-drag-selecting,
+body.is-drag-selecting * {
+  user-select: none !important;
+  -webkit-user-select: none !important;
+}
+
+.table-sticky td.col-checkbox,
+.history-table td.history-col-checkbox {
+  cursor: pointer;
+  user-select: none;
+}
