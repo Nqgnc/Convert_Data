@@ -352,7 +352,7 @@ function renderTable() {
     }
 
     let rowHtml = `
-      <tr class="${trClasses.join(' ')}" data-row-id="${row.id}">
+      <tr class="${trClasses.join(' ')}" data-row-id="${row.id}" data-index="${idx}">
         <td class="col-checkbox" style="text-align: center;">
           <input type="checkbox" class="main-row-cb" data-id="${row.id}" ${isChecked ? 'checked' : ''} onchange="mainTableBulkManager && mainTableBulkManager.toggleRow('${row.id}', this.checked)">
         </td>
