@@ -194,7 +194,7 @@
             <button type="button" class="btn btn-danger" id="btnOpenDupDeleteModal" onclick="openDupDeleteModal()">
               🗑️ Xóa dữ liệu
             </button>
-            <button type="button" class="btn btn-subtle" id="btnHistoryDup" onclick="openFilterHistoryModal('dup')" disabled title="Chưa có dữ liệu bị xóa từ Khối trùng lặp" style="opacity: 0.45; cursor: not-allowed;">
+            <button type="button" class="btn btn-subtle" id="btnHistoryDup" onclick="openFilterHistoryModal('dup')" title="Xem lịch sử lọc trùng lặp" style="cursor: pointer;">
               📜 Lịch sử lọc
             </button>
           </div>
@@ -319,7 +319,7 @@
             <button type="button" class="btn btn-subtle" style="padding: 6px 14px; font-size: 0.8rem;" onclick="clearSmartKeywords()">
               🧹 Xóa từ khóa lọc
             </button>
-            <button type="button" class="btn btn-subtle" style="padding: 6px 14px; font-size: 0.8rem; opacity: 0.45; cursor: not-allowed;" id="btnHistorySmart" onclick="openFilterHistoryModal('smart')" disabled title="Chưa có dữ liệu bị xóa từ Bộ lọc thông minh">
+            <button type="button" class="btn btn-subtle" style="padding: 6px 14px; font-size: 0.8rem; cursor: pointer;" id="btnHistorySmart" onclick="openFilterHistoryModal('smart')" title="Xem lịch sử lọc thông minh">
               📜 Lịch sử lọc
             </button>
           </div>
@@ -353,7 +353,7 @@
             <button type="button" class="btn btn-danger" id="btnDeleteFormatInvalid" onclick="deleteFormatInvalidRows()" disabled style="opacity: 0.5; cursor: not-allowed;" title="Chưa có cơ sở nào bị cảnh báo sai loại hình">
               🗑️ Xóa tên không phù hợp (<span id="deleteFormatCount">0</span>)
             </button>
-            <button type="button" class="btn btn-subtle" id="btnHistoryFormat" onclick="openFilterHistoryModal('format')" disabled title="Chưa có dữ liệu bị xóa từ Bộ lọc format" style="opacity: 0.45; cursor: not-allowed;">
+            <button type="button" class="btn btn-subtle" id="btnHistoryFormat" onclick="openFilterHistoryModal('format')" title="Xem lịch sử bộ lọc format" style="cursor: pointer;">
               📜 Lịch sử lọc
             </button>
           </div>
@@ -493,7 +493,7 @@
           </div>
 
           <!-- NÚT LỊCH SỬ LỌC Ở KHỐI TƯƠNG TÁC VỚI BẢNG -->
-          <button type="button" class="filter-select btn-history-table" id="btnHistoryTable" onclick="openFilterHistoryModal('table')" disabled title="Chưa có dữ liệu bị ẩn/lọc trên bảng" style="opacity: 0.45; cursor: not-allowed; display: inline-flex; align-items: center; gap: 5px; font-weight: 600;">
+          <button type="button" class="filter-select btn-history-table" id="btnHistoryTable" onclick="openFilterHistoryModal('table')" title="Xem lịch sử lọc trên bảng" style="cursor: pointer; display: inline-flex; align-items: center; gap: 5px; font-weight: 600;">
             <span>📜</span> Lịch sử lọc (<span id="historyTableCount">0</span>)
           </button>
 
@@ -905,7 +905,7 @@
   <!-- ========================================================
        MODAL LỊCH SỬ LỌC (FILTER & DELETION HISTORY MODAL)
        ======================================================== -->
-  <div class="modal-backdrop" id="filterHistoryModal">
+  <div class="modal-backdrop" id="filterHistoryModal" onclick="if(event.target === this) closeFilterHistoryModal()">
     <div class="modal-dialog history-modal-dialog">
       <div class="modal-header">
         <div class="modal-title" style="display: flex; align-items: center; gap: 8px;">
@@ -939,7 +939,7 @@
         <div class="history-toolbar-actions">
           <div class="history-search-wrapper" id="historySearchWrapper" title="Tìm theo cột chỉ định hoặc tất cả">
             <span class="history-search-icon">🔍</span>
-            <input type="text" id="historySearchInput" class="history-search-input" placeholder="Tìm kiếm trong lịch sử..." oninput="renderFilterHistoryTable()">
+            <input type="text" id="historySearchInput" class="history-search-input" placeholder="Tìm kiếm trong lịch sử..." oninput="debounceHistorySearch()">
             
             <!-- NÚT GẮN LIỀN VỚI MŨI TÊN ĐI XUỐNG CHỌN CỘT MỤC TIÊU TÌM KIẾM -->
             <div class="history-search-col-selector" id="historySearchColSelector">
@@ -1082,6 +1082,13 @@
           </button>
         </div>
         <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+          <input type="file" id="historyFileInput" accept=".xlsx, .xls, .json" style="display: none;" onchange="handleHistoryFileImport(event)">
+          <button type="button" class="btn btn-outline-green" id="btnHistoryCopyData" onclick="copyHistoryTableData()" title="Sao chép toàn bộ dữ liệu 27 cột (26 cột chuẩn + cột Nguyên nhân) đang hiển thị trong popup vào Clipboard" style="display: inline-flex; align-items: center; gap: 6px;">
+            📋 Copy dữ liệu
+          </button>
+          <button type="button" class="btn btn-outline-amber" id="btnHistoryImportData" onclick="document.getElementById('historyFileInput').click()" title="Nạp dữ liệu từ file Excel (.xlsx) hoặc JSON vào lịch sử lọc" style="display: inline-flex; align-items: center; gap: 6px;">
+            📥 Nạp dữ liệu
+          </button>
           <button type="button" class="btn btn-outline-blue" id="btnHistoryRestoreAll" onclick="restoreAllHistoryItems()" title="Khôi phục toàn bộ các dòng đang hiển thị trở lại bảng chính">
             ↩️ Khôi phục tất cả
           </button>

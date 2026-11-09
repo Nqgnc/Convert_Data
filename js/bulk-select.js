@@ -56,12 +56,15 @@ class BulkSelectionManager {
     } else {
       this.selectedIds.delete(strId);
     }
-    const rowCheckboxes = document.querySelectorAll(`.${this.rowCheckboxClass}[data-id="${id}"]`);
-    rowCheckboxes.forEach(cb => {
-      cb.checked = isChecked;
-      const tr = cb.closest('tr');
-      if (tr) tr.classList.toggle('is-row-selected', isChecked);
-    });
+    const table = document.getElementById(this.tableId);
+    if (table) {
+      const rowCheckboxes = table.querySelectorAll(`.${this.rowCheckboxClass}[data-id="${id}"]`);
+      rowCheckboxes.forEach(cb => {
+        cb.checked = isChecked;
+        const tr = cb.closest('tr');
+        if (tr) tr.classList.toggle('is-row-selected', isChecked);
+      });
+    }
   }
 
   // Lắng nghe sự kiện click & kéo chuột (drag-to-select) trên bảng để chọn/bỏ chọn hàng loạt
@@ -82,7 +85,7 @@ class BulkSelectionManager {
     table.addEventListener('mousedown', (e) => {
       if (e.button !== 0) return; // Chỉ nhận chuột trái
 
-      if (e.target.closest('button, a, select, textarea, .inline-cell-editor, .is-editing')) {
+      if (e.target.closest('button, a, select, textarea, .inline-cell-editor, .is-editing, .virtual-spacer')) {
         return;
       }
 
@@ -101,7 +104,7 @@ class BulkSelectionManager {
       }
 
       const tr = td.closest('tr');
-      if (!tr || tr.closest('thead') || !tr.parentElement) return;
+      if (!tr || tr.closest('thead') || !tr.parentElement || tr.classList.contains('virtual-spacer')) return;
 
       const cb = tr.querySelector(`.${this.rowCheckboxClass}`);
       if (!cb) return;
@@ -109,13 +112,13 @@ class BulkSelectionManager {
       const id = cb.getAttribute('data-id');
       if (!id) return;
 
-      const allRows = Array.from(tr.parentElement.querySelectorAll('tr'));
-      const rowIndex = allRows.indexOf(tr);
+      let rowIndex = tr.hasAttribute('data-index') ? parseInt(tr.getAttribute('data-index'), 10) : -1;
+      if (rowIndex === -1) {
+        const allRows = Array.from(tr.parentElement.querySelectorAll('tr:not(.virtual-spacer)'));
+        rowIndex = allRows.indexOf(tr);
+      }
       if (rowIndex === -1) return;
 
-      // Xác định trạng thái mong muốn:
-      // Nếu dòng ban đầu đang chọn -> kéo chuột sẽ BỎ CHỌN
-      // Nếu dòng ban đầu chưa chọn -> kéo chuột sẽ CHỌN
       const currentSelected = this.isSelected(id);
       const targetState = !currentSelected;
 
@@ -126,7 +129,9 @@ class BulkSelectionManager {
       this.lastRowIndex = rowIndex;
       this.initialSelectedState = new Map();
 
-      allRows.forEach(r => {
+      // Chỉ lưu trữ trạng thái của các dòng đang render trong DOM
+      const renderedRows = tr.parentElement.querySelectorAll('tr:not(.virtual-spacer)');
+      renderedRows.forEach(r => {
         const rCb = r.querySelector(`.${this.rowCheckboxClass}`);
         if (rCb) {
           const rId = rCb.getAttribute('data-id');
@@ -135,7 +140,7 @@ class BulkSelectionManager {
       });
     });
 
-    // 2. MOUSE OVER: Kéo chuột qua các dòng khác
+    // 2. MOUSE OVER: Kéo chuột qua các dòng khác (Tối ưu 60 FPS với requestAnimationFrame)
     table.addEventListener('mouseover', (e) => {
       if (!this.dragInitiated) return;
       if ((e.buttons & 1) !== 1) {
@@ -147,54 +152,79 @@ class BulkSelectionManager {
       if (!td) return;
 
       const tr = td.closest('tr');
-      if (!tr || tr.closest('thead') || !tr.parentElement) return;
+      if (!tr || tr.closest('thead') || !tr.parentElement || tr.classList.contains('virtual-spacer')) return;
 
-      const allRows = Array.from(tr.parentElement.querySelectorAll('tr'));
-      const currIndex = allRows.indexOf(tr);
-      if (currIndex === -1) return;
+      let currIndex = tr.hasAttribute('data-index') ? parseInt(tr.getAttribute('data-index'), 10) : -1;
+      if (currIndex === -1) {
+        const allRows = Array.from(tr.parentElement.querySelectorAll('tr:not(.virtual-spacer)'));
+        currIndex = allRows.indexOf(tr);
+      }
+      if (currIndex === -1 || currIndex === this.lastRowIndex) return;
 
       if (!this.isDragging) {
         if (currIndex !== this.startRowIndex) {
           this.isDragging = true;
           document.body.classList.add('is-drag-selecting');
           // Áp dụng cho dòng bắt đầu
-          const startTr = allRows[this.startRowIndex];
-          if (startTr) {
-            const startCb = startTr.querySelector(`.${this.rowCheckboxClass}`);
-            if (startCb) {
-              const sId = startCb.getAttribute('data-id');
-              if (sId) this.setRowSelection(sId, this.dragTargetState);
-            }
+          const startTr = tr.parentElement.querySelector(`tr[data-index="${this.startRowIndex}"]`) || tr;
+          const startCb = startTr ? startTr.querySelector(`.${this.rowCheckboxClass}`) : null;
+          if (startCb) {
+            const sId = startCb.getAttribute('data-id');
+            if (sId) this.setRowSelection(sId, this.dragTargetState);
           }
         } else {
           return;
         }
       }
 
-      const minIdx = Math.min(this.startRowIndex, currIndex);
-      const maxIdx = Math.max(this.startRowIndex, currIndex);
+      this.lastRowIndex = currIndex;
 
-      allRows.forEach((r, idx) => {
-        const rCb = r.querySelector(`.${this.rowCheckboxClass}`);
-        if (!rCb) return;
-        const rId = rCb.getAttribute('data-id');
-        if (!rId) return;
+      if (this.dragRafId) cancelAnimationFrame(this.dragRafId);
+      this.dragRafId = requestAnimationFrame(() => {
+        const minIdx = Math.min(this.startRowIndex, currIndex);
+        const maxIdx = Math.max(this.startRowIndex, currIndex);
 
-        if (idx >= minIdx && idx <= maxIdx) {
-          if (this.isSelected(rId) !== this.dragTargetState) {
-            this.setRowSelection(rId, this.dragTargetState);
-          }
-        } else {
-          if (this.initialSelectedState.has(rId)) {
-            const orig = this.initialSelectedState.get(rId);
-            if (this.isSelected(rId) !== orig) {
-              this.setRowSelection(rId, orig);
+        const renderedRows = tr.parentElement.querySelectorAll('tr:not(.virtual-spacer)');
+        renderedRows.forEach(r => {
+          const rCb = r.querySelector(`.${this.rowCheckboxClass}`);
+          if (!rCb) return;
+          const rId = rCb.getAttribute('data-id');
+          if (!rId) return;
+
+          let idx = r.hasAttribute('data-index') ? parseInt(r.getAttribute('data-index'), 10) : -1;
+          if (idx === -1) return;
+
+          if (idx >= minIdx && idx <= maxIdx) {
+            if (this.isSelected(rId) !== this.dragTargetState) {
+              this.setRowSelection(rId, this.dragTargetState);
+            }
+          } else {
+            if (this.initialSelectedState.has(rId)) {
+              const orig = this.initialSelectedState.get(rId);
+              if (this.isSelected(rId) !== orig) {
+                this.setRowSelection(rId, orig);
+              }
             }
           }
-        }
-      });
+        });
 
-      this.lastRowIndex = currIndex;
+        // Cập nhật nhãn số lượng trên các nút hành động
+        const count = this.selectedIds.size;
+        this.buttonIds.forEach(btnId => {
+          const btn = document.getElementById(btnId);
+          if (btn) {
+            btn.style.display = count > 0 ? 'inline-flex' : 'none';
+            btn.innerHTML = this.btnLabelTemplate(count);
+          }
+        });
+        this.restoreButtonIds.forEach(btnId => {
+          const btn = document.getElementById(btnId);
+          if (btn) {
+            btn.style.display = count > 0 ? 'inline-flex' : 'none';
+            btn.innerHTML = this.restoreBtnLabelTemplate(count);
+          }
+        });
+      });
     });
 
     // 3. MOUSE UP TRÊN WINDOW: Kết thúc kéo chọn
