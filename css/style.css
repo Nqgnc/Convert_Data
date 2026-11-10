@@ -273,6 +273,30 @@ body {
   transform: translateY(-1px);
 }
 
+.btn-outline-green {
+  background: var(--bg-card, #ffffff);
+  border: 1px solid #107c41;
+  color: #107c41;
+  font-weight: 600;
+  transition: all 0.2s ease;
+}
+.btn-outline-green:hover {
+  background: #f0fdf4;
+  border-color: #0b6a33;
+  color: #0b6a33;
+  transform: translateY(-1px);
+}
+[data-theme="dark"] .btn-outline-green {
+  background: var(--bg-card);
+  border-color: #107c41;
+  color: #4ade80;
+}
+[data-theme="dark"] .btn-outline-green:hover {
+  background: rgba(16, 124, 65, 0.2);
+  border-color: #22c55e;
+  color: #86efac;
+}
+
 .btn-outline-purple {
   background: var(--bg-card);
   border: 1px solid #d8b4fe;
@@ -3505,4 +3529,367 @@ tbody tr.row-dash-group-member td {
 }
 [data-theme="dark"] tbody tr.row-dash-group-member td {
   background-color: #210d04 !important;
+}
+
+
+/* ========================================================
+   CUSTOM TOGGLE SWITCH (NÚT GẠT BẬT/TẮT LỌC DẤU (-))
+   ======================================================== */
+.toggle-switch-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  padding: 5px 10px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-main);
+  cursor: pointer;
+  user-select: none;
+  transition: all 0.2s ease;
+}
+
+.toggle-switch-badge:hover {
+  border-color: var(--primary);
+  background: var(--bg-card-subtle);
+}
+
+.toggle-switch-badge .toggle-switch-icon {
+  font-size: 0.85rem;
+}
+
+.toggle-switch-badge .toggle-switch-title {
+  color: var(--text-main);
+}
+
+.toggle-switch-badge .toggle-switch-state {
+  font-size: 0.78rem;
+  font-weight: 800;
+  min-width: 26px;
+  text-align: center;
+}
+
+/* Custom switch slider */
+.custom-switch {
+  position: relative;
+  display: inline-block;
+  width: 34px;
+  height: 18px;
+  flex-shrink: 0;
+}
+
+.custom-switch input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+  position: absolute;
+}
+
+.custom-switch .slider {
+  position: absolute;
+  cursor: pointer;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-color: #cbd5e1;
+  transition: 0.25s ease;
+  border-radius: 20px;
+}
+
+.custom-switch .slider:before {
+  position: absolute;
+  content: "";
+  height: 14px;
+  width: 14px;
+  left: 2px;
+  bottom: 2px;
+  background-color: white;
+  transition: 0.25s ease;
+  border-radius: 50%;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+}
+
+.custom-switch input:checked + .slider {
+  background-color: #2563eb;
+}
+
+.custom-switch input:checked + .slider:before {
+  transform: translateX(16px);
+}
+
+[data-theme="dark"] .custom-switch .slider {
+  background-color: #475569;
+}
+
+[data-theme="dark"] .custom-switch input:checked + .slider {
+  background-color: #3b82f6;
+}
+
+/* Modal row for dash toggle */
+.modal-format-dash-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  background: var(--bg-card-subtle);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  padding: 11px 14px;
+}
+
+.modal-format-dash-info {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  flex: 1;
+}
+
+.modal-format-dash-title {
+  font-weight: 700;
+  font-size: 0.88rem;
+  color: var(--text-main);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.modal-format-dash-desc {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  line-height: 1.45;
+}
+
+/* ========================================================
+   INLINE CELL EDITING (CHỈNH SỬA TRỰC TIẾP TRÊN BẢNG)
+   ======================================================== */
+.editable-cell {
+  position: relative;
+  transition: background-color 0.15s ease, outline 0.15s ease;
+}
+
+.editable-cell:hover,
+.editable-cell:hover * {
+  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22' viewBox='0 0 24 24' fill='%232563eb' stroke='%23ffffff' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z'/%3E%3Cpath d='m15 5 4 4'/%3E%3C/svg%3E") 2 20, pointer !important;
+}
+
+.editable-cell:hover {
+  outline: 1.5px dashed var(--primary, #2563eb);
+  outline-offset: -2px;
+  background-color: rgba(37, 99, 235, 0.05) !important;
+}
+
+[data-theme="dark"] .editable-cell:hover,
+[data-theme="dark"] .editable-cell:hover * {
+  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22' viewBox='0 0 24 24' fill='%2360a5fa' stroke='%230f172a' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z'/%3E%3Cpath d='m15 5 4 4'/%3E%3C/svg%3E") 2 20, pointer !important;
+}
+
+[data-theme="dark"] .editable-cell:hover {
+  outline-color: #60a5fa;
+  background-color: rgba(96, 165, 250, 0.1) !important;
+}
+
+.editable-cell.is-editing,
+.editable-cell.is-editing * {
+  cursor: text !important;
+}
+
+.editable-cell.is-editing {
+  padding: 2px 4px !important;
+  background-color: var(--bg-card, #ffffff) !important;
+  outline: 2px solid var(--primary, #2563eb) !important;
+  outline-offset: -2px;
+}
+
+[data-theme="dark"] .editable-cell.is-editing {
+  background-color: #1e293b !important;
+  outline-color: #3b82f6 !important;
+}
+
+.inline-cell-editor {
+  width: 100%;
+  box-sizing: border-box;
+  font-family: inherit;
+  font-size: 0.85rem;
+  padding: 4px 8px;
+  border: 1.5px solid var(--primary, #2563eb) !important;
+  border-radius: 4px;
+  background: var(--bg-card, #ffffff) !important;
+  color: var(--text-main, #1e293b) !important;
+  outline: none !important;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.2) !important;
+  z-index: 10;
+}
+
+[data-theme="dark"] .inline-cell-editor {
+  background: #1e293b !important;
+  color: #f8fafc !important;
+  border-color: #3b82f6 !important;
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.3) !important;
+}
+
+@keyframes cellEditPulse {
+  0% {
+    background-color: rgba(16, 185, 129, 0.45) !important;
+    outline: 2px solid #10b981;
+  }
+  100% {
+    background-color: transparent;
+    outline: none;
+  }
+}
+
+.cell-just-edited {
+  animation: cellEditPulse 1.2s ease-out;
+}
+
+/* ========================================================
+   BATCH EDIT DASH DELIMITED NAMES (CHỈNH SỬA HÀNG LOẠT TÊN CÓ DẤU -)
+   ======================================================== */
+.btn-purple {
+  background: #7c3aed;
+  border: 1px solid #7c3aed;
+  color: #ffffff;
+  font-weight: 700;
+  transition: all 0.2s ease;
+}
+.btn-purple:hover:not(:disabled) {
+  background: #6d28d9;
+  border-color: #6d28d9;
+  transform: translateY(-1px);
+}
+.btn-purple:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+[data-theme="dark"] .btn-purple {
+  background: #6d28d9;
+  border-color: #7c3aed;
+  color: #ffffff;
+}
+[data-theme="dark"] .btn-purple:hover:not(:disabled) {
+  background: #5b21b6;
+}
+
+#historyBatchEditDashModal {
+  z-index: 2100 !important;
+}
+#historyBatchEditDashModal .modal-dialog {
+  z-index: 2101 !important;
+}
+
+.batch-edit-warning-badge {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+  padding: 3px 8px;
+  background: #faf5ff;
+  border: 1px solid #d8b4fe;
+  border-radius: 4px;
+  font-size: 0.75rem;
+  color: #6b21a8;
+  animation: fadeIn 0.2s ease-in;
+}
+[data-theme="dark"] .batch-edit-warning-badge {
+  background: #2e1065;
+  border-color: #7e22ce;
+  color: #e9d5ff;
+}
+
+tr.row-batch-edit-candidate {
+  background-color: rgba(124, 58, 237, 0.04) !important;
+}
+[data-theme="dark"] tr.row-batch-edit-candidate {
+  background-color: rgba(124, 58, 237, 0.12) !important;
+}
+
+.btn-history-confirm-edit {
+  background: #f5f3ff !important;
+  color: #7c3aed !important;
+  border: 1px solid #d8b4fe !important;
+  font-weight: 700;
+  transition: all 0.2s ease;
+}
+.btn-history-confirm-edit:hover:not(:disabled) {
+  background: #7c3aed !important;
+  color: #ffffff !important;
+  border-color: #7c3aed !important;
+  transform: translateY(-1px);
+}
+.btn-history-confirm-edit:disabled {
+  opacity: 0.55 !important;
+  cursor: not-allowed !important;
+}
+[data-theme="dark"] .btn-history-confirm-edit {
+  background: rgba(124, 58, 237, 0.15) !important;
+  color: #c084fc !important;
+  border-color: #7c3aed !important;
+}
+[data-theme="dark"] .btn-history-confirm-edit:hover:not(:disabled) {
+  background: #7c3aed !important;
+  color: #ffffff !important;
+}
+
+body.is-drag-selecting,
+body.is-drag-selecting * {
+  user-select: none !important;
+  -webkit-user-select: none !important;
+}
+
+.table-sticky td.col-checkbox,
+.history-table td.history-col-checkbox {
+  cursor: pointer;
+  user-select: none;
+}
+
+.btn-outline-amber {
+  background: var(--bg-card);
+  border: 1px solid #d97706;
+  color: #d97706;
+  font-weight: 600;
+  transition: all 0.2s ease;
+}
+.btn-outline-amber:hover {
+  background: #fef3c7;
+  border-color: #b45309;
+  color: #b45309;
+  transform: translateY(-1px);
+}
+[data-theme="dark"] .btn-outline-amber {
+  background: var(--bg-card);
+  border-color: #d97706;
+  color: #fbbf24;
+}
+[data-theme="dark"] .btn-outline-amber:hover {
+  background: rgba(217, 119, 6, 0.2);
+  border-color: #f59e0b;
+  color: #fde68a;
+}
+
+
+/* NÂNG CẤP HIỆU NĂNG CHO BẢNG VÀ VIRTUAL SCROLLING */
+.table-paused-background {
+  content-visibility: hidden !important;
+  contain: strict !important;
+  pointer-events: none !important;
+}
+
+.virtual-spacer {
+  border: none !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  background: transparent !important;
+  pointer-events: none !important;
+  user-select: none !important;
+}
+
+.virtual-spacer td {
+  border: none !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  background: transparent !important;
+  height: inherit !important;
 }

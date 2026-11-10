@@ -352,7 +352,7 @@ function renderTable() {
     }
 
     let rowHtml = `
-      <tr class="${trClasses.join(' ')}">
+      <tr class="${trClasses.join(' ')}" data-row-id="${row.id}" data-index="${idx}">
         <td class="col-checkbox" style="text-align: center;">
           <input type="checkbox" class="main-row-cb" data-id="${row.id}" ${isChecked ? 'checked' : ''} onchange="mainTableBulkManager && mainTableBulkManager.toggleRow('${row.id}', this.checked)">
         </td>
@@ -365,7 +365,7 @@ function renderTable() {
           </div>
         </td>
 
-        <td class="col-hotel-name">
+        <td class="col-hotel-name editable-cell" data-col-id="0">
           <div class="hotel-name-cell" title="${escapeHtml(hotelName)}">
             <span>🏨</span>
             ${dashGroupTag}
@@ -379,9 +379,17 @@ function renderTable() {
     for (let colId = 1; colId < 26; colId++) {
       const colDef = SCHEMA_26[colId];
       const val = row.cells[colId] || '';
+      // Các cột cấm chỉnh sửa trên Bảng chính:
+      // 11: Ngày nhận báo giá, hợp đồng (email)
+      // 12: Ngày up TT NCC (email)
+      // 19: Ngày nhận báo giá, hợp đồng (zalo)
+      // 20: Ngày up TT NCC (zalo)
+      // 25: Url
+      const isNonEditable = [11, 12, 19, 20, 25].includes(colId);
+      const editableClass = isNonEditable ? '' : ' editable-cell';
 
       if (!val) {
-        rowHtml += `<td style="text-align: center;"><span class="cell-empty">-</span></td>`;
+        rowHtml += `<td class="${editableClass}" data-col-id="${colId}" style="text-align: center;"><span class="cell-empty">-</span></td>`;
         continue;
       }
 
@@ -394,7 +402,7 @@ function renderTable() {
         } else if (row.hasDupPhoneFollowers) {
           phoneDupTag = ` <span class="badge-dup-orig-tag" title="Số Phone gốc đầu tiên tại STT #${displayStt}">[Gốc #${displayStt}]</span>`;
         }
-        rowHtml += `<td><span class="cell-phone">${escapeHtml(val)}</span>${phoneDupTag}</td>`;
+        rowHtml += `<td class="${editableClass}" data-col-id="${colId}"><span class="cell-phone">${escapeHtml(val)}</span>${phoneDupTag}</td>`;
       } else if (colDef.type === 'email') {
         let emailDupTag = '';
         if (row.isDup && row.isDupDb && row.dupDbEmail) {
@@ -404,25 +412,25 @@ function renderTable() {
         } else if (row.hasDupEmailFollowers) {
           emailDupTag = ` <span class="badge-dup-orig-tag" title="Email gốc đầu tiên tại STT #${displayStt}">[Gốc #${displayStt}]</span>`;
         }
-        rowHtml += `<td><div class="cell-text-truncated" title="${escapeHtml(val)}">${escapeHtml(val)}${emailDupTag}</div></td>`;
+        rowHtml += `<td class="${editableClass}" data-col-id="${colId}"><div class="cell-text-truncated" title="${escapeHtml(val)}">${escapeHtml(val)}${emailDupTag}</div></td>`;
       } else if (colDef.type === 'date') {
-        rowHtml += `<td><span class="cell-date">📅 ${escapeHtml(val)}</span></td>`;
+        rowHtml += `<td class="${editableClass}" data-col-id="${colId}"><span class="cell-date">📅 ${escapeHtml(val)}</span></td>`;
       } else if (colDef.type === 'mark') {
-        rowHtml += `<td style="text-align: center;"><span class="cell-mark-x">✓</span></td>`;
+        rowHtml += `<td class="${editableClass}" data-col-id="${colId}" style="text-align: center;"><span class="cell-mark-x">✓</span></td>`;
       } else if (colDef.type === 'cat') {
-        rowHtml += `<td><span class="cell-cat">${escapeHtml(val)}</span></td>`;
+        rowHtml += `<td class="${editableClass}" data-col-id="${colId}"><span class="cell-cat">${escapeHtml(val)}</span></td>`;
       } else if (colDef.type === 'staff') {
-        rowHtml += `<td><span class="cell-staff">👤 ${escapeHtml(val)}</span></td>`;
+        rowHtml += `<td class="${editableClass}" data-col-id="${colId}"><span class="cell-staff">👤 ${escapeHtml(val)}</span></td>`;
       } else if (colDef.type === 'ai-r') {
         const isDate = /^\d{2}\/\d{2}\/\d{4}$/.test(val);
         const tooltip = isDate ? `Đọc AI ngày: ${escapeHtml(val)}` : (val === 'x' ? 'Đã đọc AI (x)' : `Đọc AI: ${escapeHtml(val)}`);
-        rowHtml += `<td><span class="cell-ai-read" title="${tooltip}">🤖 ${escapeHtml(val)}</span></td>`;
+        rowHtml += `<td class="${editableClass}" data-col-id="${colId}"><span class="cell-ai-read" title="${tooltip}">🤖 ${escapeHtml(val)}</span></td>`;
       } else if (colDef.type === 'ai-c') {
-        rowHtml += `<td><span class="cell-ai-chk">✨ ${escapeHtml(val)}</span></td>`;
+        rowHtml += `<td class="${editableClass}" data-col-id="${colId}"><span class="cell-ai-chk">✨ ${escapeHtml(val)}</span></td>`;
       } else if (colDef.type === 'url' && val.startsWith('http')) {
-        rowHtml += `<td class="col-maps"><a class="cell-link" href="${escapeHtml(val)}" target="_blank" rel="noreferrer">📍 Mở Maps</a></td>`;
+        rowHtml += `<td class="col-maps" data-col-id="${colId}"><a class="cell-link" href="${escapeHtml(val)}" target="_blank" rel="noreferrer">📍 Mở Maps</a></td>`;
       } else {
-        rowHtml += `<td><div class="cell-text-truncated" title="${escapeHtml(val)}">${escapeHtml(val)}</div></td>`;
+        rowHtml += `<td class="${editableClass}" data-col-id="${colId}"><div class="cell-text-truncated" title="${escapeHtml(val)}">${escapeHtml(val)}</div></td>`;
       }
     }
 
@@ -766,6 +774,7 @@ function clearCurrentData() {
     dupStats = { total: 0, name: 0, phone: 0, email: 0 };
     formatCheckPerformed = false;
     formatWarnedCount = 0;
+    formatTotalChecked = 0;
     if (mainTableBulkManager) mainTableBulkManager.clearSelection();
     if (typeof switchActiveWarningType === 'function') switchActiveWarningType('none');
     document.getElementById('fileInput').value = '';

@@ -380,6 +380,7 @@ function standardizeAllDatesNow() {
 // SAO CHÉP DỮ LIỆU BẢNG THÀNH JSON
 // ========================================================
 function copyTableToJson() {
+  if (typeof commitActiveInlineEditor === 'function') commitActiveInlineEditor();
   if (!displayedDataset || displayedDataset.length === 0) {
     showToast('Không có dữ liệu trong bảng để sao chép!', 'warning');
     return;
@@ -445,9 +446,76 @@ function copyTableToJson() {
 
 
 // ========================================================
+// SAO CHÉP TOÀN BỘ DỮ LIỆU BẢNG CHÍNH VÀO CLIPBOARD (26 CỘT, KHÔNG TIÊU ĐỀ)
+// ========================================================
+function copyTableData() {
+  if (typeof commitActiveInlineEditor === 'function') commitActiveInlineEditor();
+  if (!displayedDataset || displayedDataset.length === 0) {
+    showToast('Không có dữ liệu trong bảng để sao chép!', 'warning');
+    return;
+  }
+
+  showToast(`Đang sao chép ${displayedDataset.length} hàng dữ liệu vào Clipboard...`, 'info');
+
+  const rows = [];
+  for (let i = 0; i < displayedDataset.length; i++) {
+    const item = displayedDataset[i];
+    const cells = item.cells || [];
+    const rowValues = [];
+    for (let c = 0; c < 26; c++) {
+      let val = cells[c];
+      if (c === 2) {
+        val = formatPhoneNumber(val || '');
+      } else {
+        val = (val !== undefined && val !== null) ? String(val) : '';
+      }
+      // Khử ký tự tab và xuống dòng trong nội dung ô để tránh lệch cột và lệch dòng khi dán vào bảng tính
+      val = val.replace(/\t/g, ' ').replace(/\r?\n/g, ' ').trim();
+      rowValues.push(val);
+    }
+    rows.push(rowValues.join('\t'));
+  }
+
+  const tsvText = rows.join('\r\n');
+
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(tsvText).then(() => {
+      showToast(`Đã sao chép thành công ${displayedDataset.length} hàng dữ liệu (26 cột) vào Clipboard!`, 'success');
+    }).catch(() => {
+      copyDataUsingTextarea(tsvText, displayedDataset.length);
+    });
+  } else {
+    copyDataUsingTextarea(tsvText, displayedDataset.length);
+  }
+}
+
+function copyDataUsingTextarea(text, count) {
+  try {
+    const textarea = document.createElement('textarea');
+    textarea.value = text;
+    textarea.style.position = 'fixed';
+    textarea.style.left = '-9999px';
+    textarea.style.top = '0';
+    document.body.appendChild(textarea);
+    textarea.focus();
+    textarea.select();
+    const successful = document.execCommand('copy');
+    document.body.removeChild(textarea);
+    if (successful) {
+      showToast(`Đã sao chép thành công ${count} hàng dữ liệu (26 cột) vào Clipboard!`, 'success');
+    } else {
+      showToast('Không thể tự động sao chép! Trình duyệt chặn quyền truy cập Clipboard.', 'error');
+    }
+  } catch (err) {
+    showToast('Lỗi khi sao chép vào Clipboard: ' + (err.message || err), 'error');
+  }
+}
+
+// ========================================================
 // XUẤT TỆP EXCEL (.XLSX) 26 CỘT CHUẨN
 // ========================================================
 function exportExcel() {
+  if (typeof commitActiveInlineEditor === 'function') commitActiveInlineEditor();
   if (displayedDataset.length === 0) {
     showToast('Không có dữ liệu để xuất file!', 'warning');
     return;

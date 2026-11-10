@@ -1,3 +1,30 @@
+
+// ========================================================
+// HIỆU NĂNG CAO: TÁCH BIỆT 2 BẢNG VÀ VIRTUAL SCROLLING
+// ========================================================
+let isHistoryModalOpen = false;
+let hasPendingMainTableUpdate = false;
+let historySearchDebounceTimer = null;
+
+function debounceHistorySearch() {
+  if (historySearchDebounceTimer) clearTimeout(historySearchDebounceTimer);
+  historySearchDebounceTimer = setTimeout(() => {
+    const container = document.getElementById('historyTableContainer');
+    if (container) container.scrollTop = 0;
+    renderFilterHistoryTable();
+  }, 120);
+}
+
+const VIRTUAL_ROW_HEIGHT = 44;
+const VIRTUAL_BUFFER = 20;
+const VIRTUAL_THRESHOLD = 50;
+
+let historyVirtualState = {
+  scrollTop: 0,
+  startIndex: -1,
+  endIndex: -1
+};
+
 /**
  * FILTER & DELETION HISTORY ENGINE (LỊCH SỬ LỌC)
  * Quản lý các dòng dữ liệu bị loại bỏ/ẩn qua các bộ lọc và khối trùng lặp
@@ -14,6 +41,171 @@ let currentHistoryFilteredItems = []; // Lưu danh sách các dòng đang hiển
 let lastRenderedDropdownTab = null;
 let lastRenderedDropdownKeys = '';
 let lastRenderedTotalProvinces = -1;
+
+
+// ========================================================
+// QUẢN LÝ TRẠNG THÁI RIÊNG BIỆT CHO TỪNG TAB TRONG POPUP
+// (Bảo toàn checkbox đã chọn, bộ lọc nguyên nhân, tìm kiếm, scroll, batch edit)
+// ========================================================
+function createDefaultHistoryTabState() {
+  return {
+    selectedIds: new Set(),
+    selectedHistoryReasons: null,
+    selectedHistoryProvinces: null,
+    searchQuery: '',
+    searchColumn: 'all',
+    scrollTop: 0,
+    scrollLeft: 0,
+    historyDashDupsChecked: false,
+    isBatchEditDashActive: false,
+    batchEditKeywords: ''
+  };
+}
+
+const historyTabStates = {
+  all: createDefaultHistoryTabState(),
+  dup: createDefaultHistoryTabState(),
+  smart: createDefaultHistoryTabState(),
+  format: createDefaultHistoryTabState(),
+  table: createDefaultHistoryTabState()
+};
+
+function getHistoryTabState(tabKey) {
+  const k = tabKey || 'all';
+  if (!historyTabStates[k]) {
+    historyTabStates[k] = createDefaultHistoryTabState();
+  }
+  return historyTabStates[k];
+}
+
+function saveCurrentTabState() {
+  const currentTab = currentHistorySource || 'all';
+  const state = getHistoryTabState(currentTab);
+
+  if (historyBulkManager) {
+    state.selectedIds = new Set(historyBulkManager.selectedIds);
+  }
+
+  state.selectedHistoryReasons = selectedHistoryReasons ? new Set(selectedHistoryReasons) : null;
+  state.selectedHistoryProvinces = selectedHistoryProvinces ? new Set(selectedHistoryProvinces) : null;
+
+  const searchInput = document.getElementById('historySearchInput');
+  state.searchQuery = searchInput ? searchInput.value : '';
+  state.searchColumn = currentHistorySearchColumn || 'all';
+
+  const container = document.getElementById('historyTableContainer');
+  if (container) {
+    state.scrollTop = container.scrollTop || 0;
+    state.scrollLeft = container.scrollLeft || 0;
+  }
+
+  state.historyDashDupsChecked = !!historyDashDupsChecked;
+  state.isBatchEditDashActive = !!isBatchEditDashActive;
+  const kwInput = document.getElementById('historyBatchEditKeywordsInput');
+  if (kwInput) {
+    state.batchEditKeywords = kwInput.value || '';
+  }
+}
+
+function restoreTabState(targetTab) {
+  const state = getHistoryTabState(targetTab);
+
+  // 1. Phục hồi bộ lọc nguyên nhân & tỉnh thành
+  selectedHistoryReasons = state.selectedHistoryReasons ? new Set(state.selectedHistoryReasons) : null;
+  selectedHistoryProvinces = state.selectedHistoryProvinces ? new Set(state.selectedHistoryProvinces) : null;
+  isProvinceSubmenuExpanded = false;
+  provinceSearchFilterQuery = '';
+  lastRenderedDropdownTab = null;
+  closeHistoryReasonDropdown();
+
+  // 2. Phục hồi tìm kiếm
+  const searchInput = document.getElementById('historySearchInput');
+  if (searchInput) {
+    searchInput.value = state.searchQuery || '';
+  }
+  currentHistorySearchColumn = state.searchColumn || 'all';
+  const colLabel = document.getElementById('historySearchColLabel');
+  if (colLabel) {
+    const colNameMap = {
+      all: 'Tất cả cột',
+      hotelName: 'Tên khách sạn',
+      email: 'Email',
+      phone: 'Phone',
+      category: 'CategoryName',
+      address: 'Địa chỉ',
+      maps: 'Maps Url',
+      reason: 'Nguyên nhân'
+    };
+    colLabel.textContent = colNameMap[currentHistorySearchColumn] || 'Tất cả cột';
+  }
+  document.querySelectorAll('.history-search-col-option').forEach(opt => {
+    opt.classList.toggle('active', opt.getAttribute('data-col') === currentHistorySearchColumn);
+  });
+  closeHistorySearchColDropdown();
+
+  // 3. Phục hồi trạng thái dash dups & batch edit
+  historyDashDupsChecked = !!state.historyDashDupsChecked;
+  isBatchEditDashActive = !!state.isBatchEditDashActive;
+  const kwInput = document.getElementById('historyBatchEditKeywordsInput');
+  if (kwInput && state.batchEditKeywords !== undefined) {
+    kwInput.value = state.batchEditKeywords;
+  }
+
+  // 4. Phục hồi danh sách chọn trong historyBulkManager
+  if (historyBulkManager) {
+    historyBulkManager.selectedIds = new Set(state.selectedIds);
+  }
+
+  // 5. Cập nhật tab active trên giao diện
+  currentHistorySource = targetTab;
+  document.querySelectorAll('.history-tab-btn').forEach(btn => {
+    btn.classList.toggle('active', btn.getAttribute('data-source') === currentHistorySource);
+  });
+
+  // 6. Phục hồi vị trí cuộn trước khi render để lát cắt ảo đọc đúng scrollTop
+  const container = document.getElementById('historyTableContainer');
+  if (container) {
+    container.scrollTop = state.scrollTop || 0;
+    container.scrollLeft = state.scrollLeft || 0;
+  }
+
+  // 7. Render bảng lịch sử lọc
+  renderFilterHistoryTable();
+
+  // 8. Đảm bảo vị trí cuộn sau khi render
+  if (container) {
+    container.scrollTop = state.scrollTop || 0;
+    container.scrollLeft = state.scrollLeft || 0;
+    if (typeof renderHistoryVirtualSlice === 'function') {
+      renderHistoryVirtualSlice(true);
+    }
+  }
+
+  // 9. Đồng bộ giao diện checkbox và các nút bulk
+  if (historyBulkManager) {
+    historyBulkManager.syncUI();
+  }
+  if (typeof updateConfirmBatchEditBtn === 'function') {
+    updateConfirmBatchEditBtn();
+  }
+}
+
+function purgeInvalidIdsFromTabStates() {
+  const validIds = new Set(filterHistoryList.map(h => String(h.id)));
+  if (typeof getTableFilteredOutItems === 'function') {
+    getTableFilteredOutItems().forEach(t => validIds.add(String(t.id)));
+  }
+  for (const tabKey of Object.keys(historyTabStates)) {
+    const state = historyTabStates[tabKey];
+    if (state && state.selectedIds) {
+      for (const id of state.selectedIds) {
+        if (!validIds.has(String(id))) {
+          state.selectedIds.delete(id);
+        }
+      }
+    }
+  }
+}
 
 // BULK SELECTION MANAGER CHO BẢNG LỊCH SỬ LỌC
 let historyBulkManager = null;
@@ -136,59 +328,47 @@ function updateFilterHistoryButtons() {
   const btnDup = document.getElementById('btnHistoryDup');
   const btnSmart = document.getElementById('btnHistorySmart');
   const btnTable = document.getElementById('btnHistoryTable');
-
-  // Khối quản lý trùng lặp: Chỉ tương tác sau khi việc chủ động xóa dữ liệu được thực hiện
-  const hasDupHistory = filterHistoryList.some(h => h.sourceType === 'dup');
-  if (btnDup) {
-    btnDup.disabled = !hasDupHistory;
-    btnDup.style.opacity = hasDupHistory ? '1' : '0.45';
-    btnDup.style.cursor = hasDupHistory ? 'pointer' : 'not-allowed';
-    btnDup.title = hasDupHistory
-      ? `Xem lịch sử các dòng đã xóa từ Khối trùng lặp (${filterHistoryList.filter(h => h.sourceType === 'dup').length} dòng)`
-      : 'Chưa có dữ liệu bị xóa từ Khối trùng lặp';
-  }
-
-  // Bộ lọc thông minh: Chỉ tương tác sau khi việc chủ động xóa dữ liệu được thực hiện
-  const hasSmartHistory = filterHistoryList.some(h => h.sourceType === 'smart');
-  if (btnSmart) {
-    btnSmart.disabled = !hasSmartHistory;
-    btnSmart.style.opacity = hasSmartHistory ? '1' : '0.45';
-    btnSmart.style.cursor = hasSmartHistory ? 'pointer' : 'not-allowed';
-    btnSmart.title = hasSmartHistory
-      ? `Xem lịch sử các dòng đã xóa từ Bộ lọc thông minh (${filterHistoryList.filter(h => h.sourceType === 'smart').length} dòng)`
-      : 'Chưa có dữ liệu bị xóa từ Bộ lọc thông minh';
-  }
-
-  // Khối bộ lọc format: Chỉ tương tác sau khi việc chủ động xóa dữ liệu được thực hiện
   const btnFormat = document.getElementById('btnHistoryFormat');
-  const hasFormatHistory = filterHistoryList.some(h => h.sourceType === 'format');
-  if (btnFormat) {
-    btnFormat.disabled = !hasFormatHistory;
-    btnFormat.style.opacity = hasFormatHistory ? '1' : '0.45';
-    btnFormat.style.cursor = hasFormatHistory ? 'pointer' : 'not-allowed';
-    btnFormat.title = hasFormatHistory
-      ? `Xem lịch sử các dòng đã xóa từ Bộ lọc format (${filterHistoryList.filter(h => h.sourceType === 'format').length} dòng)`
-      : 'Chưa có dữ liệu bị xóa từ Bộ lọc format';
+
+  // Nút Lịch sử lọc luôn luôn mở và tương tác được
+  const dupCount = filterHistoryList.filter(h => h.sourceType === 'dup').length;
+  if (btnDup) {
+    btnDup.disabled = false;
+    btnDup.style.opacity = '1';
+    btnDup.style.cursor = 'pointer';
+    btnDup.title = `Xem lịch sử các dòng trùng lặp (${dupCount} dòng)`;
   }
 
-  // Khối tương tác với bảng: Hiển thị số lượng dữ liệu bị ẩn bởi bộ lọc HOẶC xóa chủ động tại bảng
+  const smartCount = filterHistoryList.filter(h => h.sourceType === 'smart').length;
+  if (btnSmart) {
+    btnSmart.disabled = false;
+    btnSmart.style.opacity = '1';
+    btnSmart.style.cursor = 'pointer';
+    btnSmart.title = `Xem lịch sử bộ lọc thông minh (${smartCount} dòng)`;
+  }
+
+  const formatCount = filterHistoryList.filter(h => h.sourceType === 'format').length;
+  if (btnFormat) {
+    btnFormat.disabled = false;
+    btnFormat.style.opacity = '1';
+    btnFormat.style.cursor = 'pointer';
+    btnFormat.title = `Xem lịch sử bộ lọc format (${formatCount} dòng)`;
+  }
+
   const manualTableCount = filterHistoryList.filter(h => h.sourceType === 'table').length;
   const hiddenTableItems = (typeof getTableFilteredOutItems === 'function') ? getTableFilteredOutItems() : [];
   const hiddenTableCount = hiddenTableItems.length;
   const totalTableHistoryCount = hiddenTableCount + manualTableCount;
-  const isTableReduced = (hotelDataset.length > 0 && hiddenTableCount > 0) || manualTableCount > 0;
   const countSpan = document.getElementById('historyTableCount');
   if (countSpan) {
     countSpan.textContent = totalTableHistoryCount > 0 ? totalTableHistoryCount.toLocaleString() : '0';
   }
 
   if (btnTable) {
-    btnTable.disabled = !isTableReduced;
-    btnTable.style.opacity = isTableReduced ? '1' : '0.45';
-    btnTable.style.cursor = isTableReduced ? 'pointer' : 'not-allowed';
-    btnTable.title = isTableReduced
-      ? `Xem danh sách ${totalTableHistoryCount} dữ liệu đang bị ẩn/loại bỏ bởi bộ lọc hoặc xóa chủ động`
-      : 'Không có dữ liệu bị ẩn/lọc trên bảng';
+    btnTable.disabled = false;
+    btnTable.style.opacity = '1';
+    btnTable.style.cursor = 'pointer';
+    btnTable.title = `Xem danh sách ${totalTableHistoryCount} dữ liệu bị ẩn/loại bỏ bởi bộ lọc hoặc xóa chủ động`;
   }
 }
 
@@ -677,61 +857,54 @@ document.addEventListener('click', (e) => {
 // 3. MỞ VÀ ĐÓNG MODAL LỊCH SỬ LỌC
 // ========================================================
 function openFilterHistoryModal(source) {
-  currentHistorySource = source || 'all';
+  isHistoryModalOpen = true;
+  hasPendingMainTableUpdate = false;
+
+  // Cho bảng chính bên ngoài tạm nghỉ hiển thị và giải phóng layout engine
+  const cardWrapper = document.getElementById('tableCardWrapper');
+  if (cardWrapper) cardWrapper.classList.add('table-paused-background');
 
   const modal = document.getElementById('filterHistoryModal');
   if (!modal) return;
 
-  const searchInput = document.getElementById('historySearchInput');
-  if (searchInput) searchInput.value = '';
-
-  currentHistorySearchColumn = 'all';
-  const colLabel = document.getElementById('historySearchColLabel');
-  if (colLabel) colLabel.textContent = 'Tất cả cột';
-  document.querySelectorAll('.history-search-col-option').forEach(opt => {
-    opt.classList.toggle('active', opt.getAttribute('data-col') === 'all');
-  });
-  if (searchInput) searchInput.placeholder = 'Tìm kiếm trong lịch sử...';
-  closeHistorySearchColDropdown();
-
-  selectedHistoryReasons = null;
-  selectedHistoryProvinces = null;
-  isProvinceSubmenuExpanded = false;
-  provinceSearchFilterQuery = '';
-  lastRenderedDropdownTab = null;
-  closeHistoryReasonDropdown();
-
-  // Đánh dấu tab đang chọn
-  document.querySelectorAll('.history-tab-btn').forEach(btn => {
-    btn.classList.toggle('active', btn.getAttribute('data-source') === currentHistorySource);
-  });
+  const targetTab = source || currentHistorySource || 'all';
+  restoreTabState(targetTab);
 
   updateHistoryStickyUI();
-  renderFilterHistoryTable();
+  if (typeof initInlineEditing === 'function') initInlineEditing();
   modal.classList.add('open');
 }
 
 function closeFilterHistoryModal() {
   const modal = document.getElementById('filterHistoryModal');
   if (modal) modal.classList.remove('open');
+
+  // Lưu lại toàn bộ trạng thái của tab hiện tại trước khi đóng modal
+  saveCurrentTabState();
+
   closeHistoryReasonDropdown();
   closeHistorySearchColDropdown();
-  if (historyBulkManager) historyBulkManager.clearSelection();
+
+  // Đánh dấu modal đã đóng và khôi phục hiển thị cho bảng chính
+  isHistoryModalOpen = false;
+  const cardWrapper = document.getElementById('tableCardWrapper');
+  if (cardWrapper) cardWrapper.classList.remove('table-paused-background');
+
+  // Nếu có cập nhật dữ liệu khi đang mở popup, đồng bộ bảng chính 1 lần duy nhất
+  if (hasPendingMainTableUpdate) {
+    hasPendingMainTableUpdate = false;
+    if (typeof analyzeAndCheckDuplicates === 'function') analyzeAndCheckDuplicates();
+    if (typeof evaluatePassiveProtectionOnDataset === 'function') evaluatePassiveProtectionOnDataset();
+    if (typeof evaluateSmartFiltersOnDataset === 'function') evaluateSmartFiltersOnDataset();
+    if (typeof populateDropdownFilters === 'function') populateDropdownFilters();
+    if (typeof applyFilters === 'function') applyFilters();
+  }
 }
 
 function setHistorySourceFilter(source) {
-  currentHistorySource = source;
-  selectedHistoryReasons = null;
-  selectedHistoryProvinces = null;
-  isProvinceSubmenuExpanded = false;
-  provinceSearchFilterQuery = '';
-  lastRenderedDropdownTab = null;
-  closeHistoryReasonDropdown();
-  if (historyBulkManager) historyBulkManager.clearSelection();
-  document.querySelectorAll('.history-tab-btn').forEach(btn => {
-    btn.classList.toggle('active', btn.getAttribute('data-source') === currentHistorySource);
-  });
-  renderFilterHistoryTable();
+  if (source === currentHistorySource) return;
+  saveCurrentTabState();
+  restoreTabState(source);
 }
 
 // ========================================================
@@ -819,6 +992,11 @@ function renderFilterHistoryTable() {
   if (btnHistDashRestore) {
     btnHistDashRestore.style.display = (isOnlyDashReason && historyDashDupsChecked) ? 'inline-flex' : 'none';
   }
+  const btnHistBatchEditDash = document.getElementById('btnHistoryBatchEditDash');
+  if (btnHistBatchEditDash) {
+    btnHistBatchEditDash.style.display = isOnlyDashReason ? 'inline-flex' : 'none';
+  }
+  // Giữ nguyên batch edit state cho tab format khi chuyển tab
 
   if (isOnlyDashReason && historyDashDupsChecked) {
     activeItems = activeItems.filter(entry => entry.item._isDashDup);
@@ -922,68 +1100,157 @@ function renderFilterHistoryTable() {
   // Đồng bộ trạng thái ghim cột tên
   updateHistoryStickyUI();
 
-  // Render các dòng của bảng (8 CỘT: Tên khách sạn, email, Phone, CategoryName, Address, Maps Url, Nguyên nhân, Action)
-  tbody.innerHTML = activeItems.map(entry => {
-    const it = entry.item;
-    const hotelName = escapeHtml(String(it.cells ? it.cells[0] : (it.hotelName || '-')));
-    const email = escapeHtml(String(it.cells ? it.cells[1] : (it.email || '-')));
-    const phone = escapeHtml(String(it.cells ? it.cells[2] : (it.phone || '-')));
-    const category = escapeHtml(String(it.cells ? it.cells[3] : (it.category || '-')));
-    const address = escapeHtml(String(it.cells ? it.cells[24] : (it.address || '-')));
+  // Hàm render HTML cho từng dòng trong bảng popup (8 CỘT)
+function renderHistoryRowHtml(entry, index) {
+  const it = entry.item || {};
+  const hotelName = escapeHtml(String(it.cells ? it.cells[0] : (it.hotelName || '-')));
+  const email = escapeHtml(String(it.cells ? it.cells[1] : (it.email || '-')));
+  const phone = escapeHtml(String(it.cells ? it.cells[2] : (it.phone || '-')));
+  const category = escapeHtml(String(it.cells ? it.cells[3] : (it.category || '-')));
+  const address = escapeHtml(String(it.cells ? it.cells[24] : (it.address || '-')));
 
-    // Cột Maps Url: Đọc từ cells[25] (Url link maps)
-    const rawMapUrl = String((it.cells && it.cells[25] !== undefined) ? it.cells[25] : (it.url || it.link || it.maps || it['Url'] || '')).trim();
-    const mapUrlClean = rawMapUrl.replace(/^['"]|['"]$/g, '').trim();
-    let mapUrlHtml = `<span style="color: var(--text-muted); font-size: 0.8rem;">-</span>`;
-    if (mapUrlClean && mapUrlClean !== '-' && mapUrlClean !== '—' && mapUrlClean !== '(trống)') {
-      const href = mapUrlClean.startsWith('http') ? mapUrlClean : ('https://' + mapUrlClean);
-      mapUrlHtml = `<a class="cell-link" href="${escapeHtml(href)}" target="_blank" rel="noreferrer" title="${escapeHtml(mapUrlClean)}">📍 Mở Maps</a>`;
-    }
+  // Cột Maps Url: Đọc từ cells[25] (Url link maps)
+  const rawMapUrl = String((it.cells && it.cells[25] !== undefined) ? it.cells[25] : (it.url || it.link || it.maps || it['Url'] || '')).trim();
+  const mapUrlClean = rawMapUrl.replace(/^['"]|['"]$/g, '').trim();
+  let mapUrlHtml = `<span style="color: var(--text-muted); font-size: 0.8rem;">-</span>`;
+  if (mapUrlClean && mapUrlClean !== '-' && mapUrlClean !== '—' && mapUrlClean !== '(trống)') {
+    const href = mapUrlClean.startsWith('http') ? mapUrlClean : ('https://' + mapUrlClean);
+    mapUrlHtml = `<a class="cell-link" href="${escapeHtml(href)}" target="_blank" rel="noreferrer" title="${escapeHtml(mapUrlClean)}">📍 Mở Maps</a>`;
+  }
 
-    const reason = escapeHtml(entry.reason || 'Đã loại bỏ');
+  const reason = escapeHtml(entry.reason || 'Đã loại bỏ');
 
-    // Huy hiệu màu tương ứng theo lý do
-    let reasonBadgeClass = 'badge-reason-generic';
-    if (entry.reason && entry.reason.includes('Trùng tên')) reasonBadgeClass = 'badge-reason-name';
-    else if (entry.reason && entry.reason.includes('Trùng SĐT')) reasonBadgeClass = 'badge-reason-phone';
-    else if (entry.reason && entry.reason.includes('Trùng Email')) reasonBadgeClass = 'badge-reason-email';
-    else if (entry.reason && entry.reason.includes('tỉnh thành')) reasonBadgeClass = 'badge-reason-province';
-    else if (entry.reason && entry.reason.includes('từ khóa')) reasonBadgeClass = 'badge-reason-smart';
-    else if (entry.reason && (entry.reason.includes('dấu -') || entry.reason.includes('dấu (-)') || entry.reason.includes('Chứa dấu -') || entry.reason.includes('Tên chứa dấu (-)'))) reasonBadgeClass = 'badge-reason-dash';
-    else if (entry.reason && (entry.reason.includes('Sai loại hình') || entry.reason.includes('sai loại hình'))) reasonBadgeClass = 'badge-reason-format';
+  // Huy hiệu màu tương ứng theo lý do
+  let reasonBadgeClass = 'badge-reason-generic';
+  if (entry.reason && entry.reason.includes('Trùng tên')) reasonBadgeClass = 'badge-reason-name';
+  else if (entry.reason && entry.reason.includes('Trùng SĐT')) reasonBadgeClass = 'badge-reason-phone';
+  else if (entry.reason && entry.reason.includes('Trùng Email')) reasonBadgeClass = 'badge-reason-email';
+  else if (entry.reason && entry.reason.includes('tỉnh thành')) reasonBadgeClass = 'badge-reason-province';
+  else if (entry.reason && entry.reason.includes('từ khóa')) reasonBadgeClass = 'badge-reason-smart';
+  else if (entry.reason && (entry.reason.includes('dấu -') || entry.reason.includes('dấu (-)') || entry.reason.includes('Chứa dấu -') || entry.reason.includes('Tên chứa dấu (-)'))) reasonBadgeClass = 'badge-reason-dash';
+  else if (entry.reason && (entry.reason.includes('Sai loại hình') || entry.reason.includes('sai loại hình'))) reasonBadgeClass = 'badge-reason-format';
 
-    const isChecked = historyBulkManager ? historyBulkManager.isSelected(entry.id) : false;
-    const rowSelectedAttr = isChecked ? ' class="is-row-selected"' : '';
+  const isChecked = historyBulkManager ? historyBulkManager.isSelected(entry.id) : false;
+  const isCandidate = (currentHistorySource === 'format') && !!(it._batchEditCandidate && it._batchEditNewName);
+  const rowClasses = [
+    isChecked ? 'is-row-selected' : '',
+    isCandidate ? 'row-batch-edit-candidate' : ''
+  ].filter(Boolean).join(' ');
+  const rowSelectedAttr = rowClasses ? ` class="${rowClasses}"` : '';
 
-    return `
-      <tr${rowSelectedAttr}>
-        <td class="history-col-checkbox">
-          <input type="checkbox" class="history-row-cb" data-id="${escapeHtml(entry.id)}" ${isChecked ? 'checked' : ''} onchange="historyBulkManager && historyBulkManager.toggleRow('${escapeHtml(entry.id)}', this.checked)">
-        </td>
-        <td class="history-col-name font-semibold" title="${hotelName}">
-          ${(it._isDashDup && it._dashGroupNum) ? `<span class="badge-dash-group" style="padding: 1px 6px; font-size: 0.68rem; margin-right: 4px;">[Nhóm ${it._dashGroupNum}]</span>` : ''}
-          ${escapeHtml(hotelName)}
-          ${(it._isDashDup && it._dashRoomSuffix) ? `<span class="badge-room-suffix" style="padding: 1px 6px; font-size: 0.68rem; margin-left: 4px;">🏷️ ${escapeHtml(it._dashRoomSuffix)}</span>` : ''}
-        </td>
-        <td title="${email}">${email}</td>
-        <td>${phone}</td>
-        <td><span class="badge-cat-tag">${category}</span></td>
-        <td title="${address}">${address}</td>
-        <td class="history-col-maps" style="text-align: center; white-space: nowrap;">${mapUrlHtml}</td>
-        <td><span class="badge-reason ${reasonBadgeClass}">${reason}</span></td>
-        <td class="history-col-action" style="text-align: center; white-space: nowrap;">
-          <div style="display: inline-flex; gap: 6px;">
-            <button type="button" class="btn-action-restore" onclick="restoreHistoryItem('${entry.id}')" title="Khôi phục dòng này trở lại bảng dữ liệu chính">
-              ↩️ Khôi phục
-            </button>
-            <button type="button" class="btn-action-delete" onclick="removeHistoryItem('${entry.id}')" title="Xóa bỏ vĩnh viễn dòng này khỏi popup">
-              🗑️ Xóa bỏ
-            </button>
+  return `
+    <tr${rowSelectedAttr} data-history-id="${escapeHtml(entry.id)}" data-index="${index}">
+      <td class="history-col-checkbox">
+        <input type="checkbox" class="history-row-cb" data-id="${escapeHtml(entry.id)}" ${isChecked ? 'checked' : ''} onchange="historyBulkManager && historyBulkManager.toggleRow('${escapeHtml(entry.id)}', this.checked)">
+      </td>
+      <td class="history-col-name font-semibold editable-cell" data-col-id="0" title="${hotelName}">
+        ${(it._isDashDup && it._dashGroupNum) ? `<span class="badge-dash-group" style="padding: 1px 6px; font-size: 0.68rem; margin-right: 4px;">[Nhóm ${it._dashGroupNum}]</span>` : ''}
+        ${escapeHtml(hotelName)}
+        ${(it._isDashDup && it._dashRoomSuffix) ? `<span class="badge-room-suffix" style="padding: 1px 6px; font-size: 0.68rem; margin-left: 4px;">🏷️ ${escapeHtml(it._dashRoomSuffix)}</span>` : ''}
+        ${isCandidate ? `
+          <div class="batch-edit-warning-badge" title="Tên sau khi sửa: ${escapeHtml(it._batchEditNewName)}">
+            <span>⚠️ Sửa thành:</span>
+            <strong style="color: #7c3aed;">${escapeHtml(it._batchEditNewName)}</strong>
+            ${(it._batchEditRemovedParts && it._batchEditRemovedParts.length) ? `<span style="color: #ef4444; font-size: 0.72rem; text-decoration: line-through;">(-${escapeHtml(it._batchEditRemovedParts.join(', '))})</span>` : ''}
           </div>
-        </td>
-      </tr>
-    `;
-  }).join('');
+        ` : ''}
+      </td>
+      <td class="editable-cell" data-col-id="1" title="${email}">${email}</td>
+      <td class="editable-cell" data-col-id="2">${phone}</td>
+      <td class="editable-cell" data-col-id="3"><span class="badge-cat-tag">${category}</span></td>
+      <td class="editable-cell" data-col-id="24" title="${address}">${address}</td>
+      <td class="history-col-maps" data-col-id="25" style="text-align: center; white-space: nowrap;">${mapUrlHtml}</td>
+      <td class="history-col-reason"><span class="badge-reason ${reasonBadgeClass}">${reason}</span></td>
+      <td class="history-col-action" style="text-align: center; white-space: nowrap;">
+        <div style="display: inline-flex; gap: 6px;">
+          <button type="button" class="btn-action-restore" onclick="restoreHistoryItem('${entry.id}')" title="Khôi phục dòng này trở lại bảng dữ liệu chính">
+            ↩️ Khôi phục
+          </button>
+          <button type="button" class="btn-action-delete" onclick="removeHistoryItem('${entry.id}')" title="Xóa bỏ vĩnh viễn dòng này khỏi popup">
+            🗑️ Xóa bỏ
+          </button>
+        </div>
+      </td>
+    </tr>
+  `;
+}
+
+// Hàm render lát cắt cuộn ảo (Virtual Scrolling) cho bảng popup
+function renderHistoryVirtualSlice(force = false) {
+  const tbody = document.getElementById('historyTableBody');
+  const container = document.getElementById('historyTableContainer');
+  if (!tbody || !container) return;
+
+  const items = currentHistoryFilteredItems || [];
+  const totalRows = items.length;
+
+  if (totalRows === 0) {
+    tbody.innerHTML = '';
+    return;
+  }
+
+  // Nếu số lượng nhỏ (<= VIRTUAL_THRESHOLD), render thông thường toàn bộ
+  if (totalRows <= VIRTUAL_THRESHOLD) {
+    historyVirtualState = { scrollTop: 0, startIndex: 0, endIndex: totalRows };
+    tbody.innerHTML = items.map((entry, idx) => renderHistoryRowHtml(entry, idx)).join('');
+    updateHistoryStickyUI();
+    return;
+  }
+
+  // Cuộn ảo khi danh sách lớn
+  const scrollTop = Math.max(0, container.scrollTop || 0);
+  const clientHeight = container.clientHeight || 500;
+
+  const rawStart = Math.floor(scrollTop / VIRTUAL_ROW_HEIGHT);
+  const rawEnd = Math.ceil((scrollTop + clientHeight) / VIRTUAL_ROW_HEIGHT);
+
+  const startIndex = Math.max(0, rawStart - VIRTUAL_BUFFER);
+  const endIndex = Math.min(totalRows, rawEnd + VIRTUAL_BUFFER);
+
+  if (!force && startIndex === historyVirtualState.startIndex && endIndex === historyVirtualState.endIndex) {
+    return;
+  }
+
+  historyVirtualState.startIndex = startIndex;
+  historyVirtualState.endIndex = endIndex;
+  historyVirtualState.scrollTop = scrollTop;
+
+  const topHeight = startIndex * VIRTUAL_ROW_HEIGHT;
+  const bottomHeight = Math.max(0, (totalRows - endIndex) * VIRTUAL_ROW_HEIGHT);
+
+  const topSpacer = topHeight > 0
+    ? `<tr class="virtual-spacer" style="height: ${topHeight}px;"><td colspan="9" style="height: ${topHeight}px; padding: 0; border: none; background: transparent;"></td></tr>`
+    : '';
+
+  const visibleSlice = items.slice(startIndex, endIndex);
+  const rowsHtml = visibleSlice.map((entry, idx) => renderHistoryRowHtml(entry, startIndex + idx)).join('');
+
+  const bottomSpacer = bottomHeight > 0
+    ? `<tr class="virtual-spacer" style="height: ${bottomHeight}px;"><td colspan="9" style="height: ${bottomHeight}px; padding: 0; border: none; background: transparent;"></td></tr>`
+    : '';
+
+  tbody.innerHTML = topSpacer + rowsHtml + bottomSpacer;
+  updateHistoryStickyUI();
+}
+
+  // Thiết lập lắng nghe cuộn ảo trên container (chỉ 1 lần)
+  const container = document.getElementById('historyTableContainer');
+  if (container && !container._hasVirtualScrollListener) {
+    container._hasVirtualScrollListener = true;
+    let isScrollTicking = false;
+    container.addEventListener('scroll', () => {
+      if (!isScrollTicking) {
+        requestAnimationFrame(() => {
+          renderHistoryVirtualSlice();
+          isScrollTicking = false;
+        });
+        isScrollTicking = true;
+      }
+    }, { passive: true });
+  }
+
+  // Render lát cắt ảo
+  renderHistoryVirtualSlice(true);
 
   // Đồng bộ trạng thái chọn hàng loạt & nút Xóa đã chọn
   if (!historyBulkManager) initHistoryBulkManager();
@@ -1000,11 +1267,19 @@ function restoreHistoryItem(id) {
     const found = tableItems.find(t => t.id === id);
     if (found && found.item) {
       found.item._forceVisible = true;
-      applyFilters();
-      lastRenderedDropdownTab = null;
-      renderFilterHistoryTable();
-      updateFilterHistoryButtons();
+      if (isHistoryModalOpen) {
+        hasPendingMainTableUpdate = true;
+        lastRenderedDropdownTab = null;
+        renderFilterHistoryTable();
+        updateFilterHistoryButtons();
+      } else {
+        applyFilters();
+        lastRenderedDropdownTab = null;
+        renderFilterHistoryTable();
+        updateFilterHistoryButtons();
+      }
       const name = found.item.cells ? found.item.cells[0] : 'nhà cung cấp';
+      purgeInvalidIdsFromTabStates();
       showToast(`Đã khôi phục "${name}" hiển thị trên bảng!`, 'success');
     }
     return;
@@ -1023,16 +1298,25 @@ function restoreHistoryItem(id) {
     filterHistoryList.splice(idx, 1);
 
     // Cập nhật lại các bộ lọc và hiển thị
-    analyzeAndCheckDuplicates();
-    evaluatePassiveProtectionOnDataset();
-    evaluateSmartFiltersOnDataset();
-    populateDropdownFilters();
-    applyFilters();
-    lastRenderedDropdownTab = null;
-    renderFilterHistoryTable();
-    updateFilterHistoryButtons();
+    if (isHistoryModalOpen) {
+      hasPendingMainTableUpdate = true;
+      lastRenderedDropdownTab = null;
+      renderFilterHistoryTable();
+      updateFilterHistoryButtons();
+      updateGeneralStats();
+    } else {
+      analyzeAndCheckDuplicates();
+      evaluatePassiveProtectionOnDataset();
+      evaluateSmartFiltersOnDataset();
+      populateDropdownFilters();
+      applyFilters();
+      lastRenderedDropdownTab = null;
+      renderFilterHistoryTable();
+      updateFilterHistoryButtons();
+    }
 
     const name = restoredItem.cells ? restoredItem.cells[0] : 'nhà cung cấp';
+    purgeInvalidIdsFromTabStates();
     showToast(`Đã khôi phục thành công "${name}" trở lại bảng chính!`, 'success');
   }
 }
@@ -1049,11 +1333,20 @@ function removeHistoryItem(id) {
       const idx = hotelDataset.indexOf(found.item);
       if (idx !== -1) {
         hotelDataset.splice(idx, 1);
-        applyFilters();
-        updateGeneralStats();
-        lastRenderedDropdownTab = null;
-        renderFilterHistoryTable();
-        updateFilterHistoryButtons();
+        if (isHistoryModalOpen) {
+          hasPendingMainTableUpdate = true;
+          updateGeneralStats();
+          lastRenderedDropdownTab = null;
+          renderFilterHistoryTable();
+          updateFilterHistoryButtons();
+        } else {
+          applyFilters();
+          updateGeneralStats();
+          lastRenderedDropdownTab = null;
+          renderFilterHistoryTable();
+          updateFilterHistoryButtons();
+        }
+        purgeInvalidIdsFromTabStates();
         showToast('Đã xóa vĩnh viễn cơ sở này!', 'info');
       }
     }
@@ -1067,6 +1360,7 @@ function removeHistoryItem(id) {
     lastRenderedDropdownTab = null;
     renderFilterHistoryTable();
     updateFilterHistoryButtons();
+    purgeInvalidIdsFromTabStates();
     showToast('Đã xóa bỏ dòng này khỏi danh sách lịch sử!', 'info');
   }
 }
@@ -1086,15 +1380,18 @@ function restoreAllHistoryItems() {
 
   let restoredCount = 0;
 
-  // Khôi phục các dòng từ filterHistoryList
+  // Khôi phục các dòng từ filterHistoryList (dùng Set để đạt O(N) cực nhanh)
   const toRestoreFromHist = targetList.filter(t => !t.id.startsWith('tbl_'));
+  const histRestoreSet = new Set();
   toRestoreFromHist.forEach(entry => {
     entry.item._forceVisible = true;
     hotelDataset.push(entry.item);
-    const idx = filterHistoryList.findIndex(h => h.id === entry.id);
-    if (idx !== -1) filterHistoryList.splice(idx, 1);
+    histRestoreSet.add(entry.id);
     restoredCount++;
   });
+  if (histRestoreSet.size > 0) {
+    filterHistoryList = filterHistoryList.filter(h => !histRestoreSet.has(h.id));
+  }
 
   // Khôi phục các dòng đang bị ẩn trên bảng
   const toRestoreFromTable = targetList.filter(t => t.id.startsWith('tbl_'));
@@ -1105,20 +1402,30 @@ function restoreAllHistoryItems() {
     }
   });
 
-  // Reset bộ lọc trong modal để tự động chuyển sang hiển thị các dữ liệu còn lại
+  // Bảo toàn thứ tự dòng gốc
+  hotelDataset.sort((a, b) => (a.originalStt || 0) - (b.originalStt || 0));
+
+  // Reset bộ lọc trong modal
   selectedHistoryReasons = null;
   selectedHistoryProvinces = null;
   lastRenderedDropdownTab = null;
 
-  // Áp dụng lại toàn bộ hệ thống
-  analyzeAndCheckDuplicates();
-  evaluatePassiveProtectionOnDataset();
-  evaluateSmartFiltersOnDataset();
-  populateDropdownFilters();
-  applyFilters();
-  renderFilterHistoryTable();
-  updateFilterHistoryButtons();
+  if (isHistoryModalOpen) {
+    hasPendingMainTableUpdate = true;
+    renderFilterHistoryTable();
+    updateFilterHistoryButtons();
+    updateGeneralStats();
+  } else {
+    analyzeAndCheckDuplicates();
+    evaluatePassiveProtectionOnDataset();
+    evaluateSmartFiltersOnDataset();
+    populateDropdownFilters();
+    applyFilters();
+    renderFilterHistoryTable();
+    updateFilterHistoryButtons();
+  }
 
+  purgeInvalidIdsFromTabStates();
   showToast(`Đã khôi phục thành công ${restoredCount} nhà cung cấp theo bộ lọc trở lại bảng chính!`, 'success');
 }
 
@@ -1138,84 +1445,43 @@ function clearAllHistoryItems() {
   const msg = `Bạn có chắc chắn muốn xóa vĩnh viễn toàn bộ ${targetList.length} dòng đang hiển thị theo bộ lọc này khỏi lịch sử?\n\n* Các dòng thuộc nguyên nhân khác đang ẩn sẽ được bảo tồn nguyên vẹn.`;
   if (!confirm(msg)) return;
 
-  // Loại bỏ các dòng trong filterHistoryList
-  const toRemoveHist = targetList.filter(t => !t.id.startsWith('tbl_'));
-  toRemoveHist.forEach(entry => {
-    const idx = filterHistoryList.findIndex(h => h.id === entry.id);
-    if (idx !== -1) filterHistoryList.splice(idx, 1);
-  });
-
-  // Xóa vĩnh viễn các dòng đang bị ẩn trên bảng khỏi hotelDataset
-  const toRemoveTable = targetList.filter(t => t.id.startsWith('tbl_'));
-  toRemoveTable.forEach(entry => {
-    if (entry.item) {
-      const idx = hotelDataset.indexOf(entry.item);
-      if (idx !== -1) hotelDataset.splice(idx, 1);
-    }
-  });
-
-  // Reset bộ lọc trong modal để tự động chuyển sang hiển thị các dữ liệu còn lại
-  selectedHistoryReasons = null;
-  selectedHistoryProvinces = null;
-  lastRenderedDropdownTab = null;
-  if (historyBulkManager) historyBulkManager.clearSelection();
-
-  // Áp dụng lại toàn bộ hệ thống
-  analyzeAndCheckDuplicates();
-  evaluatePassiveProtectionOnDataset();
-  evaluateSmartFiltersOnDataset();
-  populateDropdownFilters();
-  applyFilters();
-  renderFilterHistoryTable();
-  updateFilterHistoryButtons();
-
-  showToast(`Đã khôi phục thành công ${restoredCount} nhà cung cấp theo bộ lọc trở lại bảng chính!`, 'success');
-}
-
-// ========================================================
-// 8. LOẠI BỎ TẤT CẢ (🗑️ Loại bỏ tất cả theo bộ lọc đang chọn)
-// ========================================================
-function clearAllHistoryItems() {
-  const targetList = (currentHistoryFilteredItems && currentHistoryFilteredItems.length > 0)
-    ? currentHistoryFilteredItems
-    : [];
-
-  if (targetList.length === 0) {
-    showToast('Danh sách hiển thị hiện đang trống!', 'info');
-    return;
+  // Loại bỏ các dòng trong filterHistoryList (dùng Set O(N))
+  const toRemoveFromHist = targetList.filter(t => !t.id.startsWith('tbl_'));
+  const histRemoveSet = new Set(toRemoveFromHist.map(t => t.id));
+  if (histRemoveSet.size > 0) {
+    filterHistoryList = filterHistoryList.filter(h => !histRemoveSet.has(h.id));
   }
 
-  const msg = `Bạn có chắc chắn muốn xóa vĩnh viễn toàn bộ ${targetList.length} dòng đang hiển thị theo bộ lọc này khỏi lịch sử?\n\n* Các dòng thuộc nguyên nhân khác đang ẩn sẽ được bảo tồn nguyên vẹn.`;
-  if (!confirm(msg)) return;
-
-  // Loại bỏ các dòng trong filterHistoryList
-  const toRemoveHist = targetList.filter(t => !t.id.startsWith('tbl_'));
-  toRemoveHist.forEach(entry => {
-    const idx = filterHistoryList.findIndex(h => h.id === entry.id);
-    if (idx !== -1) filterHistoryList.splice(idx, 1);
+  // Loại bỏ các dòng đang bị ẩn trên bảng chính khỏi hotelDataset
+  const toRemoveFromTable = targetList.filter(t => t.id.startsWith('tbl_'));
+  const tableItemsToRemove = new Set();
+  toRemoveFromTable.forEach(entry => {
+    if (entry.item) tableItemsToRemove.add(entry.item);
   });
+  if (tableItemsToRemove.size > 0) {
+    hotelDataset = hotelDataset.filter(it => !tableItemsToRemove.has(it));
+  }
 
-  // Xóa vĩnh viễn các dòng đang bị ẩn trên bảng khỏi hotelDataset
-  const toRemoveTable = targetList.filter(t => t.id.startsWith('tbl_'));
-  toRemoveTable.forEach(entry => {
-    if (entry.item) {
-      const idx = hotelDataset.indexOf(entry.item);
-      if (idx !== -1) hotelDataset.splice(idx, 1);
-    }
-  });
-
-  // Reset bộ lọc trong modal để tự động hiển thị dữ liệu còn lại
+  // Reset bộ lọc trong modal
   selectedHistoryReasons = null;
   selectedHistoryProvinces = null;
   lastRenderedDropdownTab = null;
   if (historyBulkManager) historyBulkManager.clearSelection();
 
-  applyFilters();
-  updateGeneralStats();
-  renderFilterHistoryTable();
-  updateFilterHistoryButtons();
+  if (isHistoryModalOpen) {
+    hasPendingMainTableUpdate = true;
+    updateGeneralStats();
+    renderFilterHistoryTable();
+    updateFilterHistoryButtons();
+  } else {
+    updateGeneralStats();
+    applyFilters();
+    renderFilterHistoryTable();
+    updateFilterHistoryButtons();
+  }
 
-  showToast(`Đã loại bỏ vĩnh viễn ${targetList.length} dòng thành công!`, 'info');
+  purgeInvalidIdsFromTabStates();
+  showToast(`Đã loại bỏ vĩnh viễn ${targetList.length} dòng khỏi danh sách lịch sử!`, 'info');
 }
 
 // ========================================================
@@ -1226,14 +1492,10 @@ function bulkDeleteHistoryItems(selectedIds) {
   const set = new Set(selectedIds);
   let histDeletedCount = 0;
 
-  // 1. Loại bỏ các dòng trong filterHistoryList
-  filterHistoryList = filterHistoryList.filter(h => {
-    if (set.has(h.id)) {
-      histDeletedCount++;
-      return false;
-    }
-    return true;
-  });
+  // 1. Xóa các dòng trong filterHistoryList (dùng Set O(N))
+  const beforeLen = filterHistoryList.length;
+  filterHistoryList = filterHistoryList.filter(h => !set.has(h.id));
+  histDeletedCount += (beforeLen - filterHistoryList.length);
 
   // 2. Xóa các dòng đang bị ẩn trên bảng chính khỏi hotelDataset
   const tableItems = getTableFilteredOutItems();
@@ -1249,16 +1511,23 @@ function bulkDeleteHistoryItems(selectedIds) {
     histDeletedCount += itemsToRemoveDataset.size;
   }
 
-  // Reset dropdown cache
   if (typeof lastRenderedDropdownTab !== 'undefined') {
     lastRenderedDropdownTab = null;
   }
 
-  applyFilters();
-  updateGeneralStats();
-  renderFilterHistoryTable();
-  updateFilterHistoryButtons();
+  if (isHistoryModalOpen) {
+    hasPendingMainTableUpdate = true;
+    updateGeneralStats();
+    renderFilterHistoryTable();
+    updateFilterHistoryButtons();
+  } else {
+    applyFilters();
+    updateGeneralStats();
+    renderFilterHistoryTable();
+    updateFilterHistoryButtons();
+  }
 
+  purgeInvalidIdsFromTabStates();
   showToast(`Đã xóa vĩnh viễn ${histDeletedCount} bản ghi đã chọn khỏi lịch sử!`, 'success');
 }
 
@@ -1276,15 +1545,18 @@ function bulkRestoreHistorySelected() {
   const set = new Set(selectedIds);
   let restoredCount = 0;
 
-  // 1. Khôi phục các dòng từ filterHistoryList (do xóa bởi trùng lặp, smart filter, format filter)
+  // 1. Khôi phục các dòng từ filterHistoryList (dùng Set để đạt O(N))
   const toRestoreFromHist = filterHistoryList.filter(h => set.has(h.id));
+  const histRestoreSet = new Set();
   toRestoreFromHist.forEach(entry => {
     entry.item._forceVisible = true;
     hotelDataset.push(entry.item);
-    const idx = filterHistoryList.findIndex(h => h.id === entry.id);
-    if (idx !== -1) filterHistoryList.splice(idx, 1);
+    histRestoreSet.add(entry.id);
     restoredCount++;
   });
+  if (histRestoreSet.size > 0) {
+    filterHistoryList = filterHistoryList.filter(h => !histRestoreSet.has(h.id));
+  }
 
   // 2. Khôi phục các dòng đang bị ẩn trên bảng chính (sourceType = 'table')
   const tableItems = getTableFilteredOutItems();
@@ -1300,26 +1572,29 @@ function bulkRestoreHistorySelected() {
     return;
   }
 
-  // Bảo toàn thứ tự dòng gốc của hotelDataset
   hotelDataset.sort((a, b) => (a.originalStt || 0) - (b.originalStt || 0));
-
-  // Reset lựa chọn checkbox
   historyBulkManager.clearSelection();
 
-  // Reset dropdown cache
   if (typeof lastRenderedDropdownTab !== 'undefined') {
     lastRenderedDropdownTab = null;
   }
 
-  // Cập nhật lại toàn bộ hệ thống
-  analyzeAndCheckDuplicates();
-  evaluatePassiveProtectionOnDataset();
-  evaluateSmartFiltersOnDataset();
-  populateDropdownFilters();
-  applyFilters();
-  renderFilterHistoryTable();
-  updateFilterHistoryButtons();
+  if (isHistoryModalOpen) {
+    hasPendingMainTableUpdate = true;
+    renderFilterHistoryTable();
+    updateFilterHistoryButtons();
+    updateGeneralStats();
+  } else {
+    analyzeAndCheckDuplicates();
+    evaluatePassiveProtectionOnDataset();
+    evaluateSmartFiltersOnDataset();
+    populateDropdownFilters();
+    applyFilters();
+    renderFilterHistoryTable();
+    updateFilterHistoryButtons();
+  }
 
+  purgeInvalidIdsFromTabStates();
   showToast(`Đã khôi phục thành công ${restoredCount} nhà cung cấp đã chọn trở lại bảng chính!`, 'success');
 }
 
@@ -1429,4 +1704,523 @@ function restoreHistoryDashBeforeCheck() {
 
   renderFilterHistoryTable();
   showToast('Đã khôi phục lại bảng nguyên nhân Dấu (-) về trạng thái ban đầu trước khi kiểm tra!', 'info');
+}
+
+// ========================================================
+// CHỈNH SỬA HÀNG LOẠT TÊN CÓ DẤU GẠCH (-) TRONG LỊCH SỬ LỌC
+// ========================================================
+let isBatchEditDashActive = false;
+let lastBatchEditDashKeywords = '';
+
+function openHistoryBatchEditDashModal() {
+  const modal = document.getElementById('historyBatchEditDashModal');
+  if (!modal) return;
+  modal.classList.add('open');
+  const input = document.getElementById('historyBatchEditKeywordsInput');
+  if (input) {
+    if (!input.value.trim() && lastBatchEditDashKeywords) {
+      input.value = lastBatchEditDashKeywords;
+    }
+    setTimeout(() => input.focus(), 100);
+  }
+}
+
+function closeHistoryBatchEditDashModal() {
+  const modal = document.getElementById('historyBatchEditDashModal');
+  if (modal) modal.classList.remove('open');
+}
+
+function addBatchEditDashKeywordChip(kw) {
+  const input = document.getElementById('historyBatchEditKeywordsInput');
+  if (!input) return;
+  const current = input.value.trim();
+  const list = current ? current.split(/[\n\r,]+/).map(s => s.trim()).filter(Boolean) : [];
+  if (!list.some(item => item.toLowerCase() === kw.toLowerCase())) {
+    list.push(kw);
+    input.value = list.join(', ');
+  }
+}
+
+function applyHistoryBatchEditDashKeywords() {
+  const input = document.getElementById('historyBatchEditKeywordsInput');
+  const rawText = input ? input.value.trim() : '';
+  if (!rawText) {
+    showToast('Vui lòng nhập ít nhất một từ khóa để chỉnh sửa!', 'warning');
+    return;
+  }
+
+  lastBatchEditDashKeywords = rawText;
+  const keywords = rawText.split(/[\n\r,]+/).map(s => s.trim().toLowerCase()).filter(Boolean);
+  if (keywords.length === 0) {
+    showToast('Vui lòng nhập từ khóa hợp lệ!', 'warning');
+    return;
+  }
+
+  closeHistoryBatchEditDashModal();
+
+  // Reset cờ cũ trước
+  filterHistoryList.forEach(entry => {
+    if (entry.item) {
+      delete entry.item._batchEditCandidate;
+      delete entry.item._batchEditNewName;
+      delete entry.item._batchEditOriginalName;
+      delete entry.item._batchEditRemovedParts;
+    }
+  });
+
+  const candidates = [];
+  const targetEntries = (currentHistoryFilteredItems && currentHistoryFilteredItems.length > 0) ? currentHistoryFilteredItems : filterHistoryList;
+
+  targetEntries.forEach(entry => {
+    const it = entry.item;
+    if (!it) return;
+
+    const currentName = String(it.cells ? it.cells[0] : (it.hotelName || '')).trim();
+    if (!currentName) return;
+
+    // Phân tách thành các cụm bởi dấu '-'
+    const parts = currentName.split(/[-\u2010-\u2015\u2212]/).map(p => p.trim()).filter(Boolean);
+    if (parts.length <= 1) return;
+
+    const remainingParts = [];
+    const removedParts = [];
+
+    parts.forEach(part => {
+      const pLower = part.toLowerCase();
+      const matched = keywords.some(kw => pLower.includes(kw));
+      if (matched) {
+        removedParts.push(part);
+      } else {
+        remainingParts.push(part);
+      }
+    });
+
+    // Chỉ xem là candidate nếu có ít nhất 1 cụm bị loại bỏ VÀ còn ít nhất 1 cụm giữ lại
+    if (removedParts.length > 0 && remainingParts.length > 0) {
+      const newName = remainingParts.join(' - ').trim();
+      if (newName && newName !== currentName) {
+        it._batchEditCandidate = true;
+        it._batchEditNewName = newName;
+        it._batchEditOriginalName = currentName;
+        it._batchEditRemovedParts = removedParts;
+        candidates.push(entry);
+      }
+    }
+  });
+
+  if (candidates.length === 0) {
+    isBatchEditDashActive = false;
+    renderFilterHistoryTable();
+    updateConfirmBatchEditBtn();
+    showToast('Không tìm thấy nhà cung cấp nào chứa các từ khóa trên!', 'info');
+    return;
+  }
+
+  isBatchEditDashActive = true;
+
+  // Tự động tích chọn tất cả các dòng candidate
+  if (!historyBulkManager) initHistoryBulkManager();
+  if (historyBulkManager) {
+    historyBulkManager.clearSelection();
+    candidates.forEach(entry => {
+      historyBulkManager.selectedIds.add(String(entry.id));
+    });
+  }
+
+  renderFilterHistoryTable();
+  if (historyBulkManager) historyBulkManager.syncUI();
+  updateConfirmBatchEditBtn();
+
+  showToast(`Phát hiện ${candidates.length} nhà cung cấp có thể chỉnh sửa tên (đã tự động chọn)!`, 'info');
+}
+
+function updateConfirmBatchEditBtn() {
+  const btn = document.getElementById('btnHistoryConfirmBatchEdit');
+  if (!btn) return;
+
+  if (currentHistorySource !== 'format' || !isBatchEditDashActive) {
+    btn.style.display = 'none';
+    return;
+  }
+
+  let checkedCandidateCount = 0;
+  if (historyBulkManager && currentHistoryFilteredItems) {
+    currentHistoryFilteredItems.forEach(entry => {
+      if (entry.item && entry.item._batchEditCandidate && historyBulkManager.isSelected(entry.id)) {
+        checkedCandidateCount++;
+      }
+    });
+  }
+
+  btn.style.display = 'inline-flex';
+  btn.innerHTML = `✏️ Xác nhận chỉnh sửa (${checkedCandidateCount})`;
+  btn.disabled = (checkedCandidateCount === 0);
+  btn.style.opacity = (checkedCandidateCount === 0) ? '0.6' : '1';
+  btn.style.cursor = (checkedCandidateCount === 0) ? 'not-allowed' : 'pointer';
+}
+
+function confirmHistoryBatchEditDash() {
+  if (!isBatchEditDashActive) return;
+
+  const toEdit = [];
+  if (currentHistoryFilteredItems && historyBulkManager) {
+    currentHistoryFilteredItems.forEach(entry => {
+      const it = entry.item;
+      if (it && it._batchEditCandidate && historyBulkManager.isSelected(entry.id)) {
+        toEdit.push(entry);
+      }
+    });
+  }
+
+  if (toEdit.length === 0) {
+    showToast('Chưa có nhà cung cấp nào được chọn để chỉnh sửa!', 'warning');
+    return;
+  }
+
+  // Thực hiện đổi tên trực tiếp trên thời gian thực
+  toEdit.forEach(entry => {
+    const it = entry.item;
+    const newName = it._batchEditNewName;
+    if (newName) {
+      if (it.cells) {
+        it.cells[0] = newName;
+      }
+      it.hotelName = newName;
+    }
+  });
+
+  const editedCount = toEdit.length;
+
+  // Dọn dẹp trạng thái chỉnh sửa
+  cancelBatchEditDashState();
+
+  if (historyBulkManager) {
+    historyBulkManager.clearSelection();
+  }
+
+  renderFilterHistoryTable();
+  showToast(`Đã chỉnh sửa thành công tên cho ${editedCount} nhà cung cấp!`, 'success');
+}
+
+function cancelBatchEditDashState() {
+  isBatchEditDashActive = false;
+  filterHistoryList.forEach(entry => {
+    if (entry.item) {
+      delete entry.item._batchEditCandidate;
+      delete entry.item._batchEditNewName;
+      delete entry.item._batchEditOriginalName;
+      delete entry.item._batchEditRemovedParts;
+    }
+  });
+  const tableItems = (typeof getTableFilteredOutItems === 'function') ? getTableFilteredOutItems() : [];
+  tableItems.forEach(entry => {
+    if (entry.item) {
+      delete entry.item._batchEditCandidate;
+      delete entry.item._batchEditNewName;
+      delete entry.item._batchEditOriginalName;
+      delete entry.item._batchEditRemovedParts;
+    }
+  });
+  updateConfirmBatchEditBtn();
+}
+
+
+// ========================================================
+// SAO CHÉP DỮ LIỆU BẢNG LỊCH SỬ LỌC (27 CỘT: 26 CỘT CHUẨN + CỘT NGUYÊN NHÂN)
+// ========================================================
+
+function copyHistoryDataUsingTextarea(text, count) {
+  try {
+    const textarea = document.createElement('textarea');
+    textarea.value = text;
+    textarea.style.position = 'fixed';
+    textarea.style.left = '-9999px';
+    textarea.style.top = '0';
+    document.body.appendChild(textarea);
+    textarea.focus();
+    textarea.select();
+    const successful = document.execCommand('copy');
+    document.body.removeChild(textarea);
+    if (successful) {
+      showToast(`Đã sao chép thành công ${count} hàng dữ liệu (27 cột) vào Clipboard!`, 'success');
+    } else {
+      showToast('Không thể tự động sao chép! Trình duyệt chặn quyền truy cập Clipboard.', 'error');
+    }
+  } catch (err) {
+    showToast('Lỗi khi sao chép vào Clipboard: ' + (err.message || err), 'error');
+  }
+}
+function copyHistoryTableData() {
+  if (typeof commitActiveInlineEditor === 'function') commitActiveInlineEditor();
+
+  const items = (currentHistoryFilteredItems && currentHistoryFilteredItems.length > 0) ? currentHistoryFilteredItems : [];
+  if (items.length === 0) {
+    showToast('Không có dữ liệu trong bảng lịch sử để sao chép!', 'warning');
+    return;
+  }
+
+  showToast(`Đang sao chép ${items.length} hàng dữ liệu (27 cột) vào Clipboard...`, 'info');
+
+  const rows = [];
+  for (let i = 0; i < items.length; i++) {
+    const entry = items[i];
+    const it = entry.item || {};
+    const cells = it.cells || [];
+    const rowValues = [];
+
+    // 26 cột chuẩn (SCHEMA_26)
+    for (let c = 0; c < 26; c++) {
+      let val = cells[c];
+      if (val === undefined || val === null) {
+        if (c === 0) val = it.hotelName || '';
+        else if (c === 1) val = it.email || '';
+        else if (c === 2) val = it.phone || '';
+        else if (c === 3) val = it.category || '';
+        else if (c === 24) val = it.address || '';
+        else if (c === 25) val = it.url || '';
+        else val = '';
+      }
+      if (c === 2) {
+        val = (typeof formatPhoneNumber === 'function') ? formatPhoneNumber(val) : String(val);
+      } else {
+        val = String(val);
+      }
+      val = val.replace(/\t/g, ' ').replace(/\r?\n/g, ' ').trim();
+      rowValues.push(val);
+    }
+
+    // Cột thứ 27: Nguyên nhân bị lọc
+    let reasonVal = String(entry.reason || '').replace(/\t/g, ' ').replace(/\r?\n/g, ' ').trim();
+    rowValues.push(reasonVal);
+
+    rows.push(rowValues.join('\t'));
+  }
+
+  const tsvText = rows.join('\r\n');
+
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(tsvText).then(() => {
+      showToast(`Đã sao chép thành công ${items.length} hàng dữ liệu (27 cột) vào Clipboard!`, 'success');
+    }).catch(() => {
+      copyHistoryDataUsingTextarea(tsvText, items.length);
+    });
+  } else {
+    copyHistoryDataUsingTextarea(tsvText, items.length);
+  }
+}
+
+// ========================================================
+// NẠP DỮ LIỆU VÀO LỊCH SỬ LỌC TỪ FILE EXCEL (.XLSX, .XLS) HOẶC JSON (.JSON)
+// ========================================================
+function classifyHistorySourceType(reason) {
+  if (!reason) return 'format';
+  const r = String(reason).trim().toLowerCase();
+
+  // 1. Bộ lọc format
+  if (r.includes('dấu -') || r.includes('dấu (-)') || r.includes('sai loại hình') || r.includes('format')) {
+    return 'format';
+  }
+
+  // 2. Bị ẩn do lọc bảng
+  if (r.includes('khác tỉnh') || r.includes('tỉnh khác') || r.includes('tỉnh thành') || r.includes('lọc bảng')) {
+    return 'table';
+  }
+
+  // 3. Trùng lặp
+  if (r.includes('trùng')) {
+    return 'dup';
+  }
+
+  // 4. Bộ lọc thông minh
+  if (r.includes('khớp từ khóa') || r.includes('từ khóa') || r.includes('thông minh')) {
+    return 'smart';
+  }
+
+  return 'format';
+}
+
+function findKeyInHistoryObject(obj, colName, colKey) {
+  const norm = str => String(str || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  const targetName = norm(colName);
+  const targetKey = norm(colKey);
+  for (const k of Object.keys(obj)) {
+    const kNorm = norm(k);
+    if (kNorm === targetName || kNorm === targetKey) return obj[k];
+  }
+  return '';
+}
+
+async function handleHistoryFileImport(event) {
+  const file = event.target.files && event.target.files[0];
+  if (!file) return;
+
+  const fileName = file.name || '';
+  const ext = fileName.slice(fileName.lastIndexOf('.')).toLowerCase();
+
+  try {
+    showToast(`Đang nạp dữ liệu từ tệp "${fileName}"...`, 'info');
+
+    let importedRows = []; // Mỗi phần tử: { cells: Array(26), reason: string }
+
+    if (ext === '.json') {
+      const text = await file.text();
+      const jsonData = JSON.parse(text);
+      if (!Array.isArray(jsonData)) {
+        showToast('Tệp JSON không hợp lệ! Dữ liệu phải là một mảng danh sách.', 'error');
+        event.target.value = '';
+        return;
+      }
+
+      jsonData.forEach(obj => {
+        if (!obj || typeof obj !== 'object') return;
+        const cells = new Array(26).fill('');
+
+        if (Array.isArray(obj.cells)) {
+          for (let c = 0; c < 26; c++) {
+            cells[c] = obj.cells[c] !== undefined && obj.cells[c] !== null ? String(obj.cells[c]).trim() : '';
+          }
+        } else {
+          SCHEMA_26.forEach(col => {
+            const val = findKeyInHistoryObject(obj, col.name, col.key);
+            cells[col.id] = val !== undefined && val !== null ? String(val).trim() : '';
+          });
+        }
+
+        if (typeof formatPhoneNumber === 'function') {
+          cells[2] = formatPhoneNumber(cells[2]);
+        }
+
+        const reasonVal = obj['Nguyên nhân'] || obj['nguyên nhân'] || obj.reason || obj.Reason || obj['Lý do'] || obj['ly_do'] || '';
+        importedRows.push({ cells, reason: String(reasonVal).trim() });
+      });
+
+    } else if (ext === '.xlsx' || ext === '.xls') {
+      const buffer = await file.arrayBuffer();
+      const workbook = XLSX.read(new Uint8Array(buffer), { type: 'array' });
+      const sheetName = workbook.SheetNames[0];
+      const sheet = workbook.Sheets[sheetName];
+      const rows = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' });
+
+      if (!rows || rows.length === 0) {
+        showToast('Tệp Excel không có dữ liệu!', 'warning');
+        event.target.value = '';
+        return;
+      }
+
+      let headerIdx = -1;
+      for (let i = 0; i < Math.min(rows.length, 10); i++) {
+        const rowStr = (rows[i] || []).join(' ').toLowerCase();
+        if (rowStr.includes('khách sạn') || rowStr.includes('hotel') || rowStr.includes('phone') || rowStr.includes('categoryname') || rowStr.includes('nguyên nhân') || rowStr.includes('reason')) {
+          headerIdx = i;
+          break;
+        }
+      }
+
+      let dataRows = [];
+      let colMap = {};
+      let reasonColIdx = -1;
+
+      if (headerIdx !== -1) {
+        const headerRow = rows[headerIdx] || [];
+        colMap = (typeof mapHeadersTo26 === 'function') ? mapHeadersTo26(headerRow) : {};
+        headerRow.forEach((h, cIdx) => {
+          const hClean = String(h || '').trim().toLowerCase();
+          if (hClean.includes('nguyên nhân') || hClean.includes('reason') || hClean.includes('lý do')) {
+            reasonColIdx = cIdx;
+          }
+        });
+        if (reasonColIdx === -1 && headerRow.length >= 27) {
+          reasonColIdx = 26;
+        }
+        dataRows = rows.slice(headerIdx + 1);
+      } else {
+        dataRows = rows;
+        for (let c = 0; c < 26; c++) colMap[c] = c;
+        reasonColIdx = 26;
+      }
+
+      dataRows.forEach(row => {
+        if (!row || row.every(c => String(c).trim() === '')) return;
+        const cells = new Array(26).fill('');
+        for (let colId = 0; colId < 26; colId++) {
+          const srcIdx = colMap[colId];
+          let val = (srcIdx !== undefined && srcIdx < row.length) ? row[srcIdx] : '';
+          const colDef = SCHEMA_26[colId];
+          if (colDef.type === 'phone' && typeof formatPhoneNumber === 'function') {
+            val = formatPhoneNumber(val);
+          } else if (colDef.type === 'date' && typeof normalizeDateString === 'function') {
+            val = normalizeDateString(val);
+          } else if (colDef.type === 'ai-r' && typeof normalizeAiReadValue === 'function') {
+            val = normalizeAiReadValue(val);
+          } else {
+            val = String(val || '').trim();
+          }
+          cells[colId] = val;
+        }
+
+        let reasonVal = '';
+        if (reasonColIdx !== -1 && reasonColIdx < row.length) {
+          reasonVal = String(row[reasonColIdx] || '').trim();
+        } else if (row.length >= 27) {
+          reasonVal = String(row[26] || '').trim();
+        }
+
+        importedRows.push({ cells, reason: reasonVal });
+      });
+
+    } else {
+      showToast('Định dạng tệp không được hỗ trợ! Vui lòng chọn tệp Excel (.xlsx, .xls) hoặc JSON (.json).', 'error');
+      event.target.value = '';
+      return;
+    }
+
+    if (importedRows.length === 0) {
+      showToast('Không tìm thấy bản ghi dữ liệu nào trong tệp!', 'warning');
+      event.target.value = '';
+      return;
+    }
+
+    let counter = Date.now();
+    let importedCount = 0;
+
+    importedRows.forEach(row => {
+      const sourceType = classifyHistorySourceType(row.reason);
+      const entryId = 'hist_imp_' + (counter++);
+      const itemObj = {
+        id: counter,
+        originalStt: counter,
+        cells: row.cells,
+        hotelName: row.cells[0],
+        email: row.cells[1],
+        phone: row.cells[2],
+        category: row.cells[3],
+        address: row.cells[24],
+        url: row.cells[25]
+      };
+
+      filterHistoryList.push({
+        id: entryId,
+        item: itemObj,
+        reason: row.reason || '',
+        sourceType: sourceType,
+        timestamp: new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })
+      });
+
+      importedCount++;
+    });
+
+    // Cập nhật giao diện toàn diện
+    lastRenderedDropdownTab = null;
+    selectedHistoryReasons = null;
+    updateGeneralStats();
+    updateFilterHistoryButtons();
+    renderFilterHistoryTable();
+
+    showToast(`Đã nạp thành công ${importedCount} dữ liệu vào Lịch sử lọc và phân loại theo tab!`, 'success');
+
+  } catch (err) {
+    showToast('Lỗi khi nạp dữ liệu: ' + (err.message || err), 'error');
+  } finally {
+    event.target.value = '';
+  }
 }
