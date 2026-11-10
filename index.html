@@ -511,6 +511,7 @@
             <div class="filter-pill" data-filter="email-x" onclick="setFilter('email-x')">Gửi Email (<span id="countEmailX">0</span>)</div>
             <div class="filter-pill" data-filter="zalo-x" onclick="setFilter('zalo-x')">Gửi Zalo (<span id="countZaloX">0</span>)</div>
             <div class="filter-pill" data-filter="ai-read" onclick="setFilter('ai-read')">Đọc AI (<span id="countAiRead">0</span>)</div>
+            <div class="filter-pill" data-filter="selected" id="pillSelected" onclick="setFilter('selected')">DL được chọn (<span id="countSelected">0</span>)</div>
           </div>
 
           <!-- NÚT COPY JSON & SẮP XẾP ƯU TIÊN (GÓC DƯỚI BÊN PHẢI) -->
@@ -1026,6 +1027,9 @@
 
           <button type="button" class="btn btn-subtle btn-history-sticky" id="historyStickyToggleBtn" onclick="toggleHistoryStickyMode()" title="Bật / Tắt cố định cột Tên khách sạn khi cuộn ngang">
             📌 Cố định tên: <strong style="color: #10b981;">BẬT</strong>
+          </button>
+          <button type="button" class="btn btn-subtle btn-history-selected-only" id="historySelectedOnlyToggleBtn" onclick="toggleHistoryShowSelectedOnly()" title="Bật / Tắt chỉ hiển thị các dữ liệu đã chọn trong tab này">
+            ☑️ DL được chọn: <strong id="historySelectedOnlyStatusText" style="color: #ef4444;">TẮT</strong>
           </button>
         </div>
       </div>

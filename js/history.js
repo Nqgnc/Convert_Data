@@ -58,7 +58,8 @@ function createDefaultHistoryTabState() {
     scrollLeft: 0,
     historyDashDupsChecked: false,
     isBatchEditDashActive: false,
-    batchEditKeywords: ''
+    batchEditKeywords: '',
+    showSelectedOnly: false
   };
 }
 
@@ -105,6 +106,7 @@ function saveCurrentTabState() {
   if (kwInput) {
     state.batchEditKeywords = kwInput.value || '';
   }
+  state.showSelectedOnly = !!isHistoryShowSelectedOnly;
 }
 
 function restoreTabState(targetTab) {
@@ -154,6 +156,12 @@ function restoreTabState(targetTab) {
   // 4. Phục hồi danh sách chọn trong historyBulkManager
   if (historyBulkManager) {
     historyBulkManager.selectedIds = new Set(state.selectedIds);
+  }
+
+  // 4.1. Phục hồi trạng thái chỉ xem DL được chọn
+  isHistoryShowSelectedOnly = !!state.showSelectedOnly;
+  if (typeof updateHistoryShowSelectedOnlyUI === 'function') {
+    updateHistoryShowSelectedOnlyUI();
   }
 
   // 5. Cập nhật tab active trên giao diện
@@ -424,6 +432,36 @@ function toggleHistoryStickyMode() {
   } else {
     showToast('Đã TẮT cố định cột Tên. Bạn có thể cuộn toàn bộ bảng tự do', 'info');
   }
+}
+
+// ========================================================
+// 2.5.1. CHẾ ĐỘ CHỈ HIỂN THỊ DỮ LIỆU ĐƯỢC CHỌN TRONG TAB POPUP
+// ========================================================
+let isHistoryShowSelectedOnly = false;
+
+function updateHistoryShowSelectedOnlyUI() {
+  const btn = document.getElementById('historySelectedOnlyToggleBtn');
+  if (!btn) return;
+  if (isHistoryShowSelectedOnly) {
+    btn.innerHTML = '☑️ DL được chọn: <strong style="color: #10b981;">BẬT</strong>';
+    btn.title = 'Đang CHỈ hiển thị các dòng được tích chọn trong tab này. Nhấp để tắt chế độ lọc';
+    btn.classList.remove('btn-danger');
+    btn.classList.add('btn-subtle');
+  } else {
+    btn.innerHTML = '☑️ DL được chọn: <strong style="color: #ef4444;">TẮT</strong>';
+    btn.title = 'Đang hiển thị toàn bộ dữ liệu của tab này. Nhấp để chỉ lọc các dòng đã tích chọn';
+    btn.classList.remove('btn-subtle');
+    btn.classList.add('btn-danger');
+  }
+}
+
+function toggleHistoryShowSelectedOnly() {
+  isHistoryShowSelectedOnly = !isHistoryShowSelectedOnly;
+  const currentTab = currentHistorySource || 'all';
+  const state = getHistoryTabState(currentTab);
+  state.showSelectedOnly = isHistoryShowSelectedOnly;
+  updateHistoryShowSelectedOnlyUI();
+  renderFilterHistoryTable();
 }
 
 // ========================================================
@@ -872,6 +910,7 @@ function openFilterHistoryModal(source) {
   restoreTabState(targetTab);
 
   updateHistoryStickyUI();
+  updateHistoryShowSelectedOnlyUI();
   if (typeof initInlineEditing === 'function') initInlineEditing();
   modal.classList.add('open');
 }
@@ -1145,6 +1184,21 @@ function renderFilterHistoryTable() {
     });
   }
 
+  // 6. LỌC CHỈ HIỂN THỊ CÁC DÒNG ĐÃ CHỌN (KHI BẬT NÚT "DL ĐƯỢC CHỌN")
+  if (isHistoryShowSelectedOnly && historyBulkManager) {
+    activeItems = activeItems.filter(entry => historyBulkManager.isSelected(entry.id));
+    // Sắp xếp dữ liệu theo số thứ tự (STT) từ nhỏ đến lớn
+    activeItems.sort((a, b) => {
+      const sttA = (a._historyStt && a._historyStt[currentHistorySource])
+        || (a._historyStt && a._historyStt.all)
+        || 0;
+      const sttB = (b._historyStt && b._historyStt[currentHistorySource])
+        || (b._historyStt && b._historyStt.all)
+        || 0;
+      return sttA - sttB;
+    });
+  }
+
   // LƯU LẠI DANH SÁCH DÒNG ĐANG HIỂN THỊ THỰC TẾ
   currentHistoryFilteredItems = activeItems;
 
@@ -1154,7 +1208,18 @@ function renderFilterHistoryTable() {
   // Hiển thị trạng thái rỗng nếu không có dữ liệu
   if (activeItems.length === 0) {
     tbody.innerHTML = '';
-    if (emptyState) emptyState.style.display = 'flex';
+    if (emptyState) {
+      emptyState.style.display = 'flex';
+      const emptyTitle = emptyState.querySelector('div:nth-child(2)');
+      const emptyDesc = emptyState.querySelector('div:nth-child(3)');
+      if (isHistoryShowSelectedOnly) {
+        if (emptyTitle) emptyTitle.textContent = 'Chưa có dữ liệu nào được chọn trong tab này.';
+        if (emptyDesc) emptyDesc.textContent = 'Vui lòng tích chọn ít nhất một dòng dữ liệu hoặc tắt nút "DL được chọn" để xem toàn bộ danh sách.';
+      } else {
+        if (emptyTitle) emptyTitle.textContent = 'Không có dữ liệu trong lịch sử lọc.';
+        if (emptyDesc) emptyDesc.textContent = 'Các dữ liệu đã bị xóa do trùng lặp hoặc ẩn bởi bộ lọc sẽ xuất hiện tại đây.';
+      }
+    }
     if (table) table.style.display = 'none';
     return;
   }

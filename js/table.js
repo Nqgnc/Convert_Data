@@ -174,6 +174,14 @@ function updateGeneralStats() {
   const aiReadCount = hotelDataset.filter(i => (i.cells[13] || i.cells[21])).length;
   document.getElementById('countAiRead').textContent = aiReadCount;
 
+  const countSelectedElem = document.getElementById('countSelected');
+  if (countSelectedElem) {
+    const selCount = (typeof mainTableBulkManager !== 'undefined' && mainTableBulkManager)
+      ? mainTableBulkManager.selectedIds.size
+      : 0;
+    countSelectedElem.textContent = selCount.toLocaleString();
+  }
+
   document.getElementById('statsGrid').style.display = total > 0 ? 'grid' : 'none';
   document.getElementById('filterBar').style.display = total > 0 ? 'flex' : 'none';
 }
@@ -196,7 +204,10 @@ function renderTable() {
     emptyState.style.display = 'flex';
     table.style.display = 'none';
     paginationBar.style.display = 'none';
-    emptyState.querySelector('div:nth-child(2)').textContent = 'Không tìm thấy khách sạn nào khớp với bộ lọc.';
+    const emptyMsg = (currentFilter === 'selected')
+      ? 'Chưa có cơ sở nào được tích chọn. Vui lòng tích chọn ít nhất 1 cơ sở để xem.'
+      : 'Không tìm thấy khách sạn nào khớp với bộ lọc.';
+    emptyState.querySelector('div:nth-child(2)').textContent = emptyMsg;
     return;
   }
 

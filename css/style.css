@@ -2836,7 +2836,8 @@ textarea.form-control {
   color: #ffffff;
 }
 
-.btn-history-sticky {
+.btn-history-sticky,
+.btn-history-selected-only {
   border-radius: var(--radius-full) !important;
   padding: 6px 14px !important;
   font-size: 0.8rem !important;
