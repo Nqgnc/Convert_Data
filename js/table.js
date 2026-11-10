@@ -674,9 +674,11 @@ function executeDeleteSingleRow() {
     const historyReason = isShielded
       ? `Xóa chủ động (Có khiên 🛡️: ${isPassive ? 'Thụ động' : 'Từ khóa'})`
       : 'Xóa chủ động';
+    const clonedItem = JSON.parse(JSON.stringify(targetItem));
+    if (clonedItem._historyStt) delete clonedItem._historyStt;
     filterHistoryList.push({
       id: 'hist_' + Date.now() + '_' + Math.random().toString(36).substr(2, 7),
-      item: JSON.parse(JSON.stringify(targetItem)),
+      item: clonedItem,
       sourceType: 'table',
       reason: historyReason,
       timestamp: new Date().toLocaleTimeString('vi-VN')
@@ -732,9 +734,11 @@ function bulkDeleteMainTableRows(selectedIds) {
         ? `Xóa chủ động hàng loạt (Có khiên 🛡️: ${isPassive ? 'Thụ động' : 'Từ khóa'})`
         : 'Xóa chủ động hàng loạt';
 
+      const clonedItem = JSON.parse(JSON.stringify(targetItem));
+      if (clonedItem._historyStt) delete clonedItem._historyStt;
       filterHistoryList.push({
         id: 'hist_' + Date.now() + '_' + Math.random().toString(36).substr(2, 7),
-        item: JSON.parse(JSON.stringify(targetItem)),
+        item: clonedItem,
         sourceType: 'table',
         reason: historyReason,
         timestamp: timestamp
@@ -768,6 +772,7 @@ function clearCurrentData() {
     hotelDataset = [];
     displayedDataset = [];
     filterHistoryList = [];
+    if (typeof resetHistoryTabSttCounters === 'function') resetHistoryTabSttCounters();
     currentPage = 1;
     originalDatasetSnapshot = null;
     dupCheckPerformed = false;

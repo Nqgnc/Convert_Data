@@ -311,11 +311,12 @@ function getTableFilteredOutItems() {
     }
 
     return {
-      id: 'tbl_' + (item.originalStt || Math.random().toString(36).substr(2, 7)),
+      id: 'tbl_' + (item.id || item.originalStt || Math.random().toString(36).substr(2, 7)),
       item: item,
       sourceType: 'table',
       reason: reason,
       isTableHidden: true,
+      _historyStt: item._historyStt || null,
       timestamp: new Date().toLocaleTimeString('vi-VN')
     };
   });
@@ -908,6 +909,58 @@ function setHistorySourceFilter(source) {
 }
 
 // ========================================================
+// 3.8. QUẢN LÝ SỐ THỨ TỰ (STT) ĐỘC LẬP THEO TỪNG TAB LỊCH SỬ LỌC
+// ========================================================
+// Bộ đếm STT tối đa đã cấp cho từng tab (STT gắn liền với dữ liệu, không bị đánh số lại khi xóa dòng)
+let historyTabMaxStt = {
+  all: 0,
+  dup: 0,
+  smart: 0,
+  format: 0,
+  table: 0
+};
+
+function resetHistoryTabSttCounters() {
+  historyTabMaxStt = {
+    all: 0,
+    dup: 0,
+    smart: 0,
+    format: 0,
+    table: 0
+  };
+}
+
+function ensureHistoryEntriesStt(tabKey, entries) {
+  if (!entries || entries.length === 0) return;
+  if (!historyTabMaxStt[tabKey]) historyTabMaxStt[tabKey] = 0;
+
+  for (let i = 0; i < entries.length; i++) {
+    const entry = entries[i];
+    if (!entry) continue;
+
+    if (!entry._historyStt) entry._historyStt = {};
+
+    // Nếu là item từ tableHidden hoặc đã có _historyStt trên item
+    if (entry.item && entry.item._historyStt && typeof entry.item._historyStt[tabKey] === 'number') {
+      entry._historyStt[tabKey] = entry.item._historyStt[tabKey];
+    }
+
+    if (typeof entry._historyStt[tabKey] !== 'number') {
+      historyTabMaxStt[tabKey]++;
+      entry._historyStt[tabKey] = historyTabMaxStt[tabKey];
+      if (entry.item) {
+        if (!entry.item._historyStt) entry.item._historyStt = {};
+        entry.item._historyStt[tabKey] = entry._historyStt[tabKey];
+      }
+    } else {
+      if (entry._historyStt[tabKey] > historyTabMaxStt[tabKey]) {
+        historyTabMaxStt[tabKey] = entry._historyStt[tabKey];
+      }
+    }
+  }
+}
+
+// ========================================================
 // 4. RENDER BẢNG LỊCH SỬ LỌC TRONG POPUP
 // ========================================================
 function renderFilterHistoryTable() {
@@ -923,6 +976,18 @@ function renderFilterHistoryTable() {
   const manualTableList = filterHistoryList.filter(h => h.sourceType === 'table');
   const tableHidden = getTableFilteredOutItems();
   const allTableList = [...manualTableList, ...tableHidden];
+
+  // Nếu toàn bộ lịch sử rỗng, tự động reset bộ đếm STT
+  if (filterHistoryList.length === 0 && tableHidden.length === 0) {
+    resetHistoryTabSttCounters();
+  }
+
+  // Đảm bảo số thứ tự (STT) ảo gắn liền với dữ liệu theo từng tab
+  ensureHistoryEntriesStt('dup', dupList);
+  ensureHistoryEntriesStt('smart', smartList);
+  ensureHistoryEntriesStt('format', formatList);
+  ensureHistoryEntriesStt('table', allTableList);
+  ensureHistoryEntriesStt('all', [...filterHistoryList, ...tableHidden]);
 
   // Cập nhật số lượng trên các tab
   const countAllElem = document.getElementById('histCountAll');
@@ -1138,10 +1203,17 @@ function renderHistoryRowHtml(entry, index) {
   ].filter(Boolean).join(' ');
   const rowSelectedAttr = rowClasses ? ` class="${rowClasses}"` : '';
 
+  const stt = (entry._historyStt && entry._historyStt[currentHistorySource])
+    || (entry._historyStt && entry._historyStt.all)
+    || (index + 1);
+
   return `
     <tr${rowSelectedAttr} data-history-id="${escapeHtml(entry.id)}" data-index="${index}">
       <td class="history-col-checkbox">
         <input type="checkbox" class="history-row-cb" data-id="${escapeHtml(entry.id)}" ${isChecked ? 'checked' : ''} onchange="historyBulkManager && historyBulkManager.toggleRow('${escapeHtml(entry.id)}', this.checked)">
+      </td>
+      <td class="history-col-stt" style="text-align: center; font-weight: 700; color: var(--text-muted);">
+        <span class="stt-num-text">${stt}</span>
       </td>
       <td class="history-col-name font-semibold editable-cell" data-col-id="0" title="${hotelName}">
         ${(it._isDashDup && it._dashGroupNum) ? `<span class="badge-dash-group" style="padding: 1px 6px; font-size: 0.68rem; margin-right: 4px;">[Nhóm ${it._dashGroupNum}]</span>` : ''}
@@ -1219,14 +1291,14 @@ function renderHistoryVirtualSlice(force = false) {
   const bottomHeight = Math.max(0, (totalRows - endIndex) * VIRTUAL_ROW_HEIGHT);
 
   const topSpacer = topHeight > 0
-    ? `<tr class="virtual-spacer" style="height: ${topHeight}px;"><td colspan="9" style="height: ${topHeight}px; padding: 0; border: none; background: transparent;"></td></tr>`
+    ? `<tr class="virtual-spacer" style="height: ${topHeight}px;"><td colspan="10" style="height: ${topHeight}px; padding: 0; border: none; background: transparent;"></td></tr>`
     : '';
 
   const visibleSlice = items.slice(startIndex, endIndex);
   const rowsHtml = visibleSlice.map((entry, idx) => renderHistoryRowHtml(entry, startIndex + idx)).join('');
 
   const bottomSpacer = bottomHeight > 0
-    ? `<tr class="virtual-spacer" style="height: ${bottomHeight}px;"><td colspan="9" style="height: ${bottomHeight}px; padding: 0; border: none; background: transparent;"></td></tr>`
+    ? `<tr class="virtual-spacer" style="height: ${bottomHeight}px;"><td colspan="10" style="height: ${bottomHeight}px; padding: 0; border: none; background: transparent;"></td></tr>`
     : '';
 
   tbody.innerHTML = topSpacer + rowsHtml + bottomSpacer;
@@ -1291,6 +1363,7 @@ function restoreHistoryItem(id) {
     const entry = filterHistoryList[idx];
     const restoredItem = entry.item;
     restoredItem._forceVisible = true;
+    if (restoredItem._historyStt) delete restoredItem._historyStt;
 
     // Đưa lại vào hotelDataset và luôn bảo toàn thứ tự dòng gốc
     hotelDataset.push(restoredItem);
@@ -1385,6 +1458,7 @@ function restoreAllHistoryItems() {
   const histRestoreSet = new Set();
   toRestoreFromHist.forEach(entry => {
     entry.item._forceVisible = true;
+    if (entry.item && entry.item._historyStt) delete entry.item._historyStt;
     hotelDataset.push(entry.item);
     histRestoreSet.add(entry.id);
     restoredCount++;
@@ -1550,6 +1624,7 @@ function bulkRestoreHistorySelected() {
   const histRestoreSet = new Set();
   toRestoreFromHist.forEach(entry => {
     entry.item._forceVisible = true;
+    if (entry.item && entry.item._historyStt) delete entry.item._historyStt;
     hotelDataset.push(entry.item);
     histRestoreSet.add(entry.id);
     restoredCount++;
@@ -1563,6 +1638,7 @@ function bulkRestoreHistorySelected() {
   tableItems.forEach(t => {
     if (set.has(t.id) && t.item) {
       t.item._forceVisible = true;
+      if (t.item._historyStt) delete t.item._historyStt;
       restoredCount++;
     }
   });

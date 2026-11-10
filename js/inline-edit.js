@@ -68,6 +68,10 @@ function handleMainTableContextMenu(e) {
     item: item,
     initialVal: rawVal,
     onSave: (newVal) => {
+      // Chuẩn hóa thụ động nếu là cột SĐT
+      if (colId === 2 && typeof formatPhoneNumber === 'function') {
+        newVal = formatPhoneNumber(newVal);
+      }
       // 1. Cập nhật thời gian thực vào item.cells (nguồn chân lý duy nhất)
       if (!item.cells) item.cells = new Array(26).fill('');
       item.cells[colId] = newVal;
@@ -177,6 +181,10 @@ function handleHistoryTableContextMenu(e) {
     item: it,
     initialVal: rawVal,
     onSave: (newVal) => {
+      // Chuẩn hóa thụ động nếu là cột SĐT
+      if (colId === 2 && typeof formatPhoneNumber === 'function') {
+        newVal = formatPhoneNumber(newVal);
+      }
       // 1. Cập nhật dữ liệu thời gian thực trong it.cells
       if (!it.cells) it.cells = new Array(26).fill('');
       it.cells[colId] = newVal;
