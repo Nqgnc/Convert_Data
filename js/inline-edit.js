@@ -1,12 +1,13 @@
 /**
  * INLINE EDITING ENGINE (CHỈNH SỬA TRỰC TIẾP TRÊN BẢNG)
- * Hỗ trợ chỉnh sửa trực tiếp thời gian thực cho:
- * 1. Bảng hiển thị chính (#dataTable)
- * 2. Bảng trong popup Lịch sử lọc (#historyTable - tất cả các tab)
- * Kích hoạt duy nhất bằng NHẤP CHUỘT TRÁI (Single Left-Click) trên ô dữ liệu.
- * Bỏ hoàn toàn thao tác nhấp đôi (double-click) và chuột phải (contextmenu).
+ * Quy tắc tương tác theo chuẩn:
+ * 1. Nhấp chuột trái 1 lần: Chọn / bỏ chọn dòng dữ liệu (quản lý bởi bulk-select.js).
+ * 2. Nhấp chuột phải 1 lần: Chỉnh sửa dữ liệu chủ động (kích hoạt inline editor).
+ * 3. Nhấp đôi: Vô hiệu hóa hoàn toàn, không kích hoạt bất kỳ hành động nào.
+ *
  * Hỗ trợ Chỉnh sửa hàng loạt thụ động (Passive Bulk Edit):
- * Khi có các dòng được chọn theo đánh dấu, thao tác sửa 1 ô trên 1 dòng sẽ tự động áp dụng giá trị mới cho toàn bộ các dòng đang được chọn tại cột đó.
+ * Khi có nhiều dòng đang được chọn theo đánh dấu (checkbox), thao tác nhấp chuột phải sửa 1 ô
+ * sẽ tự động áp dụng giá trị mới cho toàn bộ các dòng đang được chọn tại cột đó khi chốt sửa.
  */
 
 // Phiên chỉnh sửa đang hoạt động
@@ -27,19 +28,13 @@ function cancelActiveInlineEditor() {
 }
 
 /**
- * XỬ LÝ CHỈNH SỬA TRỰC TIẾP TRÊN BẢNG CHÍNH (KÍCH HOẠT DUY NHẤT BẰNG CHUỘT TRÁI)
+ * XỬ LÝ CHỈNH SỬA TRỰC TIẾP TRÊN BẢNG CHÍNH (KÍCH HOẠT DUY NHẤT BẰNG CHUỘT PHẢI)
  */
-function handleMainTableClick(e) {
-  // Chỉ nhận chuột trái (button === 0 hoặc không có button)
-  if (e && e.button !== undefined && e.button !== 0) return;
-
+function handleMainTableContextMenu(e) {
   const td = e.target ? e.target.closest('td') : null;
   if (!td) return;
   if (!td.classList.contains('editable-cell')) return;
   if (td.dataset.colId === undefined) return;
-
-  // Nếu ô đang mở editor thì không mở lại
-  if (td.classList.contains('is-editing') || td.querySelector('.inline-cell-editor')) return;
 
   const colId = parseInt(td.dataset.colId, 10);
   if (isNaN(colId)) return;
@@ -63,7 +58,8 @@ function handleMainTableClick(e) {
     : null;
   if (!item) return;
 
-  // Ngăn chặn sự kiện lan ra ngoài
+  // Ngăn chặn menu chuột phải mặc định của trình duyệt
+  if (e && typeof e.preventDefault === 'function') e.preventDefault();
   if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
 
   const rawVal = (item.cells && item.cells[colId] !== undefined) ? item.cells[colId] : '';
@@ -165,19 +161,13 @@ function handleMainTableClick(e) {
 }
 
 /**
- * XỬ LÝ CHỈNH SỬA TRỰC TIẾP TRÊN BẢNG LỊCH SỬ LỌC (KÍCH HOẠT DUY NHẤT BẰNG CHUỘT TRÁI)
+ * XỬ LÝ CHỈNH SỬA TRỰC TIẾP TRÊN BẢNG LỊCH SỬ LỌC (KÍCH HOẠT DUY NHẤT BẰNG CHUỘT PHẢI)
  */
-function handleHistoryTableClick(e) {
-  // Chỉ nhận chuột trái (button === 0 hoặc không có button)
-  if (e && e.button !== undefined && e.button !== 0) return;
-
+function handleHistoryTableContextMenu(e) {
   const td = e.target ? e.target.closest('td') : null;
   if (!td) return;
   if (!td.classList.contains('editable-cell')) return;
   if (td.dataset.colId === undefined) return;
-
-  // Nếu ô đang mở editor thì không mở lại
-  if (td.classList.contains('is-editing') || td.querySelector('.inline-cell-editor')) return;
 
   const colId = parseInt(td.dataset.colId, 10);
   if (isNaN(colId)) return;
@@ -206,7 +196,8 @@ function handleHistoryTableClick(e) {
   }
   if (!entry || !entry.item) return;
 
-  // Ngăn chặn sự kiện lan ra ngoài
+  // Ngăn chặn menu chuột phải mặc định của trình duyệt
+  if (e && typeof e.preventDefault === 'function') e.preventDefault();
   if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
 
   const it = entry.item;
@@ -390,39 +381,31 @@ function startInlineEdit(options) {
 
 /**
  * KHỞI TẠO VÀ LẮNG NGHE SỰ KIỆN CHỈNH SỬA TRỰC TIẾP TRÊN TẤT CẢ CÁC BẢNG
- * Chỉ sử dụng Nhấp chuột trái (click) - Không sử dụng dblclick hoặc contextmenu
+ * Chỉ sử dụng Nhấp chuột phải (contextmenu).
+ * Nhấp chuột trái để chọn dòng (do bulk-select.js xử lý).
+ * Nhấp đôi hoàn toàn không kích hoạt hành động nào.
  */
 function initInlineEditing() {
   const dataTable = document.getElementById('dataTable');
-  if (dataTable && !dataTable._hasInlineEditClickEvent) {
-    dataTable._hasInlineEditClickEvent = true;
-    dataTable.addEventListener('click', (e) => {
-      const td = e.target.closest('td');
-      if (td && td.classList.contains('editable-cell')) {
-        handleMainTableClick(e);
-      }
-    });
+  if (dataTable && !dataTable._hasInlineEditContextMenu) {
+    dataTable._hasInlineEditContextMenu = true;
+    dataTable.addEventListener('contextmenu', handleMainTableContextMenu);
   }
 
   const historyTable = document.getElementById('historyTable');
-  if (historyTable && !historyTable._hasInlineEditClickEvent) {
-    historyTable._hasInlineEditClickEvent = true;
-    historyTable.addEventListener('click', (e) => {
-      const td = e.target.closest('td');
-      if (td && td.classList.contains('editable-cell')) {
-        handleHistoryTableClick(e);
-      }
-    });
+  if (historyTable && !historyTable._hasInlineEditContextMenu) {
+    historyTable._hasInlineEditContextMenu = true;
+    historyTable.addEventListener('contextmenu', handleHistoryTableContextMenu);
   }
 }
 
 // Khai báo bí danh (aliases) tương thích ngược cho các module khác
-window.handleMainTableClick = handleMainTableClick;
-window.handleHistoryTableClick = handleHistoryTableClick;
-window.handleMainTableContextMenu = handleMainTableClick;
-window.handleHistoryTableContextMenu = handleHistoryTableClick;
-window.handleMainTableDblClick = handleMainTableClick;
-window.handleHistoryTableDblClick = handleHistoryTableClick;
+window.handleMainTableContextMenu = handleMainTableContextMenu;
+window.handleHistoryTableContextMenu = handleHistoryTableContextMenu;
+window.handleMainTableClick = () => {}; // Vô hiệu hóa kích hoạt sửa bằng chuột trái
+window.handleHistoryTableClick = () => {}; // Vô hiệu hóa kích hoạt sửa bằng chuột trái
+window.handleMainTableDblClick = () => {}; // Vô hiệu hóa nhấp đôi
+window.handleHistoryTableDblClick = () => {}; // Vô hiệu hóa nhấp đôi
 
 // Tự động khởi tạo khi DOM sẵn sàng
 if (typeof document !== 'undefined') {

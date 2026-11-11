@@ -275,25 +275,7 @@ class BulkSelectionManager {
       const id = cb.getAttribute('data-id');
       if (!id) return;
 
-      // NẾU Ô LÀ EDITABLE-CELL:
-      // Kích hoạt chỉnh sửa trực tiếp bằng nhấp chuột trái đơn (cho cả dòng đang chọn và chưa chọn)
-      if (td.classList.contains('editable-cell')) {
-        if (this.tableId === 'dataTable') {
-          if (typeof handleMainTableClick === 'function') {
-            handleMainTableClick(e);
-          } else if (typeof handleMainTableContextMenu === 'function') {
-            handleMainTableContextMenu(e);
-          }
-        } else if (this.tableId === 'historyTable') {
-          if (typeof handleHistoryTableClick === 'function') {
-            handleHistoryTableClick(e);
-          } else if (typeof handleHistoryTableContextMenu === 'function') {
-            handleHistoryTableContextMenu(e);
-          }
-        }
-        return;
-      }
-
+      // Nhấp chuột trái 1 lần là chọn / bỏ chọn dòng dữ liệu
       const willBeChecked = !this.isSelected(id);
       this.toggleRow(id, willBeChecked);
     });
