@@ -275,14 +275,21 @@ class BulkSelectionManager {
       const id = cb.getAttribute('data-id');
       if (!id) return;
 
-      // NẾU Ô LÀ EDITABLE-CELL VÀ DÒNG NÀY ĐÃ ĐƯỢC CHỌN:
-      // Không tự ý bỏ chọn dòng khi click vào ô có thể chỉnh sửa
-      // Kích hoạt inline edit ngay khi click chuột trái vào ô có thể chỉnh sửa của dòng đang được chọn
-      if (td.classList.contains('editable-cell') && this.isSelected(id)) {
-        if (this.tableId === 'dataTable' && typeof handleMainTableContextMenu === 'function') {
-          handleMainTableContextMenu(e);
-        } else if (this.tableId === 'historyTable' && typeof handleHistoryTableContextMenu === 'function') {
-          handleHistoryTableContextMenu(e);
+      // NẾU Ô LÀ EDITABLE-CELL:
+      // Kích hoạt chỉnh sửa trực tiếp bằng nhấp chuột trái đơn (cho cả dòng đang chọn và chưa chọn)
+      if (td.classList.contains('editable-cell')) {
+        if (this.tableId === 'dataTable') {
+          if (typeof handleMainTableClick === 'function') {
+            handleMainTableClick(e);
+          } else if (typeof handleMainTableContextMenu === 'function') {
+            handleMainTableContextMenu(e);
+          }
+        } else if (this.tableId === 'historyTable') {
+          if (typeof handleHistoryTableClick === 'function') {
+            handleHistoryTableClick(e);
+          } else if (typeof handleHistoryTableContextMenu === 'function') {
+            handleHistoryTableContextMenu(e);
+          }
         }
         return;
       }

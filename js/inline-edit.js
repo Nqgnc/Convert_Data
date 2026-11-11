@@ -3,6 +3,8 @@
  * Hỗ trợ chỉnh sửa trực tiếp thời gian thực cho:
  * 1. Bảng hiển thị chính (#dataTable)
  * 2. Bảng trong popup Lịch sử lọc (#historyTable - tất cả các tab)
+ * Kích hoạt duy nhất bằng NHẤP CHUỘT TRÁI (Single Left-Click) trên ô dữ liệu.
+ * Bỏ hoàn toàn thao tác nhấp đôi (double-click) và chuột phải (contextmenu).
  * Hỗ trợ Chỉnh sửa hàng loạt thụ động (Passive Bulk Edit):
  * Khi có các dòng được chọn theo đánh dấu, thao tác sửa 1 ô trên 1 dòng sẽ tự động áp dụng giá trị mới cho toàn bộ các dòng đang được chọn tại cột đó.
  */
@@ -25,13 +27,19 @@ function cancelActiveInlineEditor() {
 }
 
 /**
- * XỬ LÝ CHỈNH SỬA TRỰC TIẾP TRÊN BẢNG CHÍNH (CHUỘT PHẢI HOẶC CHUỘT TRÁI/DOUBLE-CLICK)
+ * XỬ LÝ CHỈNH SỬA TRỰC TIẾP TRÊN BẢNG CHÍNH (KÍCH HOẠT DUY NHẤT BẰNG CHUỘT TRÁI)
  */
-function handleMainTableContextMenu(e) {
-  const td = e.target.closest('td');
+function handleMainTableClick(e) {
+  // Chỉ nhận chuột trái (button === 0 hoặc không có button)
+  if (e && e.button !== undefined && e.button !== 0) return;
+
+  const td = e.target ? e.target.closest('td') : null;
   if (!td) return;
   if (!td.classList.contains('editable-cell')) return;
   if (td.dataset.colId === undefined) return;
+
+  // Nếu ô đang mở editor thì không mở lại
+  if (td.classList.contains('is-editing') || td.querySelector('.inline-cell-editor')) return;
 
   const colId = parseInt(td.dataset.colId, 10);
   if (isNaN(colId)) return;
@@ -55,8 +63,7 @@ function handleMainTableContextMenu(e) {
     : null;
   if (!item) return;
 
-  // Ngăn chặn menu chuột phải mặc định của trình duyệt
-  if (e && typeof e.preventDefault === 'function') e.preventDefault();
+  // Ngăn chặn sự kiện lan ra ngoài
   if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
 
   const rawVal = (item.cells && item.cells[colId] !== undefined) ? item.cells[colId] : '';
@@ -158,13 +165,19 @@ function handleMainTableContextMenu(e) {
 }
 
 /**
- * XỬ LÝ CHỈNH SỬA TRỰC TIẾP TRÊN BẢNG LỊCH SỬ LỌC (TẤT CẢ CÁC TAB)
+ * XỬ LÝ CHỈNH SỬA TRỰC TIẾP TRÊN BẢNG LỊCH SỬ LỌC (KÍCH HOẠT DUY NHẤT BẰNG CHUỘT TRÁI)
  */
-function handleHistoryTableContextMenu(e) {
-  const td = e.target.closest('td');
+function handleHistoryTableClick(e) {
+  // Chỉ nhận chuột trái (button === 0 hoặc không có button)
+  if (e && e.button !== undefined && e.button !== 0) return;
+
+  const td = e.target ? e.target.closest('td') : null;
   if (!td) return;
   if (!td.classList.contains('editable-cell')) return;
   if (td.dataset.colId === undefined) return;
+
+  // Nếu ô đang mở editor thì không mở lại
+  if (td.classList.contains('is-editing') || td.querySelector('.inline-cell-editor')) return;
 
   const colId = parseInt(td.dataset.colId, 10);
   if (isNaN(colId)) return;
@@ -193,8 +206,7 @@ function handleHistoryTableContextMenu(e) {
   }
   if (!entry || !entry.item) return;
 
-  // Ngăn chặn menu chuột phải mặc định của trình duyệt
-  if (e && typeof e.preventDefault === 'function') e.preventDefault();
+  // Ngăn chặn sự kiện lan ra ngoài
   if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
 
   const it = entry.item;
@@ -378,29 +390,39 @@ function startInlineEdit(options) {
 
 /**
  * KHỞI TẠO VÀ LẮNG NGHE SỰ KIỆN CHỈNH SỬA TRỰC TIẾP TRÊN TẤT CẢ CÁC BẢNG
- * Hỗ trợ cả Click chuột phải (contextmenu) và Đúp chuột trái (dblclick)
+ * Chỉ sử dụng Nhấp chuột trái (click) - Không sử dụng dblclick hoặc contextmenu
  */
 function initInlineEditing() {
   const dataTable = document.getElementById('dataTable');
-  if (dataTable && !dataTable._hasInlineEditEvents) {
-    dataTable._hasInlineEditEvents = true;
-    dataTable.addEventListener('contextmenu', handleMainTableContextMenu);
-    dataTable.addEventListener('dblclick', handleMainTableContextMenu);
+  if (dataTable && !dataTable._hasInlineEditClickEvent) {
+    dataTable._hasInlineEditClickEvent = true;
+    dataTable.addEventListener('click', (e) => {
+      const td = e.target.closest('td');
+      if (td && td.classList.contains('editable-cell')) {
+        handleMainTableClick(e);
+      }
+    });
   }
 
   const historyTable = document.getElementById('historyTable');
-  if (historyTable && !historyTable._hasInlineEditEvents) {
-    historyTable._hasInlineEditEvents = true;
-    historyTable.addEventListener('contextmenu', handleHistoryTableContextMenu);
-    historyTable.addEventListener('dblclick', handleHistoryTableContextMenu);
+  if (historyTable && !historyTable._hasInlineEditClickEvent) {
+    historyTable._hasInlineEditClickEvent = true;
+    historyTable.addEventListener('click', (e) => {
+      const td = e.target.closest('td');
+      if (td && td.classList.contains('editable-cell')) {
+        handleHistoryTableClick(e);
+      }
+    });
   }
 }
 
-// Giữ alias tương thích ngược
-window.handleMainTableDblClick = handleMainTableContextMenu;
-window.handleHistoryTableDblClick = handleHistoryTableContextMenu;
-window.handleMainTableContextMenu = handleMainTableContextMenu;
-window.handleHistoryTableContextMenu = handleHistoryTableContextMenu;
+// Khai báo bí danh (aliases) tương thích ngược cho các module khác
+window.handleMainTableClick = handleMainTableClick;
+window.handleHistoryTableClick = handleHistoryTableClick;
+window.handleMainTableContextMenu = handleMainTableClick;
+window.handleHistoryTableContextMenu = handleHistoryTableClick;
+window.handleMainTableDblClick = handleMainTableClick;
+window.handleHistoryTableDblClick = handleHistoryTableClick;
 
 // Tự động khởi tạo khi DOM sẵn sàng
 if (typeof document !== 'undefined') {
