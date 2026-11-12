@@ -3952,22 +3952,140 @@ body.is-drag-selecting * {
   box-shadow: 0 4px 14px rgba(16, 185, 129, 0.4) !important;
 }
 
+/* 1. DROPZONE VIỀN XANH LÁ */
+#advDropzone {
+  border: 2px dashed #10b981 !important;
+}
 #advDropzone:hover,
+#advDropzone.drag-over,
 #advDropzone.dragover {
+  border-color: #059669 !important;
+  background: rgba(16, 185, 129, 0.08) !important;
+}
+[data-theme="dark"] #advDropzone {
+  border-color: #059669 !important;
+}
+[data-theme="dark"] #advDropzone:hover,
+[data-theme="dark"] #advDropzone.drag-over,
+[data-theme="dark"] #advDropzone.dragover {
   border-color: #10b981 !important;
-  background: rgba(16, 185, 129, 0.06) !important;
+  background: rgba(16, 185, 129, 0.12) !important;
 }
 
+/* 2. CARD & BẢNG ĐIỀU KHIỂN */
+#tab-advanced .card {
+  border: 1px solid rgba(16, 185, 129, 0.45) !important;
+}
+[data-theme="dark"] #tab-advanced .card {
+  border-color: #065f46 !important;
+}
+#tab-advanced .card-header-title {
+  color: #10b981 !important;
+}
+
+/* 3. KHỐI QUẢN LÝ TRÙNG LẶP VIỀN XANH LÁ */
+#tab-advanced .dup-manager-box {
+  border: 1.5px solid rgba(16, 185, 129, 0.5) !important;
+  box-shadow: 0 4px 12px rgba(16, 185, 129, 0.08) !important;
+}
+[data-theme="dark"] #tab-advanced .dup-manager-box {
+  border-color: #065f46 !important;
+}
+#tab-advanced .dup-manager-title {
+  color: #10b981 !important;
+}
+#tab-advanced .dup-checkbox-card:hover {
+  border-color: #10b981 !important;
+}
+#tab-advanced .dup-checkbox-card.active {
+  border-color: #10b981 !important;
+  background: rgba(16, 185, 129, 0.08) !important;
+  box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.15) !important;
+}
+[data-theme="dark"] #tab-advanced .dup-checkbox-card.active {
+  background: rgba(16, 185, 129, 0.18) !important;
+  border-color: #10b981 !important;
+}
+#tab-advanced .dup-checkbox-card input[type="checkbox"] {
+  accent-color: #10b981 !important;
+}
+
+/* 4. TỆP BADGE & Ô TÌM KIẾM */
+#advCurrentFileBadge {
+  border-color: #10b981 !important;
+}
+#advCurrentFileBadge:hover {
+  border-color: #059669 !important;
+  box-shadow: 0 2px 6px rgba(16, 185, 129, 0.25) !important;
+}
+#advCurrentFileBadge .file-badge-label {
+  color: #10b981 !important;
+}
+[data-theme="dark"] #advCurrentFileBadge {
+  background: #062b1e !important;
+  border-color: #059669 !important;
+}
+[data-theme="dark"] #advCurrentFileBadge .file-badge-label {
+  color: #34d399 !important;
+}
+
+#advMainSearchWrapper:focus-within {
+  border-color: #10b981 !important;
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.18) !important;
+}
+
+/* 5. TABLE CARD WRAPPER & FILTER BAR */
+#advTableCardWrapper {
+  border-color: rgba(16, 185, 129, 0.35) !important;
+}
+[data-theme="dark"] #advTableCardWrapper {
+  border-color: #065f46 !important;
+}
+
+#advFilterBar {
+  border-color: rgba(16, 185, 129, 0.35) !important;
+}
+[data-theme="dark"] #advFilterBar {
+  border-color: #065f46 !important;
+}
+
+/* 6. NÚT BẤM & FILTER PILLS */
+#tab-advanced .btn-primary {
+  background: linear-gradient(135deg, #10b981 0%, #059669 100%) !important;
+  color: #ffffff !important;
+}
+#tab-advanced .btn-outline-blue {
+  border-color: #10b981 !important;
+  color: #10b981 !important;
+}
+#tab-advanced .btn-outline-blue:hover {
+  background: rgba(16, 185, 129, 0.1) !important;
+  border-color: #059669 !important;
+}
 #tab-advanced .filter-pill.active {
   background: #10b981 !important;
   color: #ffffff !important;
   border-color: #10b981 !important;
   box-shadow: 0 2px 8px rgba(16, 185, 129, 0.35) !important;
 }
-
 #tab-advanced .filter-pill:hover:not(.active) {
   border-color: #10b981 !important;
   color: #10b981 !important;
+}
+
+#tab-advanced .page-btn-nav:hover {
+  border-color: #10b981 !important;
+  color: #10b981 !important;
+}
+#tab-advanced .page-jump-input:focus {
+  border-color: #10b981 !important;
+  box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.2) !important;
+}
+#tab-advanced .filter-select:focus {
+  border-color: #10b981 !important;
+}
+#tab-advanced .btn-sort-priority {
+  background: linear-gradient(135deg, #10b981 0%, #059669 100%) !important;
 }
 
 .th-adv-protected {
@@ -3997,19 +4115,4 @@ body.is-drag-selecting * {
   background: rgba(16, 185, 129, 0.08);
 }
 
-#advSearchInput:focus {
-  border-color: #10b981 !important;
-  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.2) !important;
-}
-
-#tab-advanced .btn-page.active {
-  background: #10b981 !important;
-  color: #ffffff !important;
-  border-color: #10b981 !important;
-}
-
-#tab-advanced .btn-page:not(:disabled):hover {
-  border-color: #10b981 !important;
-  color: #10b981 !important;
-}
 

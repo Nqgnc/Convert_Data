@@ -347,21 +347,40 @@ function updateAdvGeneralStats() {
 // ========================================================
 // KHỐI QUẢN LÝ TRÙNG LẶP TRONG TAB LỌC NÂNG CAO
 // ========================================================
-function onAdvDupCriteriaChange(type) {
-  const nameCard = document.getElementById('advLabelDupName');
-  const phoneCard = document.getElementById('advLabelDupPhone');
-  const emailCard = document.getElementById('advLabelDupEmail');
-  const chkName = document.getElementById('advChkDupName');
-  const chkPhone = document.getElementById('advChkDupPhone');
-  const chkEmail = document.getElementById('advChkDupEmail');
+function onAdvDupCriteriaChange(selectedKey) {
+  const map = {
+    name: 'advChkDupName',
+    phone: 'advChkDupPhone',
+    email: 'advChkDupEmail'
+  };
+  const targetId = map[selectedKey] || selectedKey;
+  const targetChk = targetId ? document.getElementById(targetId) : null;
 
-  if (chkName) chkName.checked = (type === 'name');
-  if (chkPhone) chkPhone.checked = (type === 'phone');
-  if (chkEmail) chkEmail.checked = (type === 'email');
+  if (targetChk) {
+    if (targetChk.checked) {
+      // Chỉ cho phép chọn duy nhất 1 tiêu chí: bỏ chọn các tiêu chí còn lại
+      Object.values(map).forEach(id => {
+        if (id !== targetId) {
+          const el = document.getElementById(id);
+          if (el) el.checked = false;
+        }
+      });
+    } else {
+      // Đảm bảo luôn có ít nhất 1 tiêu chí được chọn
+      targetChk.checked = true;
+    }
+  }
 
-  if (nameCard) nameCard.classList.toggle('active', type === 'name');
-  if (phoneCard) phoneCard.classList.toggle('active', type === 'phone');
-  if (emailCard) emailCard.classList.toggle('active', type === 'email');
+  // Cập nhật giao diện card active
+  Object.values(map).forEach(id => {
+    const chk = document.getElementById(id);
+    if (!chk) return;
+    const parentLabel = chk.closest('.dup-checkbox-card');
+    if (parentLabel) {
+      if (chk.checked) parentLabel.classList.add('active');
+      else parentLabel.classList.remove('active');
+    }
+  });
 
   if (advDupCheckPerformed) {
     runAdvDuplicateCheckFile();
