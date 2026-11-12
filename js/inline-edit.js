@@ -78,8 +78,17 @@ function handleMainTableContextMenu(e) {
     item: item,
     initialVal: rawVal,
     onSave: (newVal) => {
-      // Chuẩn hóa thụ động nếu là cột SĐT
-      if (colId === 2 && typeof formatPhoneNumber === 'function') {
+      // Chuẩn hóa thụ động theo định dạng cột (SĐT, Ngày tháng, Đọc AI)
+      const colDef = (typeof SCHEMA_26 !== 'undefined') ? SCHEMA_26[colId] : null;
+      if (colDef) {
+        if (colDef.type === 'phone' && typeof formatPhoneNumber === 'function') {
+          newVal = formatPhoneNumber(newVal);
+        } else if (colDef.type === 'date' && typeof normalizeDateString === 'function') {
+          newVal = normalizeDateString(newVal);
+        } else if (colDef.type === 'ai-r' && typeof normalizeAiReadValue === 'function') {
+          newVal = normalizeAiReadValue(newVal);
+        }
+      } else if (colId === 2 && typeof formatPhoneNumber === 'function') {
         newVal = formatPhoneNumber(newVal);
       }
 
@@ -219,8 +228,17 @@ function handleHistoryTableContextMenu(e) {
     item: it,
     initialVal: rawVal,
     onSave: (newVal) => {
-      // Chuẩn hóa thụ động nếu là cột SĐT
-      if (colId === 2 && typeof formatPhoneNumber === 'function') {
+      // Chuẩn hóa thụ động theo định dạng cột (SĐT, Ngày tháng, Đọc AI)
+      const colDef = (typeof SCHEMA_26 !== 'undefined') ? SCHEMA_26[colId] : null;
+      if (colDef) {
+        if (colDef.type === 'phone' && typeof formatPhoneNumber === 'function') {
+          newVal = formatPhoneNumber(newVal);
+        } else if (colDef.type === 'date' && typeof normalizeDateString === 'function') {
+          newVal = normalizeDateString(newVal);
+        } else if (colDef.type === 'ai-r' && typeof normalizeAiReadValue === 'function') {
+          newVal = normalizeAiReadValue(newVal);
+        }
+      } else if (colId === 2 && typeof formatPhoneNumber === 'function') {
         newVal = formatPhoneNumber(newVal);
       }
 

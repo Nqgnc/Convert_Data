@@ -90,12 +90,15 @@ function normalizeDateString(val) {
   let str = String(val).trim();
   if (!str) return '';
 
-  if (!isNaN(str) && Number(str) > 20000 && Number(str) < 65000) {
-    const utc_days = Math.floor(Number(str) - 25569);
-    const utc_value = utc_days * 86400;
-    const date_info = new Date(utc_value * 1000);
-    const d = new Date(date_info.getFullYear(), date_info.getMonth(), date_info.getDate());
-    return formatAsDDMMYYYY(d);
+  const cleanNumStr = str.replace(/^['"]|['"]$/g, '').trim();
+  if (!isNaN(cleanNumStr) && cleanNumStr !== '' && Number(cleanNumStr) > 20000 && Number(cleanNumStr) < 65000) {
+    const num = Number(cleanNumStr);
+    const utc_days = Math.floor(num - 25569);
+    const date_info = new Date(utc_days * 86400 * 1000);
+    const day = String(date_info.getUTCDate()).padStart(2, '0');
+    const month = String(date_info.getUTCMonth() + 1).padStart(2, '0');
+    const year = date_info.getUTCFullYear();
+    return `${day}/${month}/${year}`;
   }
 
   if (/^\d{4}[-/.]\d{1,2}[-/.]\d{1,2}/.test(str)) {

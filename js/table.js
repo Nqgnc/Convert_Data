@@ -429,7 +429,8 @@ function renderTable() {
         }
         rowHtml += `<td class="${editableClass}" data-col-id="${colId}"><div class="cell-text-truncated" title="${escapeHtml(val)}">${escapeHtml(val)}${emailDupTag}</div></td>`;
       } else if (colDef.type === 'date') {
-        rowHtml += `<td class="${editableClass}" data-col-id="${colId}"><span class="cell-date">📅 ${escapeHtml(val)}</span></td>`;
+        const displayDate = (typeof normalizeDateString === 'function') ? (normalizeDateString(val) || val) : val;
+        rowHtml += `<td class="${editableClass}" data-col-id="${colId}"><span class="cell-date">📅 ${escapeHtml(displayDate)}</span></td>`;
       } else if (colDef.type === 'mark') {
         rowHtml += `<td class="${editableClass}" data-col-id="${colId}" style="text-align: center;"><span class="cell-mark-x">✓</span></td>`;
       } else if (colDef.type === 'cat') {
@@ -437,9 +438,10 @@ function renderTable() {
       } else if (colDef.type === 'staff') {
         rowHtml += `<td class="${editableClass}" data-col-id="${colId}"><span class="cell-staff">👤 ${escapeHtml(val)}</span></td>`;
       } else if (colDef.type === 'ai-r') {
-        const isDate = /^\d{2}\/\d{2}\/\d{4}$/.test(val);
-        const tooltip = isDate ? `Đọc AI ngày: ${escapeHtml(val)}` : (val === 'x' ? 'Đã đọc AI (x)' : `Đọc AI: ${escapeHtml(val)}`);
-        rowHtml += `<td class="${editableClass}" data-col-id="${colId}"><span class="cell-ai-read" title="${tooltip}">🤖 ${escapeHtml(val)}</span></td>`;
+        const displayVal = (typeof normalizeAiReadValue === 'function') ? normalizeAiReadValue(val) : val;
+        const isDate = /^\d{2}\/\d{2}\/\d{4}$/.test(displayVal);
+        const tooltip = isDate ? `Đọc AI ngày: ${escapeHtml(displayVal)}` : (displayVal === 'x' ? 'Đã đọc AI (x)' : `Đọc AI: ${escapeHtml(displayVal)}`);
+        rowHtml += `<td class="${editableClass}" data-col-id="${colId}"><span class="cell-ai-read" title="${tooltip}">🤖 ${escapeHtml(displayVal)}</span></td>`;
       } else if (colDef.type === 'ai-c') {
         rowHtml += `<td class="${editableClass}" data-col-id="${colId}"><span class="cell-ai-chk">✨ ${escapeHtml(val)}</span></td>`;
       } else if (colDef.type === 'url' && val.startsWith('http')) {

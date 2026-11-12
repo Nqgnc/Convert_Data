@@ -110,6 +110,24 @@ function syncFromMainTab(showNotif = true) {
 
   // Deep clone từ hotelDataset
   advHotelDataset = JSON.parse(JSON.stringify(hotelDataset));
+
+  // Tự động chuẩn hóa toàn bộ ngày tháng nếu còn chứa serial number
+  const dateCols = [5, 8, 9, 10, 11, 12, 16, 17, 18, 19, 20];
+  advHotelDataset.forEach(item => {
+    if (item.cells && Array.isArray(item.cells)) {
+      dateCols.forEach(c => {
+        if (item.cells[c] && typeof normalizeDateString === 'function') {
+          item.cells[c] = normalizeDateString(item.cells[c]);
+        }
+      });
+      [13, 21].forEach(c => {
+        if (item.cells[c] && typeof normalizeAiReadValue === 'function') {
+          item.cells[c] = normalizeAiReadValue(item.cells[c]);
+        }
+      });
+    }
+  });
+
   advOriginalDatasetSnapshot = JSON.parse(JSON.stringify(advHotelDataset));
   advCurrentFileName = (typeof currentFileName !== 'undefined' && currentFileName) ? currentFileName : 'Du_lieu_Trang_Chu.xlsx';
 
@@ -187,31 +205,52 @@ function parseAdvSheetTo26Columns(workbook, fileName) {
     return;
   }
 
-  const headers = rows[0].map(h => String(h || '').trim());
-  const headerMap = {};
-  headers.forEach((h, idx) => {
-    headerMap[h.toLowerCase()] = idx;
-  });
+  let headerRowIndex = 0;
+  for (let i = 0; i < Math.min(rows.length, 10); i++) {
+    const rowStr = (rows[i] || []).join(' ').toLowerCase();
+    if (rowStr.includes('khách sạn') || rowStr.includes('hotel') || rowStr.includes('phone') || rowStr.includes('categoryname')) {
+      headerRowIndex = i;
+      break;
+    }
+  }
+
+  const fileHeaders = rows[headerRowIndex] || [];
+  const colMap = (typeof mapHeadersTo26 === 'function') ? mapHeadersTo26(fileHeaders) : {};
+  const dataRows = rows.slice(headerRowIndex + 1);
 
   const parsedItems = [];
-  for (let r = 1; r < rows.length; r++) {
-    const row = rows[r];
-    if (!row || row.every(c => String(c).trim() === '')) continue;
+  dataRows.forEach((row, rowIndex) => {
+    if (!row || row.every(c => String(c).trim() === '')) return;
 
     const cells = new Array(26).fill('');
     for (let c = 0; c < 26; c++) {
-      if (c < row.length) {
-        cells[c] = String(row[c] !== undefined && row[c] !== null ? row[c] : '').trim();
+      const sourceIdx = colMap ? colMap[c] : undefined;
+      let val = (sourceIdx !== undefined && sourceIdx < row.length) ? row[sourceIdx] : (c < row.length ? row[c] : '');
+
+      const colDef = (typeof SCHEMA_26 !== 'undefined') ? SCHEMA_26[c] : null;
+      if (colDef) {
+        if (colDef.type === 'phone') {
+          val = (typeof formatPhoneNumber === 'function') ? formatPhoneNumber(val) : String(val || '').trim();
+        } else if (colDef.type === 'date') {
+          val = (typeof normalizeDateString === 'function') ? normalizeDateString(val) : String(val || '').trim();
+        } else if (colDef.type === 'mark') {
+          val = String(val).trim().toLowerCase() === 'x' ? 'x' : (val ? 'x' : '');
+        } else if (colDef.type === 'ai-r') {
+          val = (typeof normalizeAiReadValue === 'function') ? normalizeAiReadValue(val) : String(val || '').trim();
+        } else {
+          val = val !== null && val !== undefined ? String(val).trim() : '';
+        }
+      } else {
+        val = val !== null && val !== undefined ? String(val).trim() : '';
       }
+
+      cells[c] = val;
     }
 
-    if (cells[2] && typeof formatPhoneNumber === 'function') {
-      cells[2] = formatPhoneNumber(cells[2]);
-    }
-
+    const stt = rowIndex + 1;
     parsedItems.push({
-      id: r,
-      originalStt: r,
+      id: stt,
+      originalStt: stt,
       cells: cells,
       hotelName: cells[0] || '',
       email: cells[1] || '',
@@ -221,7 +260,7 @@ function parseAdvSheetTo26Columns(workbook, fileName) {
       isDup: false,
       isDupFirst: false
     });
-  }
+  });
 
   if (parsedItems.length === 0) {
     if (typeof showToast === 'function') showToast('Không tìm thấy dữ liệu hợp lệ trong file!', 'warning');
@@ -252,14 +291,52 @@ function parseAdvJsonTo26Columns(jsonStr, fileName) {
     const cells = new Array(26).fill('');
     if (Array.isArray(item.cells)) {
       for (let i = 0; i < 26; i++) {
-        cells[i] = item.cells[i] !== undefined ? String(item.cells[i]).trim() : '';
+        let v = item.cells[i] !== undefined && item.cells[i] !== null ? String(item.cells[i]).trim() : '';
+        const colDef = (typeof SCHEMA_26 !== 'undefined') ? SCHEMA_26[i] : null;
+        if (colDef) {
+          if (colDef.type === 'phone' && typeof formatPhoneNumber === 'function') {
+            v = formatPhoneNumber(v);
+          } else if (colDef.type === 'date' && typeof normalizeDateString === 'function') {
+            v = normalizeDateString(v);
+          } else if (colDef.type === 'mark') {
+            v = String(v).trim().toLowerCase() === 'x' ? 'x' : (v ? 'x' : '');
+          } else if (colDef.type === 'ai-r' && typeof normalizeAiReadValue === 'function') {
+            v = normalizeAiReadValue(v);
+          }
+        }
+        cells[i] = v;
       }
     } else {
-      cells[0] = String(item['Tên khách sạn'] || item.hotelName || '').trim();
-      cells[1] = String(item['Email:'] || item['Email'] || item.email || '').trim();
-      cells[2] = String(item['Phone'] || item.phone || '').trim();
-      cells[3] = String(item['CategoryName'] || item.category || '').trim();
-      cells[24] = String(item['Address'] || item.address || '').trim();
+      if (typeof SCHEMA_26 !== 'undefined') {
+        SCHEMA_26.forEach((colDef, c) => {
+          let val = item[colDef.name] !== undefined ? item[colDef.name] : (item[colDef.key] !== undefined ? item[colDef.key] : '');
+          if (c === 0 && !val) val = item['Tên khách sạn'] || item['hotelName'] || item['hotel_name'] || item['title'] || '';
+          if (c === 1 && !val) val = item['Email:'] || item['Email'] || item.email || '';
+          if (c === 2 && !val) val = item['Phone'] || item.phone || '';
+          if (c === 3 && !val) val = item['CategoryName'] || item.category || item['cuisineType'] || '';
+          if (c === 24 && !val) val = item['Address'] || item.address || '';
+          if (c === 25 && !val) val = item['url'] || item['link'] || '';
+
+          if (colDef.type === 'phone' && typeof formatPhoneNumber === 'function') {
+            val = formatPhoneNumber(val);
+          } else if (colDef.type === 'date' && typeof normalizeDateString === 'function') {
+            val = normalizeDateString(val);
+          } else if (colDef.type === 'mark') {
+            val = String(val).trim().toLowerCase() === 'x' ? 'x' : (val ? 'x' : '');
+          } else if (colDef.type === 'ai-r' && typeof normalizeAiReadValue === 'function') {
+            val = normalizeAiReadValue(val);
+          } else {
+            val = val !== null && val !== undefined ? String(val).trim() : '';
+          }
+          cells[c] = val;
+        });
+      } else {
+        cells[0] = String(item['Tên khách sạn'] || item.hotelName || '').trim();
+        cells[1] = String(item['Email:'] || item['Email'] || item.email || '').trim();
+        cells[2] = (typeof formatPhoneNumber === 'function') ? formatPhoneNumber(item['Phone'] || item.phone || '') : String(item['Phone'] || item.phone || '').trim();
+        cells[3] = String(item['CategoryName'] || item.category || '').trim();
+        cells[24] = String(item['Address'] || item.address || '').trim();
+      }
     }
 
     if (cells[2] && typeof formatPhoneNumber === 'function') {
@@ -879,7 +956,8 @@ function advRenderTable() {
         }
         rowHtml += `<td class="${editableClass}" data-col-id="${colId}"><div class="cell-text-truncated" title="${escapeHtml(val)}">${escapeHtml(val)}${emailDupTag}</div></td>`;
       } else if (colDef.type === 'date') {
-        rowHtml += `<td class="${editableClass}" data-col-id="${colId}"><span class="cell-date">📅 ${escapeHtml(val)}</span></td>`;
+        const displayDate = (typeof normalizeDateString === 'function') ? (normalizeDateString(val) || val) : val;
+        rowHtml += `<td class="${editableClass}" data-col-id="${colId}"><span class="cell-date">📅 ${escapeHtml(displayDate)}</span></td>`;
       } else if (colDef.type === 'mark') {
         rowHtml += `<td class="${editableClass}" data-col-id="${colId}" style="text-align: center;"><span class="cell-mark-x">✓</span></td>`;
       } else if (colDef.type === 'cat') {
@@ -887,9 +965,10 @@ function advRenderTable() {
       } else if (colDef.type === 'staff') {
         rowHtml += `<td class="${editableClass}" data-col-id="${colId}"><span class="cell-staff">👤 ${escapeHtml(val)}</span></td>`;
       } else if (colDef.type === 'ai-r') {
-        const isDate = /^\d{2}\/\d{2}\/\d{4}$/.test(val);
-        const tooltip = isDate ? `Đọc AI ngày: ${escapeHtml(val)}` : (val === 'x' ? 'Đã đọc AI (x)' : `Đọc AI: ${escapeHtml(val)}`);
-        rowHtml += `<td class="${editableClass}" data-col-id="${colId}"><span class="cell-ai-read" title="${tooltip}">🤖 ${escapeHtml(val)}</span></td>`;
+        const displayVal = (typeof normalizeAiReadValue === 'function') ? normalizeAiReadValue(val) : val;
+        const isDate = /^\d{2}\/\d{2}\/\d{4}$/.test(displayVal);
+        const tooltip = isDate ? `Đọc AI ngày: ${escapeHtml(displayVal)}` : (displayVal === 'x' ? 'Đã đọc AI (x)' : `Đọc AI: ${escapeHtml(displayVal)}`);
+        rowHtml += `<td class="${editableClass}" data-col-id="${colId}"><span class="cell-ai-read" title="${tooltip}">🤖 ${escapeHtml(displayVal)}</span></td>`;
       } else if (colDef.type === 'ai-c') {
         rowHtml += `<td class="${editableClass}" data-col-id="${colId}"><span class="cell-ai-chk">✨ ${escapeHtml(val)}</span></td>`;
       } else if (colDef.type === 'url' && val.startsWith('http')) {
@@ -1086,7 +1165,16 @@ function handleAdvTableContextMenu(e) {
       item: item,
       initialVal: rawVal,
       onSave: (newVal) => {
-        if (colId === 2 && typeof formatPhoneNumber === 'function') {
+        const colDef = (typeof SCHEMA_26 !== 'undefined') ? SCHEMA_26[colId] : null;
+        if (colDef) {
+          if (colDef.type === 'phone' && typeof formatPhoneNumber === 'function') {
+            newVal = formatPhoneNumber(newVal);
+          } else if (colDef.type === 'date' && typeof normalizeDateString === 'function') {
+            newVal = normalizeDateString(newVal);
+          } else if (colDef.type === 'ai-r' && typeof normalizeAiReadValue === 'function') {
+            newVal = normalizeAiReadValue(newVal);
+          }
+        } else if (colId === 2 && typeof formatPhoneNumber === 'function') {
           newVal = formatPhoneNumber(newVal);
         }
 
@@ -1162,6 +1250,16 @@ function standardizeAdvDatesNow() {
       const v = item.cells[c];
       if (v && typeof normalizeDateString === 'function') {
         const nv = normalizeDateString(v);
+        if (nv !== v) {
+          item.cells[c] = nv;
+          count++;
+        }
+      }
+    });
+    [13, 21].forEach(c => {
+      const v = item.cells[c];
+      if (v && typeof normalizeAiReadValue === 'function') {
+        const nv = normalizeAiReadValue(v);
         if (nv !== v) {
           item.cells[c] = nv;
           count++;
