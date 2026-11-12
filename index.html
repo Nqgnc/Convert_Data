@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
   <script src="xlsx.full.min.js"></script>
-  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/style.css?v=20261112_3">
 </head>
 <body>
 
@@ -1365,11 +1365,11 @@
           <table class="history-table" id="historyTable">
             <thead>
               <tr>
-                <th class="history-col-checkbox" id="historyThCheckbox" style="width: 44px; min-width: 44px; max-width: 44px; text-align: center;">
+                <th class="history-col-checkbox col-checkbox" id="historyThCheckbox" style="width: 44px; min-width: 44px; max-width: 44px; text-align: center;">
                   <input type="checkbox" id="historySelectAll" title="Chọn / Bỏ chọn tất cả các dòng đang hiển thị" onchange="historyBulkManager.toggleSelectAll(this.checked)">
                 </th>
-                <th class="history-col-stt" id="historyThStt" style="width: 60px; min-width: 60px; max-width: 60px; text-align: center;">STT</th>
-                <th class="history-col-name" style="width: 250px; min-width: 250px; max-width: 250px;" id="historyThHotelName">
+                <th class="history-col-stt col-stt" id="historyThStt" style="width: 60px; min-width: 60px; max-width: 60px; text-align: center;">STT</th>
+                <th class="history-col-name col-hotel-name" style="width: 250px; min-width: 250px; max-width: 250px;" id="historyThHotelName">
                   <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px;">
                     <span>Tên khách sạn</span>
                     <span id="historyPinIcon" onclick="toggleHistoryStickyMode()" title="Bật/Tắt cố định cột Tên" style="cursor: pointer; font-size: 0.85rem; user-select: none;" role="button">📌</span>

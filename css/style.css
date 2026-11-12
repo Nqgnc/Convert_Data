@@ -1907,7 +1907,7 @@ tbody tr.is-row-selected td {
   min-width: 44px;
   max-width: 44px;
   z-index: 10;
-  background-color: var(--bg-card) !important;
+  background-color: var(--bg-card);
   text-align: center;
 }
 
@@ -1918,7 +1918,7 @@ tbody tr.is-row-selected td {
   min-width: 60px;
   max-width: 60px;
   z-index: 10;
-  background-color: var(--bg-card) !important;
+  background-color: var(--bg-card);
   border-right: 1px solid var(--border-color);
   text-align: center;
 }
@@ -1930,7 +1930,7 @@ tbody tr.is-row-selected td {
   min-width: 250px;
   max-width: 250px;
   z-index: 10;
-  background-color: var(--bg-card) !important;
+  background-color: var(--bg-card);
   border-right: 2px solid var(--border-blue) !important;
   box-shadow: 4px 0 10px rgba(0, 0, 0, 0.05);
 }
@@ -3007,7 +3007,6 @@ textarea.form-control {
   min-width: 250px !important;
   max-width: 250px !important;
   z-index: 24 !important;
-  background-color: #ffffff !important;
   border-right: 2px solid #3b82f6 !important;
   box-shadow: 4px 0 10px rgba(0, 0, 0, 0.1);
   overflow: hidden !important;
@@ -3016,23 +3015,29 @@ textarea.form-control {
   pointer-events: auto !important;
 }
 
-[data-theme="dark"] .history-table-container.table-sticky tbody td.history-col-checkbox,
-[data-theme="dark"] .history-table-container.table-sticky tbody td.history-col-stt,
-[data-theme="dark"] .history-table-container.table-sticky tbody td.history-col-name {
+.history-table-container.table-sticky tbody tr:not(.is-row-selected) td.history-col-checkbox,
+.history-table-container.table-sticky tbody tr:not(.is-row-selected) td.history-col-stt,
+.history-table-container.table-sticky tbody tr:not(.is-row-selected) td.history-col-name {
+  background-color: #ffffff !important;
+}
+
+[data-theme="dark"] .history-table-container.table-sticky tbody tr:not(.is-row-selected) td.history-col-checkbox,
+[data-theme="dark"] .history-table-container.table-sticky tbody tr:not(.is-row-selected) td.history-col-stt,
+[data-theme="dark"] .history-table-container.table-sticky tbody tr:not(.is-row-selected) td.history-col-name {
   background-color: #111827 !important;
   border-right-color: #3b82f6 !important;
 }
 
 /* 3. Dòng chẵn (even row) có nền đặc 100% để chống nhìn xuyên thấu */
-.history-table-container.table-sticky tbody tr:nth-child(even) td.history-col-checkbox,
-.history-table-container.table-sticky tbody tr:nth-child(even) td.history-col-stt,
-.history-table-container.table-sticky tbody tr:nth-child(even) td.history-col-name {
+.history-table-container.table-sticky tbody tr:nth-child(even):not(.is-row-selected) td.history-col-checkbox,
+.history-table-container.table-sticky tbody tr:nth-child(even):not(.is-row-selected) td.history-col-stt,
+.history-table-container.table-sticky tbody tr:nth-child(even):not(.is-row-selected) td.history-col-name {
   background-color: #fbfdff !important;
 }
 
-[data-theme="dark"] .history-table-container.table-sticky tbody tr:nth-child(even) td.history-col-checkbox,
-[data-theme="dark"] .history-table-container.table-sticky tbody tr:nth-child(even) td.history-col-stt,
-[data-theme="dark"] .history-table-container.table-sticky tbody tr:nth-child(even) td.history-col-name {
+[data-theme="dark"] .history-table-container.table-sticky tbody tr:nth-child(even):not(.is-row-selected) td.history-col-checkbox,
+[data-theme="dark"] .history-table-container.table-sticky tbody tr:nth-child(even):not(.is-row-selected) td.history-col-stt,
+[data-theme="dark"] .history-table-container.table-sticky tbody tr:nth-child(even):not(.is-row-selected) td.history-col-name {
   background-color: #141d2e !important;
 }
 
@@ -4252,56 +4257,71 @@ td.col-hotel-name {
 }
 
 /* 2. CHỐNG XUYÊN THẤU VÀ CHỒNG CHÉO KHI CUỘN NGANG (STICKY Z-INDEX & SOLID 100% BACKGROUND) */
-.table-sticky td.col-checkbox {
+.table-sticky td.col-checkbox,
+.history-table-container.table-sticky tbody td.history-col-checkbox {
   position: sticky !important;
   left: 0 !important;
-  z-index: 20 !important;
+  z-index: 25 !important;
   pointer-events: auto !important;
 }
 
-.table-sticky td.col-stt {
+.table-sticky td.col-stt,
+.history-table-container.table-sticky tbody td.history-col-stt {
   position: sticky !important;
   left: 44px !important;
-  z-index: 20 !important;
+  z-index: 25 !important;
   pointer-events: auto !important;
 }
 
-.table-sticky td.col-hotel-name {
+.table-sticky td.col-hotel-name,
+.history-table-container.table-sticky tbody td.history-col-name {
   position: sticky !important;
   left: 104px !important;
-  z-index: 20 !important;
+  z-index: 24 !important;
   pointer-events: auto !important;
 }
 
 /* Các ô không ghim khi cuộn bên dưới TUYỆT ĐỐI nằm ở tầng dưới (z-index: 1), không thể nổi lên hoặc nhận click/hover qua mặt cột ghim */
-.table-sticky td:not(.col-checkbox):not(.col-stt):not(.col-hotel-name) {
+.table-sticky td:not(.col-checkbox):not(.col-stt):not(.col-hotel-name):not(.history-col-checkbox):not(.history-col-stt):not(.history-col-name) {
   z-index: 1 !important;
 }
-.table-sticky td:not(.col-checkbox):not(.col-stt):not(.col-hotel-name).editable-cell:hover {
+.table-sticky td:not(.col-checkbox):not(.col-stt):not(.col-hotel-name):not(.history-col-checkbox):not(.history-col-stt):not(.history-col-name).editable-cell:hover {
   z-index: 2 !important;
 }
 
 /* NỀN ĐẶC 100% CHO CÁC CỘT GHIM Ở MỌI TRẠNG THÁI (TRẮNG / TỐI) ĐỂ KHÔNG BAO GIỜ BỊ XUYÊN THẤU */
-.table-sticky tbody td.col-checkbox,
-.table-sticky tbody td.col-stt,
-.table-sticky tbody td.col-hotel-name {
+.table-sticky tbody tr:not(.is-row-selected) td.col-checkbox,
+.table-sticky tbody tr:not(.is-row-selected) td.col-stt,
+.table-sticky tbody tr:not(.is-row-selected) td.col-hotel-name,
+.history-table-container.table-sticky tbody tr:not(.is-row-selected) td.history-col-checkbox,
+.history-table-container.table-sticky tbody tr:not(.is-row-selected) td.history-col-stt,
+.history-table-container.table-sticky tbody tr:not(.is-row-selected) td.history-col-name {
   background-color: #ffffff !important;
 }
-[data-theme="dark"] .table-sticky tbody td.col-checkbox,
-[data-theme="dark"] .table-sticky tbody td.col-stt,
-[data-theme="dark"] .table-sticky tbody td.col-hotel-name {
+[data-theme="dark"] .table-sticky tbody tr:not(.is-row-selected) td.col-checkbox,
+[data-theme="dark"] .table-sticky tbody tr:not(.is-row-selected) td.col-stt,
+[data-theme="dark"] .table-sticky tbody tr:not(.is-row-selected) td.col-hotel-name,
+[data-theme="dark"] .history-table-container.table-sticky tbody tr:not(.is-row-selected) td.history-col-checkbox,
+[data-theme="dark"] .history-table-container.table-sticky tbody tr:not(.is-row-selected) td.history-col-stt,
+[data-theme="dark"] .history-table-container.table-sticky tbody tr:not(.is-row-selected) td.history-col-name {
   background-color: #111827 !important;
 }
 
 /* DÒNG CHẴN CÓ NỀN ĐẶC 100% */
-.table-sticky tbody tr:nth-child(even) td.col-checkbox,
-.table-sticky tbody tr:nth-child(even) td.col-stt,
-.table-sticky tbody tr:nth-child(even) td.col-hotel-name {
+.table-sticky tbody tr:nth-child(even):not(.is-row-selected) td.col-checkbox,
+.table-sticky tbody tr:nth-child(even):not(.is-row-selected) td.col-stt,
+.table-sticky tbody tr:nth-child(even):not(.is-row-selected) td.col-hotel-name,
+.history-table-container.table-sticky tbody tr:nth-child(even):not(.is-row-selected) td.history-col-checkbox,
+.history-table-container.table-sticky tbody tr:nth-child(even):not(.is-row-selected) td.history-col-stt,
+.history-table-container.table-sticky tbody tr:nth-child(even):not(.is-row-selected) td.history-col-name {
   background-color: #f8fbff !important;
 }
-[data-theme="dark"] .table-sticky tbody tr:nth-child(even) td.col-checkbox,
-[data-theme="dark"] .table-sticky tbody tr:nth-child(even) td.col-stt,
-[data-theme="dark"] .table-sticky tbody tr:nth-child(even) td.col-hotel-name {
+[data-theme="dark"] .table-sticky tbody tr:nth-child(even):not(.is-row-selected) td.col-checkbox,
+[data-theme="dark"] .table-sticky tbody tr:nth-child(even):not(.is-row-selected) td.col-stt,
+[data-theme="dark"] .table-sticky tbody tr:nth-child(even):not(.is-row-selected) td.col-hotel-name,
+[data-theme="dark"] .history-table-container.table-sticky tbody tr:nth-child(even):not(.is-row-selected) td.history-col-checkbox,
+[data-theme="dark"] .history-table-container.table-sticky tbody tr:nth-child(even):not(.is-row-selected) td.history-col-stt,
+[data-theme="dark"] .history-table-container.table-sticky tbody tr:nth-child(even):not(.is-row-selected) td.history-col-name {
   background-color: #141d2e !important;
 }
 
@@ -4364,6 +4384,50 @@ td.col-hotel-name {
 [data-theme="dark"] #tab-advanced .table-sticky tbody tr.is-row-selected td.col-checkbox,
 [data-theme="dark"] #tab-advanced .table-sticky tbody tr.is-row-selected td.col-stt,
 [data-theme="dark"] #tab-advanced .table-sticky tbody tr.is-row-selected td.col-hotel-name {
+  background-color: #064e3b !important;
+}
+
+/* KHI HOVER TRÊN DÒNG TRONG POPUP LỊCH SỬ */
+.history-table-container.table-sticky tbody tr:hover td.history-col-checkbox,
+.history-table-container.table-sticky tbody tr:hover td.history-col-stt,
+.history-table-container.table-sticky tbody tr:hover td.history-col-name {
+  background-color: #e8f2fe !important;
+}
+[data-theme="dark"] .history-table-container.table-sticky tbody tr:hover td.history-col-checkbox,
+[data-theme="dark"] .history-table-container.table-sticky tbody tr:hover td.history-col-stt,
+[data-theme="dark"] .history-table-container.table-sticky tbody tr:hover td.history-col-name {
+  background-color: #1a273a !important;
+}
+.history-theme-adv .history-table-container.table-sticky tbody tr:hover td.history-col-checkbox,
+.history-theme-adv .history-table-container.table-sticky tbody tr:hover td.history-col-stt,
+.history-theme-adv .history-table-container.table-sticky tbody tr:hover td.history-col-name {
+  background-color: #ecfdf5 !important;
+}
+[data-theme="dark"] .history-theme-adv .history-table-container.table-sticky tbody tr:hover td.history-col-checkbox,
+[data-theme="dark"] .history-theme-adv .history-table-container.table-sticky tbody tr:hover td.history-col-stt,
+[data-theme="dark"] .history-theme-adv .history-table-container.table-sticky tbody tr:hover td.history-col-name {
+  background-color: #0f2d22 !important;
+}
+
+/* KHI DÒNG ĐƯỢC CHỌN (ROW SELECTED) TRONG POPUP LỊCH SỬ */
+.history-table-container.table-sticky tbody tr.is-row-selected td.history-col-checkbox,
+.history-table-container.table-sticky tbody tr.is-row-selected td.history-col-stt,
+.history-table-container.table-sticky tbody tr.is-row-selected td.history-col-name {
+  background-color: #e0f2fe !important;
+}
+[data-theme="dark"] .history-table-container.table-sticky tbody tr.is-row-selected td.history-col-checkbox,
+[data-theme="dark"] .history-table-container.table-sticky tbody tr.is-row-selected td.history-col-stt,
+[data-theme="dark"] .history-table-container.table-sticky tbody tr.is-row-selected td.history-col-name {
+  background-color: #1e3a5f !important;
+}
+.history-theme-adv .history-table-container.table-sticky tbody tr.is-row-selected td.history-col-checkbox,
+.history-theme-adv .history-table-container.table-sticky tbody tr.is-row-selected td.history-col-stt,
+.history-theme-adv .history-table-container.table-sticky tbody tr.is-row-selected td.history-col-name {
+  background-color: #d1fae5 !important;
+}
+[data-theme="dark"] .history-theme-adv .history-table-container.table-sticky tbody tr.is-row-selected td.history-col-checkbox,
+[data-theme="dark"] .history-theme-adv .history-table-container.table-sticky tbody tr.is-row-selected td.history-col-stt,
+[data-theme="dark"] .history-theme-adv .history-table-container.table-sticky tbody tr.is-row-selected td.history-col-name {
   background-color: #064e3b !important;
 }
 

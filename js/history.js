@@ -1422,23 +1422,26 @@ function renderHistoryRowHtml(entry, index) {
 
   return `
     <tr${rowSelectedAttr} data-history-id="${escapeHtml(entry.id)}" data-index="${index}">
-      <td class="history-col-checkbox">
+      <td class="history-col-checkbox col-checkbox">
         <input type="checkbox" class="history-row-cb" data-id="${escapeHtml(entry.id)}" ${isChecked ? 'checked' : ''} onchange="historyBulkManager && historyBulkManager.toggleRow('${escapeHtml(entry.id)}', this.checked)">
       </td>
-      <td class="history-col-stt" style="text-align: center; font-weight: 700; color: var(--text-muted);">
+      <td class="history-col-stt col-stt" style="text-align: center; font-weight: 700; color: var(--text-muted);">
         <span class="stt-num-text">${stt}</span>
       </td>
-      <td class="history-col-name font-semibold editable-cell" data-col-id="0" title="${hotelName}">
-        ${(it._isDashDup && it._dashGroupNum) ? `<span class="badge-dash-group" style="padding: 1px 6px; font-size: 0.68rem; margin-right: 4px;">[Nhóm ${it._dashGroupNum}]</span>` : ''}
-        ${escapeHtml(hotelName)}
-        ${(it._isDashDup && it._dashRoomSuffix) ? `<span class="badge-room-suffix" style="padding: 1px 6px; font-size: 0.68rem; margin-left: 4px;">🏷️ ${escapeHtml(it._dashRoomSuffix)}</span>` : ''}
-        ${isCandidate ? `
-          <div class="batch-edit-warning-badge" title="Tên sau khi sửa: ${escapeHtml(it._batchEditNewName)}">
-            <span>⚠️ Sửa thành:</span>
-            <strong style="color: #7c3aed;">${escapeHtml(it._batchEditNewName)}</strong>
-            ${(it._batchEditRemovedParts && it._batchEditRemovedParts.length) ? `<span style="color: #ef4444; font-size: 0.72rem; text-decoration: line-through;">(-${escapeHtml(it._batchEditRemovedParts.join(', '))})</span>` : ''}
-          </div>
-        ` : ''}
+      <td class="history-col-name col-hotel-name font-semibold editable-cell" data-col-id="0" title="${hotelName}">
+        <div class="hotel-name-cell" title="${hotelName}">
+          <span>🏨</span>
+          ${(it._isDashDup && it._dashGroupNum) ? `<span class="badge-dash-group" style="padding: 1px 6px; font-size: 0.68rem; margin-right: 4px;">[Nhóm ${it._dashGroupNum}]</span>` : ''}
+          <span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1 1 auto; min-width: 0;">${escapeHtml(hotelName)}</span>
+          ${(it._isDashDup && it._dashRoomSuffix) ? `<span class="badge-room-suffix" style="padding: 1px 6px; font-size: 0.68rem; margin-left: 4px;">🏷️ ${escapeHtml(it._dashRoomSuffix)}</span>` : ''}
+          ${isCandidate ? `
+            <div class="batch-edit-warning-badge" title="Tên sau khi sửa: ${escapeHtml(it._batchEditNewName)}">
+              <span>⚠️ Sửa thành:</span>
+              <strong style="color: #7c3aed;">${escapeHtml(it._batchEditNewName)}</strong>
+              ${(it._batchEditRemovedParts && it._batchEditRemovedParts.length) ? `<span style="color: #ef4444; font-size: 0.72rem; text-decoration: line-through;">(-${escapeHtml(it._batchEditRemovedParts.join(', '))})</span>` : ''}
+            </div>
+          ` : ''}
+        </div>
       </td>
       <td class="editable-cell" data-col-id="1" title="${email}">${email}</td>
       <td class="editable-cell" data-col-id="2">${phone}</td>
