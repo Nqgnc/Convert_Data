@@ -137,11 +137,13 @@ function syncFromMainTab(showNotif = true) {
   advDupCheckPerformed = false;
   advDupStats = { total: 0, name: 0, phone: 0, email: 0 };
   advShowOnlyDups = false;
+  advFilterHistoryList = [];
 
   updateAdvCurrentFileNameDisplay(advCurrentFileName);
   populateAdvDropdownFilters();
   updateAdvGeneralStats();
   advApplyFilters();
+  if (typeof updateFilterHistoryButtons === 'function') updateFilterHistoryButtons();
 
   if (showNotif && typeof showToast === 'function') {
     showToast(`Đã đồng bộ ${advHotelDataset.length.toLocaleString()} cơ sở từ Trang Chủ vào Lọc Nâng Cao!`, 'success');
@@ -419,6 +421,10 @@ function updateAdvGeneralStats() {
   if (statsGrid) statsGrid.style.display = total > 0 ? 'grid' : 'none';
   const filterBar = document.getElementById('advFilterBar');
   if (filterBar) filterBar.style.display = total > 0 ? 'flex' : 'none';
+
+  if (typeof updateFilterHistoryButtons === 'function') {
+    updateFilterHistoryButtons();
+  }
 }
 
 // ========================================================
@@ -670,6 +676,30 @@ function executeAdvDupDelete() {
     const removedItems = advHotelDataset.filter(i => i.isDup && !i.isAdvPassiveProtected);
     advHotelDataset = advHotelDataset.filter(i => !(i.isDup && !i.isAdvPassiveProtected));
 
+    // Ghi nhận các dòng bị xóa vào Lịch sử lọc Lọc Nâng Cao (advFilterHistoryList)
+    if (removedItems.length > 0 && typeof advFilterHistoryList !== 'undefined') {
+      const checkName = document.getElementById('advChkDupName')?.checked;
+      const checkPhone = document.getElementById('advChkDupPhone')?.checked;
+      const checkEmail = document.getElementById('advChkDupEmail')?.checked;
+      let dupReason = 'Trùng lặp';
+      if (checkName) dupReason = 'Trùng tên';
+      else if (checkPhone) dupReason = 'Trùng SĐT';
+      else if (checkEmail) dupReason = 'Trùng Email';
+
+      const timestamp = new Date().toLocaleTimeString('vi-VN');
+      removedItems.forEach(item => {
+        const clonedItem = JSON.parse(JSON.stringify(item));
+        if (clonedItem._historyStt) delete clonedItem._historyStt;
+        advFilterHistoryList.push({
+          id: 'adv_hist_' + Date.now() + '_' + Math.random().toString(36).substr(2, 7),
+          item: clonedItem,
+          sourceType: 'dup',
+          reason: dupReason,
+          timestamp: timestamp
+        });
+      });
+    }
+
     const deletedCount = initialLen - advHotelDataset.length;
     closeAdvDupDeleteModal();
 
@@ -678,6 +708,7 @@ function executeAdvDupDelete() {
 
     updateAdvGeneralStats();
     advApplyFilters();
+    if (typeof updateFilterHistoryButtons === 'function') updateFilterHistoryButtons();
 
     if (typeof showToast === 'function') {
       showToast(`Đã xóa thành công ${deletedCount} cơ sở trùng lặp! (Các cơ sở có khiên 🛡️ 4 cột HĐ/NCC được giữ an toàn)`, 'success');
@@ -1098,20 +1129,65 @@ function initAdvBulkManager() {
 function bulkDeleteAdvTableRows(selectedIds) {
   if (!selectedIds || selectedIds.length === 0) return;
   const delSet = new Set(selectedIds.map(String));
+
+  const itemsToDelete = advHotelDataset.filter(i => delSet.has(String(i.id)));
   advHotelDataset = advHotelDataset.filter(i => !delSet.has(String(i.id)));
+
+  if (itemsToDelete.length > 0 && typeof advFilterHistoryList !== 'undefined') {
+    const timestamp = new Date().toLocaleTimeString('vi-VN');
+    itemsToDelete.forEach(targetItem => {
+      const isShielded = !!targetItem.isAdvPassiveProtected;
+      const historyReason = isShielded
+        ? 'Xóa chủ động hàng loạt (Có khiên 🛡️: Thụ động 4 cột)'
+        : 'Xóa chủ động hàng loạt';
+
+      const clonedItem = JSON.parse(JSON.stringify(targetItem));
+      if (clonedItem._historyStt) delete clonedItem._historyStt;
+      advFilterHistoryList.push({
+        id: 'adv_hist_' + Date.now() + '_' + Math.random().toString(36).substr(2, 7),
+        item: clonedItem,
+        sourceType: 'table',
+        reason: historyReason,
+        timestamp: timestamp
+      });
+    });
+  }
+
   if (advBulkManager) advBulkManager.clearSelection();
   updateAdvGeneralStats();
   advApplyFilters();
+  if (typeof updateFilterHistoryButtons === 'function') updateFilterHistoryButtons();
+
   if (typeof showToast === 'function') {
     showToast(`Đã xóa ${delSet.size} cơ sở đã chọn khỏi bảng Lọc Nâng Cao!`, 'success');
   }
 }
 
 function deleteSingleAdvRow(id) {
+  const targetItem = advHotelDataset.find(r => String(r.id) === String(id));
+  if (targetItem && typeof advFilterHistoryList !== 'undefined') {
+    const isShielded = !!targetItem.isAdvPassiveProtected;
+    const historyReason = isShielded
+      ? 'Xóa chủ động (Có khiên 🛡️: Thụ động 4 cột)'
+      : 'Xóa chủ động';
+
+    const clonedItem = JSON.parse(JSON.stringify(targetItem));
+    if (clonedItem._historyStt) delete clonedItem._historyStt;
+    advFilterHistoryList.push({
+      id: 'adv_hist_' + Date.now() + '_' + Math.random().toString(36).substr(2, 7),
+      item: clonedItem,
+      sourceType: 'table',
+      reason: historyReason,
+      timestamp: new Date().toLocaleTimeString('vi-VN')
+    });
+  }
+
   advHotelDataset = advHotelDataset.filter(i => String(i.id) !== String(id));
   if (advBulkManager) advBulkManager.selectedIds.delete(String(id));
   updateAdvGeneralStats();
   advApplyFilters();
+  if (typeof updateFilterHistoryButtons === 'function') updateFilterHistoryButtons();
+
   if (typeof showToast === 'function') {
     showToast('Đã xóa cơ sở khỏi bảng Lọc Nâng Cao!', 'info');
   }
@@ -1283,10 +1359,12 @@ function clearAdvData() {
   advHotelDataset = [];
   advDisplayedDataset = [];
   advOriginalDatasetSnapshot = [];
+  advFilterHistoryList = [];
   advCurrentFileName = 'Chưa nạp tệp';
   updateAdvCurrentFileNameDisplay('Chưa nạp tệp');
   if (advBulkManager) advBulkManager.clearSelection();
   updateAdvGeneralStats();
+  if (typeof updateFilterHistoryButtons === 'function') updateFilterHistoryButtons();
   advRenderTable();
   if (typeof showToast === 'function') showToast('Đã xóa trắng bảng dữ liệu Lọc Nâng Cao!', 'info');
 }

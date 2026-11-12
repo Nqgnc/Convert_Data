@@ -267,9 +267,12 @@ function handleHistoryTableContextMenu(e) {
           if (colId === 3) itemObj.category = newVal;
           if (colId === 24) itemObj.address = newVal;
 
-          // Nếu dòng này thuộc hotelDataset (như các dòng bị ẩn bảng), đồng bộ luôn
-          if (typeof hotelDataset !== 'undefined' && Array.isArray(hotelDataset)) {
-            const foundMain = hotelDataset.find(r => r === itemObj || (itemObj.id && r.id === itemObj.id) || (itemObj.originalStt && r.originalStt === itemObj.originalStt));
+          // Nếu dòng này thuộc target dataset (như các dòng bị ẩn bảng), đồng bộ luôn
+          const targetDs = (typeof currentHistoryTarget !== 'undefined' && currentHistoryTarget === 'adv')
+            ? (typeof advHotelDataset !== 'undefined' ? advHotelDataset : [])
+            : (typeof hotelDataset !== 'undefined' ? hotelDataset : []);
+          if (Array.isArray(targetDs)) {
+            const foundMain = targetDs.find(r => r === itemObj || (itemObj.id && r.id === itemObj.id) || (itemObj.originalStt && r.originalStt === itemObj.originalStt));
             if (foundMain) {
               if (!foundMain.cells) foundMain.cells = new Array(26).fill('');
               foundMain.cells[colId] = newVal;

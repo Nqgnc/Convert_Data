@@ -741,6 +741,9 @@
             <button type="button" class="btn btn-danger" id="btnAdvOpenDupDeleteModal" onclick="openAdvDupDeleteModal()">
               🗑️ Xóa dữ liệu
             </button>
+            <button type="button" class="btn btn-subtle" id="btnAdvHistoryDup" onclick="openAdvFilterHistoryModal('dup')" title="Xem danh sách các cơ sở trùng lặp đã bị xóa trong Lọc Nâng Cao">
+              📜 Lịch sử lọc
+            </button>
           </div>
         </div>
 
@@ -877,6 +880,11 @@
               </div>
             </div>
           </div>
+
+          <!-- NÚT LỊCH SỬ LỌC Ở KHỐI TƯƠNG TÁC VỚI BẢNG (LỌC NÂNG CAO) -->
+          <button type="button" class="filter-select btn-history-table" id="btnAdvHistoryTable" onclick="openAdvFilterHistoryModal('table')" title="Xem lịch sử lọc trên bảng Lọc Nâng Cao" style="cursor: pointer; display: inline-flex; align-items: center; gap: 5px; font-weight: 600;">
+            <span>📜</span> Lịch sử lọc (<span id="advHistoryTableCount">0</span>)
+          </button>
 
           <!-- NÚT BẬT / TẮT GHIM BẢO VỆ -->
           <button type="button" class="filter-select" id="advProtectPinToggleBtn" onclick="toggleAdvProtectPinMode()" title="Khi BẬT: Các cơ sở có khiên bảo vệ 4 cột 🛡️ sẽ luôn luôn hiển thị trên bảng, không bao giờ bị lọc ẩn" style="display: inline-flex; align-items: center; gap: 5px; font-weight: 600;">
@@ -1228,7 +1236,7 @@
       <div class="modal-header">
         <div class="modal-title" style="display: flex; align-items: center; gap: 8px;">
           <span>📜</span>
-          <span>Lịch Sử Lọc &amp; Dữ Liệu Đã Loại Bỏ</span>
+          <span id="historyModalTitleText">Lịch Sử Lọc &amp; Dữ Liệu Đã Loại Bỏ</span>
           <span class="badge-history-count" id="historyModalCountBadge">0 mục</span>
         </div>
         <button class="close-btn" onclick="closeFilterHistoryModal()">✕</button>

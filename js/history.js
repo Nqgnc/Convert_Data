@@ -71,12 +71,52 @@ const historyTabStates = {
   table: createDefaultHistoryTabState()
 };
 
+let currentHistoryTarget = 'main'; // 'main' | 'adv'
+
+const advHistoryTabStates = {
+  all: createDefaultHistoryTabState(),
+  dup: createDefaultHistoryTabState(),
+  smart: createDefaultHistoryTabState(),
+  format: createDefaultHistoryTabState(),
+  table: createDefaultHistoryTabState()
+};
+
+let advHistoryTabMaxStt = {
+  all: 0,
+  dup: 0,
+  smart: 0,
+  format: 0,
+  table: 0
+};
+
+function getActiveFilterHistoryList() {
+  if (typeof currentHistoryTarget !== 'undefined' && currentHistoryTarget === 'adv') {
+    return (typeof advFilterHistoryList !== 'undefined' && Array.isArray(advFilterHistoryList))
+      ? advFilterHistoryList
+      : [];
+  }
+  return (typeof filterHistoryList !== 'undefined' && Array.isArray(filterHistoryList))
+    ? filterHistoryList
+    : [];
+}
+
+function setActiveFilterHistoryList(newList) {
+  if (typeof currentHistoryTarget !== 'undefined' && currentHistoryTarget === 'adv') {
+    advFilterHistoryList = newList;
+  } else {
+    filterHistoryList = newList;
+  }
+}
+
 function getHistoryTabState(tabKey) {
   const k = tabKey || 'all';
-  if (!historyTabStates[k]) {
-    historyTabStates[k] = createDefaultHistoryTabState();
+  const statesObj = (typeof currentHistoryTarget !== 'undefined' && currentHistoryTarget === 'adv')
+    ? advHistoryTabStates
+    : historyTabStates;
+  if (!statesObj[k]) {
+    statesObj[k] = createDefaultHistoryTabState();
   }
-  return historyTabStates[k];
+  return statesObj[k];
 }
 
 function saveCurrentTabState() {
@@ -199,12 +239,20 @@ function restoreTabState(targetTab) {
 }
 
 function purgeInvalidIdsFromTabStates() {
-  const validIds = new Set(filterHistoryList.map(h => String(h.id)));
-  if (typeof getTableFilteredOutItems === 'function') {
-    getTableFilteredOutItems().forEach(t => validIds.add(String(t.id)));
+  const histList = (typeof getActiveFilterHistoryList === 'function') ? getActiveFilterHistoryList() : filterHistoryList;
+  const validIds = new Set(histList.map(h => String(h.id)));
+  const getHidden = (typeof currentHistoryTarget !== 'undefined' && currentHistoryTarget === 'adv')
+    ? (typeof getAdvTableFilteredOutItems === 'function' ? getAdvTableFilteredOutItems : null)
+    : (typeof getTableFilteredOutItems === 'function' ? getTableFilteredOutItems : null);
+  if (getHidden) {
+    getHidden().forEach(t => validIds.add(String(t.id)));
   }
-  for (const tabKey of Object.keys(historyTabStates)) {
-    const state = historyTabStates[tabKey];
+
+  const activeStates = (typeof currentHistoryTarget !== 'undefined' && currentHistoryTarget === 'adv')
+    ? advHistoryTabStates
+    : historyTabStates;
+  for (const tabKey of Object.keys(activeStates)) {
+    const state = activeStates[tabKey];
     if (state && state.selectedIds) {
       for (const id of state.selectedIds) {
         if (!validIds.has(String(id))) {
@@ -228,8 +276,12 @@ function initHistoryBulkManager() {
     restoreBtnLabelTemplate: (count) => `↩️ Khôi phục đã chọn (${count})`,
     getVisibleIds: () => (currentHistoryFilteredItems || []).map(entry => entry.id),
     getAllItemIds: () => {
-      const histIds = filterHistoryList.map(h => h.id);
-      const tableIds = (typeof getTableFilteredOutItems === 'function') ? getTableFilteredOutItems().map(t => t.id) : [];
+      const histList = (typeof getActiveFilterHistoryList === 'function') ? getActiveFilterHistoryList() : filterHistoryList;
+      const histIds = histList.map(h => h.id);
+      const getHidden = (typeof currentHistoryTarget !== 'undefined' && currentHistoryTarget === 'adv')
+        ? (typeof getAdvTableFilteredOutItems === 'function' ? getAdvTableFilteredOutItems : null)
+        : (typeof getTableFilteredOutItems === 'function' ? getTableFilteredOutItems : null);
+      const tableIds = getHidden ? getHidden().map(t => t.id) : [];
       return [...histIds, ...tableIds];
     },
     confirmTitle: 'Xác Nhận Xóa Dữ Liệu Lịch Sử',
@@ -330,8 +382,42 @@ function getTableFilteredOutItems() {
   });
 }
 
+function getAdvTableFilteredOutItems() {
+  if (typeof advHotelDataset === 'undefined' || !advHotelDataset || advHotelDataset.length === 0) return [];
+  const displayedSet = new Set(typeof advDisplayedDataset !== 'undefined' ? advDisplayedDataset : []);
+  const hiddenItems = advHotelDataset.filter(item => !displayedSet.has(item));
+
+  return hiddenItems.map(item => {
+    let reason = 'Ẩn bởi bộ lọc';
+    if (typeof advSelectedProvinces !== 'undefined' && advSelectedProvinces && advSelectedProvinces.size > 0 && (typeof isAddressMatchingProvince === 'function')) {
+      const address = String((item.cells && item.cells[24]) || item.address || '').trim();
+      const matchesAnyProvince = Array.from(advSelectedProvinces).some(p => isAddressMatchingProvince(address, p));
+      if (!matchesAnyProvince) {
+        const extracted = (typeof extractProvinceFromAddress === 'function') ? extractProvinceFromAddress(address) : '';
+        reason = extracted ? `Khác tỉnh thành (${extracted})` : 'Khác tỉnh thành';
+      }
+    } else if (typeof advFilterCategory !== 'undefined' && document.getElementById('advFilterCategory')?.value && item.cells && item.cells[3] !== document.getElementById('advFilterCategory').value) {
+      reason = `Khác phân loại (${document.getElementById('advFilterCategory').value})`;
+    } else if (typeof advFilterStaff !== 'undefined' && document.getElementById('advFilterStaff')?.value && item.cells && item.cells[6] !== document.getElementById('advFilterStaff').value) {
+      reason = `Khác NV gọi (${document.getElementById('advFilterStaff').value})`;
+    } else if (typeof advSearchQuery !== 'undefined' && advSearchQuery) {
+      reason = 'Không khớp từ khóa tìm kiếm';
+    }
+
+    return {
+      id: 'adv_tbl_' + (item.id || item.originalStt || Math.random().toString(36).substr(2, 7)),
+      item: item,
+      sourceType: 'table',
+      reason: reason,
+      isTableHidden: true,
+      _historyStt: item._historyStt || null,
+      timestamp: new Date().toLocaleTimeString('vi-VN')
+    };
+  });
+}
+
 // ========================================================
-// 2. CẬP NHẬT TRẠNG THÁI KHẢ DỤNG CỦA 3 NÚT "LỊCH SỬ LỌC"
+// 2. CẬP NHẬT TRẠNG THÁI KHẢ DỤNG CỦA CÁC NÚT "LỊCH SỬ LỌC"
 // ========================================================
 function updateFilterHistoryButtons() {
   const btnDup = document.getElementById('btnHistoryDup');
@@ -339,7 +425,7 @@ function updateFilterHistoryButtons() {
   const btnTable = document.getElementById('btnHistoryTable');
   const btnFormat = document.getElementById('btnHistoryFormat');
 
-  // Nút Lịch sử lọc luôn luôn mở và tương tác được
+  // Nút Lịch sử lọc luôn luôn mở và tương tác được (Trang chủ)
   const dupCount = filterHistoryList.filter(h => h.sourceType === 'dup').length;
   if (btnDup) {
     btnDup.disabled = false;
@@ -378,6 +464,34 @@ function updateFilterHistoryButtons() {
     btnTable.style.opacity = '1';
     btnTable.style.cursor = 'pointer';
     btnTable.title = `Xem danh sách ${totalTableHistoryCount} dữ liệu bị ẩn/loại bỏ bởi bộ lọc hoặc xóa chủ động`;
+  }
+
+  // Cập nhật cho nút Lịch sử lọc bên tab Lọc Nâng Cao
+  if (typeof advFilterHistoryList !== 'undefined') {
+    const advDupCount = advFilterHistoryList.filter(h => h.sourceType === 'dup').length;
+    const btnAdvDup = document.getElementById('btnAdvHistoryDup');
+    if (btnAdvDup) {
+      btnAdvDup.disabled = false;
+      btnAdvDup.style.opacity = '1';
+      btnAdvDup.style.cursor = 'pointer';
+      btnAdvDup.title = `Xem lịch sử các dòng trùng lặp trong Lọc Nâng Cao (${advDupCount} dòng)`;
+    }
+
+    const advManualCount = advFilterHistoryList.filter(h => h.sourceType === 'table').length;
+    const advHiddenItems = (typeof getAdvTableFilteredOutItems === 'function') ? getAdvTableFilteredOutItems() : [];
+    const advTotalTableCount = advHiddenItems.length + advManualCount;
+    const advCountSpan = document.getElementById('advHistoryTableCount');
+    if (advCountSpan) {
+      advCountSpan.textContent = advTotalTableCount > 0 ? advTotalTableCount.toLocaleString() : '0';
+    }
+
+    const btnAdvTable = document.getElementById('btnAdvHistoryTable');
+    if (btnAdvTable) {
+      btnAdvTable.disabled = false;
+      btnAdvTable.style.opacity = '1';
+      btnAdvTable.style.cursor = 'pointer';
+      btnAdvTable.title = `Xem danh sách ${advTotalTableCount} dữ liệu bị ẩn/loại bỏ trong Lọc Nâng Cao`;
+    }
   }
 }
 
@@ -895,16 +1009,32 @@ document.addEventListener('click', (e) => {
 // ========================================================
 // 3. MỞ VÀ ĐÓNG MODAL LỊCH SỬ LỌC
 // ========================================================
-function openFilterHistoryModal(source) {
+function openAdvFilterHistoryModal(source) {
+  openFilterHistoryModal(source || 'all', 'adv');
+}
+
+function openFilterHistoryModal(source, target = 'main') {
+  currentHistoryTarget = target;
   isHistoryModalOpen = true;
   hasPendingMainTableUpdate = false;
 
-  // Cho bảng chính bên ngoài tạm nghỉ hiển thị và giải phóng layout engine
-  const cardWrapper = document.getElementById('tableCardWrapper');
+  // Cho bảng bên ngoài tạm nghỉ hiển thị và giải phóng layout engine
+  const targetWrapperId = (target === 'adv') ? 'advTableCardWrapper' : 'tableCardWrapper';
+  const cardWrapper = document.getElementById(targetWrapperId);
   if (cardWrapper) cardWrapper.classList.add('table-paused-background');
 
   const modal = document.getElementById('filterHistoryModal');
   if (!modal) return;
+
+  const modalTitleText = document.getElementById('historyModalTitleText');
+  const modalDialog = modal.querySelector('.history-modal-dialog');
+  if (target === 'adv') {
+    if (modalTitleText) modalTitleText.textContent = 'Lịch Sử Lọc & Dữ Liệu Đã Loại Bỏ (Lọc Nâng Cao)';
+    if (modalDialog) modalDialog.classList.add('history-theme-adv');
+  } else {
+    if (modalTitleText) modalTitleText.textContent = 'Lịch Sử Lọc & Dữ Liệu Đã Loại Bỏ';
+    if (modalDialog) modalDialog.classList.remove('history-theme-adv');
+  }
 
   const targetTab = source || currentHistorySource || 'all';
   restoreTabState(targetTab);
@@ -927,17 +1057,26 @@ function closeFilterHistoryModal() {
 
   // Đánh dấu modal đã đóng và khôi phục hiển thị cho bảng chính
   isHistoryModalOpen = false;
-  const cardWrapper = document.getElementById('tableCardWrapper');
+  const targetWrapperId = (currentHistoryTarget === 'adv') ? 'advTableCardWrapper' : 'tableCardWrapper';
+  const cardWrapper = document.getElementById(targetWrapperId);
   if (cardWrapper) cardWrapper.classList.remove('table-paused-background');
 
   // Nếu có cập nhật dữ liệu khi đang mở popup, đồng bộ bảng chính 1 lần duy nhất
   if (hasPendingMainTableUpdate) {
     hasPendingMainTableUpdate = false;
-    if (typeof analyzeAndCheckDuplicates === 'function') analyzeAndCheckDuplicates();
-    if (typeof evaluatePassiveProtectionOnDataset === 'function') evaluatePassiveProtectionOnDataset();
-    if (typeof evaluateSmartFiltersOnDataset === 'function') evaluateSmartFiltersOnDataset();
-    if (typeof populateDropdownFilters === 'function') populateDropdownFilters();
-    if (typeof applyFilters === 'function') applyFilters();
+    if (currentHistoryTarget === 'adv') {
+      if (typeof evaluateAdvPassiveProtectionOnDataset === 'function') evaluateAdvPassiveProtectionOnDataset();
+      if (typeof populateAdvDropdownFilters === 'function') populateAdvDropdownFilters();
+      if (typeof updateAdvGeneralStats === 'function') updateAdvGeneralStats();
+      if (typeof advApplyFilters === 'function') advApplyFilters();
+    } else {
+      if (typeof analyzeAndCheckDuplicates === 'function') analyzeAndCheckDuplicates();
+      if (typeof evaluatePassiveProtectionOnDataset === 'function') evaluatePassiveProtectionOnDataset();
+      if (typeof evaluateSmartFiltersOnDataset === 'function') evaluateSmartFiltersOnDataset();
+      if (typeof populateDropdownFilters === 'function') populateDropdownFilters();
+      if (typeof applyFilters === 'function') applyFilters();
+      if (typeof updateGeneralStats === 'function') updateGeneralStats();
+    }
   }
 }
 
@@ -950,28 +1089,33 @@ function setHistorySourceFilter(source) {
 // ========================================================
 // 3.8. QUẢN LÝ SỐ THỨ TỰ (STT) ĐỘC LẬP THEO TỪNG TAB LỊCH SỬ LỌC
 // ========================================================
-// Bộ đếm STT tối đa đã cấp cho từng tab (STT gắn liền với dữ liệu, không bị đánh số lại khi xóa dòng)
-let historyTabMaxStt = {
-  all: 0,
-  dup: 0,
-  smart: 0,
-  format: 0,
-  table: 0
-};
-
 function resetHistoryTabSttCounters() {
-  historyTabMaxStt = {
-    all: 0,
-    dup: 0,
-    smart: 0,
-    format: 0,
-    table: 0
-  };
+  if (typeof currentHistoryTarget !== 'undefined' && currentHistoryTarget === 'adv') {
+    advHistoryTabMaxStt = {
+      all: 0,
+      dup: 0,
+      smart: 0,
+      format: 0,
+      table: 0
+    };
+  } else {
+    historyTabMaxStt = {
+      all: 0,
+      dup: 0,
+      smart: 0,
+      format: 0,
+      table: 0
+    };
+  }
 }
 
 function ensureHistoryEntriesStt(tabKey, entries) {
   if (!entries || entries.length === 0) return;
-  if (!historyTabMaxStt[tabKey]) historyTabMaxStt[tabKey] = 0;
+  const maxSttObj = (typeof currentHistoryTarget !== 'undefined' && currentHistoryTarget === 'adv')
+    ? advHistoryTabMaxStt
+    : historyTabMaxStt;
+
+  if (!maxSttObj[tabKey]) maxSttObj[tabKey] = 0;
 
   for (let i = 0; i < entries.length; i++) {
     const entry = entries[i];
@@ -985,15 +1129,15 @@ function ensureHistoryEntriesStt(tabKey, entries) {
     }
 
     if (typeof entry._historyStt[tabKey] !== 'number') {
-      historyTabMaxStt[tabKey]++;
-      entry._historyStt[tabKey] = historyTabMaxStt[tabKey];
+      maxSttObj[tabKey]++;
+      entry._historyStt[tabKey] = maxSttObj[tabKey];
       if (entry.item) {
         if (!entry.item._historyStt) entry.item._historyStt = {};
         entry.item._historyStt[tabKey] = entry._historyStt[tabKey];
       }
     } else {
-      if (entry._historyStt[tabKey] > historyTabMaxStt[tabKey]) {
-        historyTabMaxStt[tabKey] = entry._historyStt[tabKey];
+      if (entry._historyStt[tabKey] > maxSttObj[tabKey]) {
+        maxSttObj[tabKey] = entry._historyStt[tabKey];
       }
     }
   }
@@ -1008,16 +1152,19 @@ function renderFilterHistoryTable() {
   const table = document.getElementById('historyTable');
   if (!tbody) return;
 
-  // Thu thập các mục
-  const dupList = filterHistoryList.filter(h => h.sourceType === 'dup');
-  const smartList = filterHistoryList.filter(h => h.sourceType === 'smart');
-  const formatList = filterHistoryList.filter(h => h.sourceType === 'format');
-  const manualTableList = filterHistoryList.filter(h => h.sourceType === 'table');
-  const tableHidden = getTableFilteredOutItems();
+  // Thu thập các mục từ nguồn dữ liệu đang hoạt động (Main Tab hoặc Adv Filter Tab)
+  const histList = (typeof getActiveFilterHistoryList === 'function') ? getActiveFilterHistoryList() : filterHistoryList;
+  const dupList = histList.filter(h => h.sourceType === 'dup');
+  const smartList = histList.filter(h => h.sourceType === 'smart');
+  const formatList = histList.filter(h => h.sourceType === 'format');
+  const manualTableList = histList.filter(h => h.sourceType === 'table');
+  const tableHidden = (typeof currentHistoryTarget !== 'undefined' && currentHistoryTarget === 'adv')
+    ? (typeof getAdvTableFilteredOutItems === 'function' ? getAdvTableFilteredOutItems() : [])
+    : (typeof getTableFilteredOutItems === 'function' ? getTableFilteredOutItems() : []);
   const allTableList = [...manualTableList, ...tableHidden];
 
   // Nếu toàn bộ lịch sử rỗng, tự động reset bộ đếm STT
-  if (filterHistoryList.length === 0 && tableHidden.length === 0) {
+  if (histList.length === 0 && tableHidden.length === 0) {
     resetHistoryTabSttCounters();
   }
 
@@ -1026,7 +1173,7 @@ function renderFilterHistoryTable() {
   ensureHistoryEntriesStt('smart', smartList);
   ensureHistoryEntriesStt('format', formatList);
   ensureHistoryEntriesStt('table', allTableList);
-  ensureHistoryEntriesStt('all', [...filterHistoryList, ...tableHidden]);
+  ensureHistoryEntriesStt('all', [...histList, ...tableHidden]);
 
   // Cập nhật số lượng trên các tab
   const countAllElem = document.getElementById('histCountAll');
@@ -1036,7 +1183,7 @@ function renderFilterHistoryTable() {
   const countTableElem = document.getElementById('histCountTable');
   const modalBadge = document.getElementById('historyModalCountBadge');
 
-  const totalAll = filterHistoryList.length + tableHidden.length;
+  const totalAll = histList.length + tableHidden.length;
   if (countAllElem) countAllElem.textContent = totalAll.toLocaleString();
   if (countDupElem) countDupElem.textContent = dupList.length.toLocaleString();
   if (countSmartElem) countSmartElem.textContent = smartList.length.toLocaleString();
@@ -1055,7 +1202,7 @@ function renderFilterHistoryTable() {
   } else if (currentHistorySource === 'table') {
     activeItems = allTableList;
   } else {
-    activeItems = [...filterHistoryList, ...tableHidden];
+    activeItems = [...histList, ...tableHidden];
   }
 
   // TỔNG HỢP VÀ ĐẾM NGUYÊN NHÂN & TỈNH THÀNH THEO TAB HIỆN TẠI
@@ -1398,23 +1545,31 @@ function renderHistoryVirtualSlice(force = false) {
 // 5. KHÔI PHỤC TỪNG DÒNG (↩️ Khôi phục)
 // ========================================================
 function restoreHistoryItem(id) {
+  const isAdv = (typeof currentHistoryTarget !== 'undefined' && currentHistoryTarget === 'adv');
+  const targetDataset = isAdv ? advHotelDataset : hotelDataset;
+  const targetHistoryList = isAdv ? advFilterHistoryList : filterHistoryList;
+
   // Trường hợp 1: Dòng đang bị ẩn bởi bộ lọc bảng (sourceType = 'table')
-  if (id.startsWith('tbl_')) {
-    const tableItems = getTableFilteredOutItems();
+  if (id.startsWith('tbl_') || id.startsWith('adv_tbl_')) {
+    const tableItems = isAdv ? getAdvTableFilteredOutItems() : getTableFilteredOutItems();
     const found = tableItems.find(t => t.id === id);
     if (found && found.item) {
       found.item._forceVisible = true;
       if (isHistoryModalOpen) {
         hasPendingMainTableUpdate = true;
-        lastRenderedDropdownTab = null;
-        renderFilterHistoryTable();
-        updateFilterHistoryButtons();
       } else {
-        applyFilters();
-        lastRenderedDropdownTab = null;
-        renderFilterHistoryTable();
-        updateFilterHistoryButtons();
+        if (isAdv) {
+          if (typeof evaluateAdvPassiveProtectionOnDataset === 'function') evaluateAdvPassiveProtectionOnDataset();
+          if (typeof populateAdvDropdownFilters === 'function') populateAdvDropdownFilters();
+          if (typeof updateAdvGeneralStats === 'function') updateAdvGeneralStats();
+          if (typeof advApplyFilters === 'function') advApplyFilters();
+        } else {
+          applyFilters();
+        }
       }
+      lastRenderedDropdownTab = null;
+      renderFilterHistoryTable();
+      updateFilterHistoryButtons();
       const name = found.item.cells ? found.item.cells[0] : 'nhà cung cấp';
       purgeInvalidIdsFromTabStates();
       showToast(`Đã khôi phục "${name}" hiển thị trên bảng!`, 'success');
@@ -1423,35 +1578,44 @@ function restoreHistoryItem(id) {
   }
 
   // Trường hợp 2: Dòng đã bị xóa từ Khối trùng lặp, Bộ lọc format hoặc Bộ lọc thông minh
-  const idx = filterHistoryList.findIndex(h => h.id === id);
+  const idx = targetHistoryList.findIndex(h => h.id === id);
   if (idx !== -1) {
-    const entry = filterHistoryList[idx];
+    const entry = targetHistoryList[idx];
     const restoredItem = entry.item;
     restoredItem._forceVisible = true;
     if (restoredItem._historyStt) delete restoredItem._historyStt;
 
-    // Đưa lại vào hotelDataset và luôn bảo toàn thứ tự dòng gốc
-    hotelDataset.push(restoredItem);
-    hotelDataset.sort((a, b) => (a.originalStt || 0) - (b.originalStt || 0));
-    filterHistoryList.splice(idx, 1);
+    // Đưa lại vào dataset và luôn bảo toàn thứ tự dòng gốc
+    targetDataset.push(restoredItem);
+    targetDataset.sort((a, b) => (a.originalStt || 0) - (b.originalStt || 0));
+    targetHistoryList.splice(idx, 1);
 
     // Cập nhật lại các bộ lọc và hiển thị
     if (isHistoryModalOpen) {
       hasPendingMainTableUpdate = true;
-      lastRenderedDropdownTab = null;
-      renderFilterHistoryTable();
-      updateFilterHistoryButtons();
-      updateGeneralStats();
+      if (isAdv) {
+        if (typeof updateAdvGeneralStats === 'function') updateAdvGeneralStats();
+      } else {
+        if (typeof updateGeneralStats === 'function') updateGeneralStats();
+      }
     } else {
-      analyzeAndCheckDuplicates();
-      evaluatePassiveProtectionOnDataset();
-      evaluateSmartFiltersOnDataset();
-      populateDropdownFilters();
-      applyFilters();
-      lastRenderedDropdownTab = null;
-      renderFilterHistoryTable();
-      updateFilterHistoryButtons();
+      if (isAdv) {
+        if (typeof evaluateAdvPassiveProtectionOnDataset === 'function') evaluateAdvPassiveProtectionOnDataset();
+        if (typeof populateAdvDropdownFilters === 'function') populateAdvDropdownFilters();
+        if (typeof updateAdvGeneralStats === 'function') updateAdvGeneralStats();
+        if (typeof advApplyFilters === 'function') advApplyFilters();
+      } else {
+        analyzeAndCheckDuplicates();
+        evaluatePassiveProtectionOnDataset();
+        evaluateSmartFiltersOnDataset();
+        populateDropdownFilters();
+        applyFilters();
+        updateGeneralStats();
+      }
     }
+    lastRenderedDropdownTab = null;
+    renderFilterHistoryTable();
+    updateFilterHistoryButtons();
 
     const name = restoredItem.cells ? restoredItem.cells[0] : 'nhà cung cấp';
     purgeInvalidIdsFromTabStates();
@@ -1463,38 +1627,52 @@ function restoreHistoryItem(id) {
 // 6. XÓA BỎ VĨNH VIỄN TỪNG DÒNG (🗑️ Xóa bỏ)
 // ========================================================
 function removeHistoryItem(id) {
-  // Trường hợp 1: Dòng đang bị ẩn bởi bộ lọc bảng -> Xóa vĩnh viễn khỏi hotelDataset
-  if (id.startsWith('tbl_')) {
-    const tableItems = getTableFilteredOutItems();
+  const isAdv = (typeof currentHistoryTarget !== 'undefined' && currentHistoryTarget === 'adv');
+  const targetHistoryList = isAdv ? advFilterHistoryList : filterHistoryList;
+
+  // Trường hợp 1: Dòng đang bị ẩn bởi bộ lọc bảng -> Xóa vĩnh viễn khỏi dataset
+  if (id.startsWith('tbl_') || id.startsWith('adv_tbl_')) {
+    const tableItems = isAdv ? getAdvTableFilteredOutItems() : getTableFilteredOutItems();
     const found = tableItems.find(t => t.id === id);
     if (found && found.item) {
-      const idx = hotelDataset.indexOf(found.item);
-      if (idx !== -1) {
-        hotelDataset.splice(idx, 1);
-        if (isHistoryModalOpen) {
-          hasPendingMainTableUpdate = true;
-          updateGeneralStats();
-          lastRenderedDropdownTab = null;
-          renderFilterHistoryTable();
-          updateFilterHistoryButtons();
+      if (isAdv) {
+        const idx = advHotelDataset.indexOf(found.item);
+        if (idx !== -1) advHotelDataset.splice(idx, 1);
+      } else {
+        const idx = hotelDataset.indexOf(found.item);
+        if (idx !== -1) hotelDataset.splice(idx, 1);
+      }
+
+      if (isHistoryModalOpen) {
+        hasPendingMainTableUpdate = true;
+        if (isAdv) {
+          if (typeof updateAdvGeneralStats === 'function') updateAdvGeneralStats();
+        } else {
+          if (typeof updateGeneralStats === 'function') updateGeneralStats();
+        }
+      } else {
+        if (isAdv) {
+          if (typeof evaluateAdvPassiveProtectionOnDataset === 'function') evaluateAdvPassiveProtectionOnDataset();
+          if (typeof updateAdvGeneralStats === 'function') updateAdvGeneralStats();
+          if (typeof advApplyFilters === 'function') advApplyFilters();
         } else {
           applyFilters();
           updateGeneralStats();
-          lastRenderedDropdownTab = null;
-          renderFilterHistoryTable();
-          updateFilterHistoryButtons();
         }
-        purgeInvalidIdsFromTabStates();
-        showToast('Đã xóa vĩnh viễn cơ sở này!', 'info');
       }
+      lastRenderedDropdownTab = null;
+      renderFilterHistoryTable();
+      updateFilterHistoryButtons();
+      purgeInvalidIdsFromTabStates();
+      showToast('Đã xóa vĩnh viễn cơ sở này!', 'info');
     }
     return;
   }
 
   // Trường hợp 2: Dòng nằm trong filterHistoryList -> Xóa khỏi lịch sử popup
-  const idx = filterHistoryList.findIndex(h => h.id === id);
+  const idx = targetHistoryList.findIndex(h => h.id === id);
   if (idx !== -1) {
-    filterHistoryList.splice(idx, 1);
+    targetHistoryList.splice(idx, 1);
     lastRenderedDropdownTab = null;
     renderFilterHistoryTable();
     updateFilterHistoryButtons();
@@ -1516,24 +1694,33 @@ function restoreAllHistoryItems() {
     return;
   }
 
+  const isAdv = (typeof currentHistoryTarget !== 'undefined' && currentHistoryTarget === 'adv');
   let restoredCount = 0;
 
   // Khôi phục các dòng từ filterHistoryList (dùng Set để đạt O(N) cực nhanh)
-  const toRestoreFromHist = targetList.filter(t => !t.id.startsWith('tbl_'));
+  const toRestoreFromHist = targetList.filter(t => !t.id.startsWith('tbl_') && !t.id.startsWith('adv_tbl_'));
   const histRestoreSet = new Set();
   toRestoreFromHist.forEach(entry => {
     entry.item._forceVisible = true;
     if (entry.item && entry.item._historyStt) delete entry.item._historyStt;
-    hotelDataset.push(entry.item);
+    if (isAdv) {
+      advHotelDataset.push(entry.item);
+    } else {
+      hotelDataset.push(entry.item);
+    }
     histRestoreSet.add(entry.id);
     restoredCount++;
   });
   if (histRestoreSet.size > 0) {
-    filterHistoryList = filterHistoryList.filter(h => !histRestoreSet.has(h.id));
+    if (isAdv) {
+      advFilterHistoryList = advFilterHistoryList.filter(h => !histRestoreSet.has(h.id));
+    } else {
+      filterHistoryList = filterHistoryList.filter(h => !histRestoreSet.has(h.id));
+    }
   }
 
   // Khôi phục các dòng đang bị ẩn trên bảng
-  const toRestoreFromTable = targetList.filter(t => t.id.startsWith('tbl_'));
+  const toRestoreFromTable = targetList.filter(t => t.id.startsWith('tbl_') || t.id.startsWith('adv_tbl_'));
   toRestoreFromTable.forEach(entry => {
     if (entry.item) {
       entry.item._forceVisible = true;
@@ -1542,7 +1729,11 @@ function restoreAllHistoryItems() {
   });
 
   // Bảo toàn thứ tự dòng gốc
-  hotelDataset.sort((a, b) => (a.originalStt || 0) - (b.originalStt || 0));
+  if (isAdv) {
+    advHotelDataset.sort((a, b) => (a.originalStt || 0) - (b.originalStt || 0));
+  } else {
+    hotelDataset.sort((a, b) => (a.originalStt || 0) - (b.originalStt || 0));
+  }
 
   // Reset bộ lọc trong modal
   selectedHistoryReasons = null;
@@ -1551,18 +1742,27 @@ function restoreAllHistoryItems() {
 
   if (isHistoryModalOpen) {
     hasPendingMainTableUpdate = true;
-    renderFilterHistoryTable();
-    updateFilterHistoryButtons();
-    updateGeneralStats();
+    if (isAdv) {
+      if (typeof updateAdvGeneralStats === 'function') updateAdvGeneralStats();
+    } else {
+      if (typeof updateGeneralStats === 'function') updateGeneralStats();
+    }
   } else {
-    analyzeAndCheckDuplicates();
-    evaluatePassiveProtectionOnDataset();
-    evaluateSmartFiltersOnDataset();
-    populateDropdownFilters();
-    applyFilters();
-    renderFilterHistoryTable();
-    updateFilterHistoryButtons();
+    if (isAdv) {
+      if (typeof evaluateAdvPassiveProtectionOnDataset === 'function') evaluateAdvPassiveProtectionOnDataset();
+      if (typeof populateAdvDropdownFilters === 'function') populateAdvDropdownFilters();
+      if (typeof updateAdvGeneralStats === 'function') updateAdvGeneralStats();
+      if (typeof advApplyFilters === 'function') advApplyFilters();
+    } else {
+      analyzeAndCheckDuplicates();
+      evaluatePassiveProtectionOnDataset();
+      evaluateSmartFiltersOnDataset();
+      populateDropdownFilters();
+      applyFilters();
+    }
   }
+  renderFilterHistoryTable();
+  updateFilterHistoryButtons();
 
   purgeInvalidIdsFromTabStates();
   showToast(`Đã khôi phục thành công ${restoredCount} nhà cung cấp theo bộ lọc trở lại bảng chính!`, 'success');
@@ -1584,21 +1784,31 @@ function clearAllHistoryItems() {
   const msg = `Bạn có chắc chắn muốn xóa vĩnh viễn toàn bộ ${targetList.length} dòng đang hiển thị theo bộ lọc này khỏi lịch sử?\n\n* Các dòng thuộc nguyên nhân khác đang ẩn sẽ được bảo tồn nguyên vẹn.`;
   if (!confirm(msg)) return;
 
+  const isAdv = (typeof currentHistoryTarget !== 'undefined' && currentHistoryTarget === 'adv');
+
   // Loại bỏ các dòng trong filterHistoryList (dùng Set O(N))
-  const toRemoveFromHist = targetList.filter(t => !t.id.startsWith('tbl_'));
+  const toRemoveFromHist = targetList.filter(t => !t.id.startsWith('tbl_') && !t.id.startsWith('adv_tbl_'));
   const histRemoveSet = new Set(toRemoveFromHist.map(t => t.id));
   if (histRemoveSet.size > 0) {
-    filterHistoryList = filterHistoryList.filter(h => !histRemoveSet.has(h.id));
+    if (isAdv) {
+      advFilterHistoryList = advFilterHistoryList.filter(h => !histRemoveSet.has(h.id));
+    } else {
+      filterHistoryList = filterHistoryList.filter(h => !histRemoveSet.has(h.id));
+    }
   }
 
-  // Loại bỏ các dòng đang bị ẩn trên bảng chính khỏi hotelDataset
-  const toRemoveFromTable = targetList.filter(t => t.id.startsWith('tbl_'));
+  // Loại bỏ các dòng đang bị ẩn trên bảng chính khỏi dataset
+  const toRemoveFromTable = targetList.filter(t => t.id.startsWith('tbl_') || t.id.startsWith('adv_tbl_'));
   const tableItemsToRemove = new Set();
   toRemoveFromTable.forEach(entry => {
     if (entry.item) tableItemsToRemove.add(entry.item);
   });
   if (tableItemsToRemove.size > 0) {
-    hotelDataset = hotelDataset.filter(it => !tableItemsToRemove.has(it));
+    if (isAdv) {
+      advHotelDataset = advHotelDataset.filter(it => !tableItemsToRemove.has(it));
+    } else {
+      hotelDataset = hotelDataset.filter(it => !tableItemsToRemove.has(it));
+    }
   }
 
   // Reset bộ lọc trong modal
@@ -1609,15 +1819,23 @@ function clearAllHistoryItems() {
 
   if (isHistoryModalOpen) {
     hasPendingMainTableUpdate = true;
-    updateGeneralStats();
-    renderFilterHistoryTable();
-    updateFilterHistoryButtons();
+    if (isAdv) {
+      if (typeof updateAdvGeneralStats === 'function') updateAdvGeneralStats();
+    } else {
+      if (typeof updateGeneralStats === 'function') updateGeneralStats();
+    }
   } else {
-    updateGeneralStats();
-    applyFilters();
-    renderFilterHistoryTable();
-    updateFilterHistoryButtons();
+    if (isAdv) {
+      if (typeof evaluateAdvPassiveProtectionOnDataset === 'function') evaluateAdvPassiveProtectionOnDataset();
+      if (typeof updateAdvGeneralStats === 'function') updateAdvGeneralStats();
+      if (typeof advApplyFilters === 'function') advApplyFilters();
+    } else {
+      updateGeneralStats();
+      applyFilters();
+    }
   }
+  renderFilterHistoryTable();
+  updateFilterHistoryButtons();
 
   purgeInvalidIdsFromTabStates();
   showToast(`Đã loại bỏ vĩnh viễn ${targetList.length} dòng khỏi danh sách lịch sử!`, 'info');
@@ -1629,15 +1847,22 @@ function clearAllHistoryItems() {
 function bulkDeleteHistoryItems(selectedIds) {
   if (!selectedIds || selectedIds.length === 0) return;
   const set = new Set(selectedIds);
+  const isAdv = (typeof currentHistoryTarget !== 'undefined' && currentHistoryTarget === 'adv');
   let histDeletedCount = 0;
 
   // 1. Xóa các dòng trong filterHistoryList (dùng Set O(N))
-  const beforeLen = filterHistoryList.length;
-  filterHistoryList = filterHistoryList.filter(h => !set.has(h.id));
-  histDeletedCount += (beforeLen - filterHistoryList.length);
+  if (isAdv) {
+    const beforeLen = advFilterHistoryList.length;
+    advFilterHistoryList = advFilterHistoryList.filter(h => !set.has(h.id));
+    histDeletedCount += (beforeLen - advFilterHistoryList.length);
+  } else {
+    const beforeLen = filterHistoryList.length;
+    filterHistoryList = filterHistoryList.filter(h => !set.has(h.id));
+    histDeletedCount += (beforeLen - filterHistoryList.length);
+  }
 
-  // 2. Xóa các dòng đang bị ẩn trên bảng chính khỏi hotelDataset
-  const tableItems = getTableFilteredOutItems();
+  // 2. Xóa các dòng đang bị ẩn trên bảng chính khỏi dataset
+  const tableItems = isAdv ? getAdvTableFilteredOutItems() : getTableFilteredOutItems();
   const itemsToRemoveDataset = new Set();
   tableItems.forEach(t => {
     if (set.has(t.id) && t.item) {
@@ -1646,7 +1871,11 @@ function bulkDeleteHistoryItems(selectedIds) {
   });
 
   if (itemsToRemoveDataset.size > 0) {
-    hotelDataset = hotelDataset.filter(it => !itemsToRemoveDataset.has(it));
+    if (isAdv) {
+      advHotelDataset = advHotelDataset.filter(it => !itemsToRemoveDataset.has(it));
+    } else {
+      hotelDataset = hotelDataset.filter(it => !itemsToRemoveDataset.has(it));
+    }
     histDeletedCount += itemsToRemoveDataset.size;
   }
 
@@ -1656,15 +1885,23 @@ function bulkDeleteHistoryItems(selectedIds) {
 
   if (isHistoryModalOpen) {
     hasPendingMainTableUpdate = true;
-    updateGeneralStats();
-    renderFilterHistoryTable();
-    updateFilterHistoryButtons();
+    if (isAdv) {
+      if (typeof updateAdvGeneralStats === 'function') updateAdvGeneralStats();
+    } else {
+      if (typeof updateGeneralStats === 'function') updateGeneralStats();
+    }
   } else {
-    applyFilters();
-    updateGeneralStats();
-    renderFilterHistoryTable();
-    updateFilterHistoryButtons();
+    if (isAdv) {
+      if (typeof evaluateAdvPassiveProtectionOnDataset === 'function') evaluateAdvPassiveProtectionOnDataset();
+      if (typeof updateAdvGeneralStats === 'function') updateAdvGeneralStats();
+      if (typeof advApplyFilters === 'function') advApplyFilters();
+    } else {
+      applyFilters();
+      updateGeneralStats();
+    }
   }
+  renderFilterHistoryTable();
+  updateFilterHistoryButtons();
 
   purgeInvalidIdsFromTabStates();
   showToast(`Đã xóa vĩnh viễn ${histDeletedCount} bản ghi đã chọn khỏi lịch sử!`, 'success');
@@ -1682,24 +1919,34 @@ function bulkRestoreHistorySelected() {
   }
 
   const set = new Set(selectedIds);
+  const isAdv = (typeof currentHistoryTarget !== 'undefined' && currentHistoryTarget === 'adv');
+  const targetHistoryList = isAdv ? advFilterHistoryList : filterHistoryList;
   let restoredCount = 0;
 
   // 1. Khôi phục các dòng từ filterHistoryList (dùng Set để đạt O(N))
-  const toRestoreFromHist = filterHistoryList.filter(h => set.has(h.id));
+  const toRestoreFromHist = targetHistoryList.filter(h => set.has(h.id));
   const histRestoreSet = new Set();
   toRestoreFromHist.forEach(entry => {
     entry.item._forceVisible = true;
     if (entry.item && entry.item._historyStt) delete entry.item._historyStt;
-    hotelDataset.push(entry.item);
+    if (isAdv) {
+      advHotelDataset.push(entry.item);
+    } else {
+      hotelDataset.push(entry.item);
+    }
     histRestoreSet.add(entry.id);
     restoredCount++;
   });
   if (histRestoreSet.size > 0) {
-    filterHistoryList = filterHistoryList.filter(h => !histRestoreSet.has(h.id));
+    if (isAdv) {
+      advFilterHistoryList = advFilterHistoryList.filter(h => !histRestoreSet.has(h.id));
+    } else {
+      filterHistoryList = filterHistoryList.filter(h => !histRestoreSet.has(h.id));
+    }
   }
 
   // 2. Khôi phục các dòng đang bị ẩn trên bảng chính (sourceType = 'table')
-  const tableItems = getTableFilteredOutItems();
+  const tableItems = isAdv ? getAdvTableFilteredOutItems() : getTableFilteredOutItems();
   tableItems.forEach(t => {
     if (set.has(t.id) && t.item) {
       t.item._forceVisible = true;
@@ -1713,7 +1960,11 @@ function bulkRestoreHistorySelected() {
     return;
   }
 
-  hotelDataset.sort((a, b) => (a.originalStt || 0) - (b.originalStt || 0));
+  if (isAdv) {
+    advHotelDataset.sort((a, b) => (a.originalStt || 0) - (b.originalStt || 0));
+  } else {
+    hotelDataset.sort((a, b) => (a.originalStt || 0) - (b.originalStt || 0));
+  }
   historyBulkManager.clearSelection();
 
   if (typeof lastRenderedDropdownTab !== 'undefined') {
@@ -1722,18 +1973,28 @@ function bulkRestoreHistorySelected() {
 
   if (isHistoryModalOpen) {
     hasPendingMainTableUpdate = true;
-    renderFilterHistoryTable();
-    updateFilterHistoryButtons();
-    updateGeneralStats();
+    if (isAdv) {
+      if (typeof updateAdvGeneralStats === 'function') updateAdvGeneralStats();
+    } else {
+      if (typeof updateGeneralStats === 'function') updateGeneralStats();
+    }
   } else {
-    analyzeAndCheckDuplicates();
-    evaluatePassiveProtectionOnDataset();
-    evaluateSmartFiltersOnDataset();
-    populateDropdownFilters();
-    applyFilters();
-    renderFilterHistoryTable();
-    updateFilterHistoryButtons();
+    if (isAdv) {
+      if (typeof evaluateAdvPassiveProtectionOnDataset === 'function') evaluateAdvPassiveProtectionOnDataset();
+      if (typeof populateAdvDropdownFilters === 'function') populateAdvDropdownFilters();
+      if (typeof updateAdvGeneralStats === 'function') updateAdvGeneralStats();
+      if (typeof advApplyFilters === 'function') advApplyFilters();
+    } else {
+      analyzeAndCheckDuplicates();
+      evaluatePassiveProtectionOnDataset();
+      evaluateSmartFiltersOnDataset();
+      populateDropdownFilters();
+      applyFilters();
+      updateGeneralStats();
+    }
   }
+  renderFilterHistoryTable();
+  updateFilterHistoryButtons();
 
   purgeInvalidIdsFromTabStates();
   showToast(`Đã khôi phục thành công ${restoredCount} nhà cung cấp đã chọn trở lại bảng chính!`, 'success');
@@ -2339,7 +2600,10 @@ async function handleHistoryFileImport(event) {
         url: row.cells[25]
       };
 
-      filterHistoryList.push({
+      const isAdv = (typeof currentHistoryTarget !== 'undefined' && currentHistoryTarget === 'adv');
+      const targetList = isAdv ? advFilterHistoryList : filterHistoryList;
+
+      targetList.push({
         id: entryId,
         item: itemObj,
         reason: row.reason || '',
@@ -2353,7 +2617,11 @@ async function handleHistoryFileImport(event) {
     // Cập nhật giao diện toàn diện
     lastRenderedDropdownTab = null;
     selectedHistoryReasons = null;
-    updateGeneralStats();
+    if (typeof currentHistoryTarget !== 'undefined' && currentHistoryTarget === 'adv') {
+      if (typeof updateAdvGeneralStats === 'function') updateAdvGeneralStats();
+    } else {
+      if (typeof updateGeneralStats === 'function') updateGeneralStats();
+    }
     updateFilterHistoryButtons();
     renderFilterHistoryTable();
 
