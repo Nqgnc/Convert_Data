@@ -749,7 +749,7 @@ function advRenderTable() {
       </th>
       <th class="col-stt" style="width: 60px; min-width: 60px; text-align: center;">STT</th>
       <th class="col-hotel-name" style="width: 250px; min-width: 250px;">
-        <span class="th-badge b-base" style="background: rgba(16, 185, 129, 0.2); color: #10b981;">Cơ bản</span><br>
+        <span class="th-badge b-base">Cơ bản</span><br>
         Tên khách sạn
       </th>
   `;
@@ -762,9 +762,14 @@ function advRenderTable() {
     const thClass = isAdvProtectedCol ? 'th-adv-protected' : '';
     const shieldTag = isAdvProtectedCol ? '<span style="color: #10b981; font-weight: 700; margin-left: 2px;">🛡️</span>' : '';
 
+    let badgeClass = 'b-base';
+    if (colDef.group === 'email') badgeClass = 'b-email';
+    else if (colDef.group === 'zalo') badgeClass = 'b-zalo';
+    else if (colDef.group === 'extra') badgeClass = 'b-extra';
+
     headerHtml += `
       <th class="${thClass}" style="width: ${colDef.width}; min-width: ${colDef.width};">
-        <span class="th-badge b-${colDef.group}">${colDef.badge}</span>${shieldTag}<br>
+        <span class="th-badge ${badgeClass}">${colDef.badge}</span>${shieldTag}<br>
         ${colDef.name}
       </th>
     `;
@@ -788,39 +793,106 @@ function advRenderTable() {
 
   // RENDER TBODY
   tbody.innerHTML = rowsToRender.map((row, idx) => {
-    const displayStt = startIndex + idx + 1;
+    const rowNum = startIndex + idx + 1;
+    const displayStt = row.originalStt || rowNum;
     const isChecked = advBulkManager ? advBulkManager.isSelected(row.id) : false;
     const isAdvProtected = !!row.isAdvPassiveProtected;
+    const hotelName = (row.cells && row.cells[0]) || row.hotelName || '(Chưa có tên)';
 
     const trClasses = [];
     if (isChecked) trClasses.push('is-row-selected');
-    if (isAdvProtected) trClasses.push('is-adv-protected');
-    if (row.isDup) trClasses.push('row-dup');
-    if (row.isDupFirst) trClasses.push('row-dup-first');
+    if (isAdvProtected) trClasses.push('is-adv-protected', 'is-passive-protected');
+    if (row.isDup) trClasses.push('is-duplicate');
+    if (row.isDupFirst) trClasses.push('is-duplicate-first');
 
-    let rowHtml = `<tr class="${trClasses.join(' ')}" data-row-id="${row.id}">
+    // 1. Khiên bảo vệ thụ động ở ô STT
+    let sttShieldHtml = '';
+    if (isAdvProtected) {
+      const reasonTooltip = (row.advPassiveProtectReasons && row.advPassiveProtectReasons.length > 0)
+        ? row.advPassiveProtectReasons.join('\n• ')
+        : 'Có dữ liệu tại 4 cột HĐ/NCC độc quyền (Cột 11, 12, 19, 20)';
+      sttShieldHtml = `<div class="badge-stt-shield" title="🛡️ BẢO VỆ THỤ ĐỘNG 4 CỘT (KHÔNG THỂ XÓA)&#10;Có dữ liệu tại:&#10;• ${escapeHtml(reasonTooltip)}">🛡️</div>`;
+    }
+
+    // 2. Cảnh báo trùng lặp ở ô STT
+    let dupSttWarning = '';
+    if (row.isDup) {
+      const firstRef = row.dupNameFirstStt || row.dupPhoneFirstStt || row.dupEmailFirstStt || '';
+      dupSttWarning = `<span class="stt-dup-warning" title="Dòng trùng lặp (Đứng sau cơ sở gốc #${firstRef})">⚠️ Trùng${firstRef ? ' #' + firstRef : ''}</span>`;
+    } else if (row.isDupFirst) {
+      dupSttWarning = `<span class="stt-dup-first" title="Cơ sở gốc đầu tiên (Có các dòng trùng đứng sau)">⭐ Gốc #${displayStt}</span>`;
+    }
+
+    // 3. Nhãn trùng lặp đằng sau Tên nhà cung cấp
+    let nameDupTag = '';
+    if (row.dupNameFirstStt && row.isDup) {
+      nameDupTag = ` <span class="badge-dup-tag" title="Trùng Tên cơ sở với cơ sở gốc tại STT #${row.dupNameFirstStt}">[Trùng #${row.dupNameFirstStt}]</span>`;
+    } else if (row.hasDupFollowers && row.isDupFirst) {
+      nameDupTag = ` <span class="badge-dup-orig-tag" title="Tên cơ sở gốc đầu tiên tại STT #${displayStt}">[Gốc #${displayStt}]</span>`;
+    }
+
+    let rowHtml = `<tr class="${trClasses.join(' ')}" data-row-id="${row.id}" data-index="${idx}">
       <td class="col-checkbox" style="text-align: center;">
         <input type="checkbox" class="adv-row-cb" data-id="${row.id}" ${isChecked ? 'checked' : ''} onchange="advBulkManager && advBulkManager.toggleRow('${row.id}', this.checked)">
       </td>
-      <td class="col-stt" style="text-align: center; font-weight: 700; color: var(--text-muted);">${displayStt}</td>
+      <td class="col-stt" style="text-align: center; font-weight: 700; color: var(--text-muted);">
+        <div class="stt-cell-content">
+          ${sttShieldHtml}
+          <span class="stt-num-text">${displayStt}</span>
+          ${dupSttWarning}
+        </div>
+      </td>
       <td class="col-hotel-name editable-cell" data-col-id="0">
-        <div style="display: flex; align-items: center; gap: 6px;">
-          ${isAdvProtected ? `<span class="badge-adv-shield" title="Được bảo vệ thụ động (4 Cột HĐ/NCC):&#10;${(row.advPassiveProtectReasons || []).join('&#10;')}">🛡️</span>` : ''}
-          <span class="hotel-title" title="${escapeHtml(row.hotelName || row.cells[0] || '')}">${escapeHtml(row.hotelName || row.cells[0] || '')}</span>
-          ${row.isDup ? `<span class="badge-dup-tag" title="Trùng cơ sở gốc">Trùng</span>` : ''}
-          ${row.isDupFirst ? `<span class="badge-dup-orig-tag" title="Gốc có ${row.dupFollowersCount || 1} bản ghi trùng">Gốc (${row.dupFollowersCount || 1})</span>` : ''}
+        <div class="hotel-name-cell" title="${escapeHtml(hotelName)}">
+          <span>🏨</span>
+          <span class="hotel-name-text" style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; min-width: 0;">${escapeHtml(hotelName)}</span>
+          ${nameDupTag}
         </div>
       </td>
     `;
 
     for (let colId = 1; colId < 26; colId++) {
+      const colDef = (typeof SCHEMA_26 !== 'undefined') ? SCHEMA_26[colId] : { type: 'text' };
       const val = row.cells[colId] || '';
       const isNonEditable = [11, 12, 19, 20, 25].includes(colId);
       const editableClass = isNonEditable ? '' : ' editable-cell';
 
       if (!val) {
         rowHtml += `<td class="${editableClass}" data-col-id="${colId}" style="text-align: center;"><span class="cell-empty">-</span></td>`;
-      } else if (colId === 25 && val.startsWith('http')) {
+        continue;
+      }
+
+      if (colDef.type === 'phone') {
+        let phoneDupTag = '';
+        if (row.dupPhoneFirstStt && row.isDup) {
+          phoneDupTag = ` <span class="badge-dup-tag" title="Trùng số Phone với cơ sở gốc tại STT #${row.dupPhoneFirstStt}">[Trùng #${row.dupPhoneFirstStt}]</span>`;
+        } else if (row.hasDupFollowers && row.isDupFirst) {
+          phoneDupTag = ` <span class="badge-dup-orig-tag" title="Số Phone gốc đầu tiên tại STT #${displayStt}">[Gốc #${displayStt}]</span>`;
+        }
+        rowHtml += `<td class="${editableClass}" data-col-id="${colId}"><span class="cell-phone">${escapeHtml(val)}</span>${phoneDupTag}</td>`;
+      } else if (colDef.type === 'email') {
+        let emailDupTag = '';
+        if (row.dupEmailFirstStt && row.isDup) {
+          emailDupTag = ` <span class="badge-dup-tag" title="Trùng Email với cơ sở gốc tại STT #${row.dupEmailFirstStt}">[Trùng #${row.dupEmailFirstStt}]</span>`;
+        } else if (row.hasDupFollowers && row.isDupFirst) {
+          emailDupTag = ` <span class="badge-dup-orig-tag" title="Email gốc đầu tiên tại STT #${displayStt}">[Gốc #${displayStt}]</span>`;
+        }
+        rowHtml += `<td class="${editableClass}" data-col-id="${colId}"><div class="cell-text-truncated" title="${escapeHtml(val)}">${escapeHtml(val)}${emailDupTag}</div></td>`;
+      } else if (colDef.type === 'date') {
+        rowHtml += `<td class="${editableClass}" data-col-id="${colId}"><span class="cell-date">📅 ${escapeHtml(val)}</span></td>`;
+      } else if (colDef.type === 'mark') {
+        rowHtml += `<td class="${editableClass}" data-col-id="${colId}" style="text-align: center;"><span class="cell-mark-x">✓</span></td>`;
+      } else if (colDef.type === 'cat') {
+        rowHtml += `<td class="${editableClass}" data-col-id="${colId}"><span class="cell-cat">${escapeHtml(val)}</span></td>`;
+      } else if (colDef.type === 'staff') {
+        rowHtml += `<td class="${editableClass}" data-col-id="${colId}"><span class="cell-staff">👤 ${escapeHtml(val)}</span></td>`;
+      } else if (colDef.type === 'ai-r') {
+        const isDate = /^\d{2}\/\d{2}\/\d{4}$/.test(val);
+        const tooltip = isDate ? `Đọc AI ngày: ${escapeHtml(val)}` : (val === 'x' ? 'Đã đọc AI (x)' : `Đọc AI: ${escapeHtml(val)}`);
+        rowHtml += `<td class="${editableClass}" data-col-id="${colId}"><span class="cell-ai-read" title="${tooltip}">🤖 ${escapeHtml(val)}</span></td>`;
+      } else if (colDef.type === 'ai-c') {
+        rowHtml += `<td class="${editableClass}" data-col-id="${colId}"><span class="cell-ai-chk">✨ ${escapeHtml(val)}</span></td>`;
+      } else if (colDef.type === 'url' && val.startsWith('http')) {
         rowHtml += `<td class="col-maps" data-col-id="${colId}"><a class="cell-link" href="${escapeHtml(val)}" target="_blank" rel="noreferrer">📍 Mở Maps</a></td>`;
       } else {
         rowHtml += `<td class="${editableClass}" data-col-id="${colId}"><div class="cell-text-truncated" title="${escapeHtml(val)}">${escapeHtml(val)}</div></td>`;

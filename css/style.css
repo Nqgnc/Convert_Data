@@ -4094,25 +4094,203 @@ body.is-drag-selecting * {
   border-bottom: 2px solid #10b981 !important;
 }
 
-#tab-advanced .badge-adv-shield {
+/* ========================================================
+   CỐ ĐỊNH CỘT CHỐNG XUYÊN THẤU VÀ CHỐNG TRÀN CHỮ (STICKY OPAQUE FIX)
+   ======================================================== */
+
+/* 1. KHỐNG CHẾ ĐỘ RỘNG CỘT TÊN KHÁCH SẠN (250px) - TUYỆT ĐỐI KHÔNG TRÀN CHỮ RA NGOÀI */
+.col-hotel-name,
+th.col-hotel-name,
+td.col-hotel-name {
+  width: 250px !important;
+  min-width: 250px !important;
+  max-width: 250px !important;
+  box-sizing: border-box !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+}
+
+.hotel-name-cell {
+  width: 100% !important;
+  max-width: 100% !important;
+  box-sizing: border-box !important;
+  display: flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+}
+
+.hotel-name-cell span,
+.hotel-name-cell .hotel-name-text {
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+}
+
+/* 2. CHỐNG XUYÊN THẤU VÀ CHỒNG CHÉO KHI CUỘN NGANG (STICKY Z-INDEX & SOLID 100% BACKGROUND) */
+.table-sticky td.col-checkbox {
+  position: sticky !important;
+  left: 0 !important;
+  z-index: 20 !important;
+  pointer-events: auto !important;
+}
+
+.table-sticky td.col-stt {
+  position: sticky !important;
+  left: 44px !important;
+  z-index: 20 !important;
+  pointer-events: auto !important;
+}
+
+.table-sticky td.col-hotel-name {
+  position: sticky !important;
+  left: 104px !important;
+  z-index: 20 !important;
+  pointer-events: auto !important;
+}
+
+/* Các ô không ghim khi cuộn bên dưới TUYỆT ĐỐI nằm ở tầng dưới (z-index: 1), không thể nổi lên hoặc nhận click/hover qua mặt cột ghim */
+.table-sticky td:not(.col-checkbox):not(.col-stt):not(.col-hotel-name) {
+  z-index: 1 !important;
+}
+.table-sticky td:not(.col-checkbox):not(.col-stt):not(.col-hotel-name).editable-cell:hover {
+  z-index: 2 !important;
+}
+
+/* NỀN ĐẶC 100% CHO CÁC CỘT GHIM Ở MỌI TRẠNG THÁI (TRẮNG / TỐI) ĐỂ KHÔNG BAO GIỜ BỊ XUYÊN THẤU */
+.table-sticky tbody td.col-checkbox,
+.table-sticky tbody td.col-stt,
+.table-sticky tbody td.col-hotel-name {
+  background-color: #ffffff !important;
+}
+[data-theme="dark"] .table-sticky tbody td.col-checkbox,
+[data-theme="dark"] .table-sticky tbody td.col-stt,
+[data-theme="dark"] .table-sticky tbody td.col-hotel-name {
+  background-color: #111827 !important;
+}
+
+/* DÒNG CHẴN CÓ NỀN ĐẶC 100% */
+.table-sticky tbody tr:nth-child(even) td.col-checkbox,
+.table-sticky tbody tr:nth-child(even) td.col-stt,
+.table-sticky tbody tr:nth-child(even) td.col-hotel-name {
+  background-color: #f8fbff !important;
+}
+[data-theme="dark"] .table-sticky tbody tr:nth-child(even) td.col-checkbox,
+[data-theme="dark"] .table-sticky tbody tr:nth-child(even) td.col-stt,
+[data-theme="dark"] .table-sticky tbody tr:nth-child(even) td.col-hotel-name {
+  background-color: #141d2e !important;
+}
+
+/* KHI HOVER TRÊN DÒNG Ở TAB CHÍNH: NỀN ĐẶC 100% (KHÔNG DÙNG RGBA MỜ) */
+.table-sticky tbody tr:hover td.col-checkbox,
+.table-sticky tbody tr:hover td.col-stt,
+.table-sticky tbody tr:hover td.col-hotel-name {
+  background-color: #e8f2fe !important;
+}
+[data-theme="dark"] .table-sticky tbody tr:hover td.col-checkbox,
+[data-theme="dark"] .table-sticky tbody tr:hover td.col-stt,
+[data-theme="dark"] .table-sticky tbody tr:hover td.col-hotel-name {
+  background-color: #1a273a !important;
+}
+
+/* KHI HOVER TRÊN DÒNG Ở TAB LỌC NÂNG CAO: NỀN XANH LÁ ĐẶC 100% (KHÔNG DÙNG RGBA MỜ) */
+#tab-advanced .table-sticky tbody tr:hover td.col-checkbox,
+#tab-advanced .table-sticky tbody tr:hover td.col-stt,
+#tab-advanced .table-sticky tbody tr:hover td.col-hotel-name {
+  background-color: #ecfdf5 !important;
+}
+[data-theme="dark"] #tab-advanced .table-sticky tbody tr:hover td.col-checkbox,
+[data-theme="dark"] #tab-advanced .table-sticky tbody tr:hover td.col-stt,
+[data-theme="dark"] #tab-advanced .table-sticky tbody tr:hover td.col-hotel-name {
+  background-color: #0f2d22 !important;
+}
+
+/* KHI DÒNG CÓ KHIÊN BẢO VỆ (TAB LỌC NÂNG CAO): CÁC Ô GHIM CÓ NỀN ĐẶC 100% */
+#tab-advanced tbody tr.is-adv-protected td.col-checkbox,
+#tab-advanced tbody tr.is-adv-protected td.col-hotel-name,
+#tab-advanced tbody tr.is-passive-protected td.col-checkbox,
+#tab-advanced tbody tr.is-passive-protected td.col-hotel-name {
+  background-color: #f4fbf7 !important;
+}
+[data-theme="dark"] #tab-advanced tbody tr.is-adv-protected td.col-checkbox,
+[data-theme="dark"] #tab-advanced tbody tr.is-adv-protected td.col-hotel-name,
+[data-theme="dark"] #tab-advanced tbody tr.is-passive-protected td.col-checkbox,
+[data-theme="dark"] #tab-advanced tbody tr.is-passive-protected td.col-hotel-name {
+  background-color: #0b1e17 !important;
+}
+
+/* RIÊNG Ô STT CỦA DÒNG CÓ KHIÊN: VIỀN XANH LÁ VÀ NỀN ĐẶC NHƯ TRANG CHỦ */
+#tab-advanced tbody tr.is-adv-protected td.col-stt,
+#tab-advanced tbody tr.is-passive-protected td.col-stt {
+  background-color: #ecfdf5 !important;
+  border-left: 3px solid #10b981 !important;
+}
+[data-theme="dark"] #tab-advanced tbody tr.is-adv-protected td.col-stt,
+[data-theme="dark"] #tab-advanced tbody tr.is-passive-protected td.col-stt {
+  background-color: #062b1e !important;
+  border-left: 3px solid #10b981 !important;
+}
+
+/* KHI DÒNG ĐƯỢC CHỌN (ROW SELECTED) */
+#tab-advanced .table-sticky tbody tr.is-row-selected td.col-checkbox,
+#tab-advanced .table-sticky tbody tr.is-row-selected td.col-stt,
+#tab-advanced .table-sticky tbody tr.is-row-selected td.col-hotel-name {
+  background-color: #d1fae5 !important;
+}
+[data-theme="dark"] #tab-advanced .table-sticky tbody tr.is-row-selected td.col-checkbox,
+[data-theme="dark"] #tab-advanced .table-sticky tbody tr.is-row-selected td.col-stt,
+[data-theme="dark"] #tab-advanced .table-sticky tbody tr.is-row-selected td.col-hotel-name {
+  background-color: #064e3b !important;
+}
+
+/* 3. HUY HIỆU KHIÊN BẢO VỆ TRONG Ô STT CHO TAB LỌC NÂNG CAO */
+#tab-advanced .badge-stt-shield {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   width: 22px;
   height: 22px;
-  border-radius: 50%;
-  background: rgba(16, 185, 129, 0.18);
+  background: #ecfdf5;
   color: #10b981;
-  font-size: 0.85rem;
-  margin-right: 4px;
+  border: 1.5px solid #a7f3d0;
+  border-radius: 50%;
+  font-size: 0.8rem;
+  cursor: help;
+  box-shadow: 0 1px 3px rgba(16, 185, 129, 0.25);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+  margin-bottom: 2px;
+}
+#tab-advanced .badge-stt-shield:hover {
+  transform: scale(1.25);
+  box-shadow: 0 2px 6px rgba(16, 185, 129, 0.45);
+}
+[data-theme="dark"] #tab-advanced .badge-stt-shield {
+  background: #062b1e !important;
+  border-color: #059669 !important;
+  color: #34d399 !important;
+  box-shadow: 0 1px 4px rgba(16, 185, 129, 0.3) !important;
 }
 
-#tab-advanced tr.is-adv-protected {
-  background: rgba(16, 185, 129, 0.04);
+/* ĐƯỜNG VIỀN NGĂN CÁCH GIỮA CỘT TÊN VÀ CÁC CỘT CUỘN TRONG LỌC NÂNG CAO */
+#tab-advanced .table-sticky td.col-hotel-name {
+  border-right: 2px solid #10b981 !important;
+}
+#tab-advanced .table-sticky thead th.col-hotel-name {
+  border-right: 2px solid #10b981 !important;
 }
 
-#tab-advanced tr.is-adv-protected:hover {
-  background: rgba(16, 185, 129, 0.08);
+/* ĐỊNH DẠNG CON TRỎ CHUỘT VÀ TƯƠNG TÁC DÒNG */
+#advDataTable tbody tr {
+  cursor: pointer;
+}
+#advDataTable tbody tr td.col-action,
+#advDataTable tbody tr td.col-maps {
+  cursor: default;
 }
 
 
