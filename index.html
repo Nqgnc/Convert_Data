@@ -1583,28 +1583,36 @@
   </div>
 
     <!-- MODAL XÁC NHẬN XÓA TRÙNG LẶP (LỌC NÂNG CAO) -->
-  <div class="modal-overlay" id="advDupDeleteModal" style="display: none;">
-    <div class="modal-box" style="max-width: 500px;">
-      <div class="modal-header">
-        <div class="modal-title" style="color: #10b981;">⚡ Xác nhận Xóa Dòng Trùng Lặp (Lọc Nâng Cao)</div>
-        <button class="modal-close-btn" onclick="closeAdvDupDeleteModal()">&times;</button>
+  <div class="modal-backdrop" id="advDupDeleteModal">
+    <div class="modal-dialog" style="max-width: 520px; border: 1.5px solid #10b981; box-shadow: 0 20px 50px rgba(16, 185, 129, 0.25);">
+      <div class="modal-header" style="border-bottom: 1px solid rgba(16, 185, 129, 0.2);">
+        <div class="modal-title" style="color: #10b981; font-weight: 700; display: flex; align-items: center; gap: 8px;">
+          <span>🗑️</span> Xác Nhận Xóa Dòng Trùng Lặp (Lọc Nâng Cao)
+        </div>
+        <button class="close-btn" onclick="closeAdvDupDeleteModal()">✕</button>
       </div>
-      <div class="modal-body" style="font-size: 0.92rem; line-height: 1.6;">
-        <p>Hệ thống sẽ thực hiện loại bỏ các dòng trùng lặp trong tệp hiện tại.</p>
-        <div style="margin: 14px 0; padding: 12px; background: rgba(16, 185, 129, 0.1); border-radius: var(--radius-sm); border: 1px solid rgba(16, 185, 129, 0.3);">
-          <div>🛡️ <strong>Bảo vệ an toàn 4 cột:</strong> Cột 11, 12, 19, 20.</div>
-          <div>Số dòng trùng có thể xóa: <strong id="advDupDeleteFileCount" style="color: #ef4444;">0</strong></div>
+      <div class="modal-body" style="padding: 20px 24px; display: flex; flex-direction: column; gap: 14px;">
+        <div style="font-size: 0.9rem; color: var(--text-muted); line-height: 1.6;">
+          Quy tắc xóa: Hệ thống sẽ <strong>giữ lại cơ sở gốc đầu tiên</strong>, và loại bỏ toàn bộ các dòng bị trùng lặp đứng phía sau theo tiêu chí đã chọn.
         </div>
-        <div style="font-size: 0.85rem; color: var(--text-muted);">
-          💡 Các cơ sở có thông tin Hợp đồng hoặc TT NCC (Email / Zalo) sẽ được bảo vệ an toàn và không bị xóa bỏ.
+        <div style="padding: 14px 16px; background: rgba(16, 185, 129, 0.08); border-radius: var(--radius-sm); border: 1px solid rgba(16, 185, 129, 0.3); display: flex; flex-direction: column; gap: 8px;">
+          <div style="color: #10b981; font-weight: 700; font-size: 0.88rem; display: flex; align-items: center; gap: 6px;">
+            🛡️ Bảo vệ an toàn 4 cột: Cột 11, 12, 19, 20
+          </div>
+          <div style="font-size: 0.86rem; color: var(--text-main);">
+            Số dòng trùng có thể xóa: <strong id="advDupDeleteFileCount" style="color: #ef4444; font-size: 1.05rem;">0</strong>
+          </div>
+          <div style="font-size: 0.8rem; color: var(--text-muted); line-height: 1.4;">
+            💡 Các cơ sở có thông tin Báo giá, Hợp đồng hoặc TT NCC (Email / Zalo) sẽ được bảo vệ tuyệt đối và không bị xóa bỏ.
+          </div>
         </div>
-        <div style="display: none;">
-          <input type="radio" name="advDupTarget" value="file" checked>
+        <div style="font-size: 0.82rem; color: #3b82f6;">
+          ℹ️ Dữ liệu sau khi xóa sẽ được chuyển vào <strong>Lịch sử lọc</strong> (tab <strong>Trùng lặp</strong>) và có thể khôi phục lại bất kỳ lúc nào.
         </div>
       </div>
-      <div class="modal-footer" style="display: flex; justify-content: flex-end; gap: 10px;">
-        <button class="btn btn-subtle" onclick="closeAdvDupDeleteModal()">Hủy</button>
-        <button class="btn btn-danger" style="background: #ef4444;" onclick="executeAdvDupDelete()">🗑️ Xác nhận xóa</button>
+      <div class="modal-footer" style="padding: 14px 24px; display: flex; justify-content: flex-end; gap: 10px; border-top: 1px solid var(--border-color);">
+        <button type="button" class="btn btn-subtle" onclick="closeAdvDupDeleteModal()">Hủy</button>
+        <button type="button" class="btn btn-danger" style="background: #ef4444; font-weight: 700;" onclick="executeAdvDupDelete()">🗑️ Xác nhận xóa ngay</button>
       </div>
     </div>
   </div>

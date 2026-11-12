@@ -474,6 +474,7 @@ function updateFilterHistoryButtons() {
       btnAdvDup.disabled = false;
       btnAdvDup.style.opacity = '1';
       btnAdvDup.style.cursor = 'pointer';
+      btnAdvDup.innerHTML = `📜 Lịch sử lọc` + (advDupCount > 0 ? ` ( ${advDupCount} )` : '');
       btnAdvDup.title = `Xem lịch sử các dòng trùng lặp trong Lọc Nâng Cao (${advDupCount} dòng)`;
     }
 

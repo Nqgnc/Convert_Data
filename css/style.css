@@ -2365,12 +2365,14 @@ tbody tr.is-duplicate td.col-hotel-name {
 
 /* MODAL XÁC NHẬN - LUÔN NỔI LÊN TRÊN CÙNG (ĐÈ LÊN TẤT CẢ CÁC MODAL KHÁC KỂ CẢ LỊCH SỬ LỌC) */
 #bulkDeleteConfirmModal,
-#confirmDeleteRowModal {
+#confirmDeleteRowModal,
+#advDupDeleteModal {
   z-index: 2500 !important;
 }
 
 #bulkDeleteConfirmModal .modal-dialog,
-#confirmDeleteRowModal .modal-dialog {
+#confirmDeleteRowModal .modal-dialog,
+#advDupDeleteModal .modal-dialog {
   z-index: 2501 !important;
   box-shadow: 0 25px 60px -15px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(0, 0, 0, 0.15) !important;
 }
