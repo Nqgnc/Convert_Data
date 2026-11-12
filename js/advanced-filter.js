@@ -481,7 +481,8 @@ function runAdvDuplicateCheckFile() {
   const checkEmail = document.getElementById('advChkDupEmail')?.checked;
 
   // Reset trạng thái trùng cũ
-  advHotelDataset.forEach(i => {
+  advHotelDataset.forEach((i, idx) => {
+    if (!i.originalStt) i.originalStt = idx + 1;
     i.isDup = false;
     i.isDupFirst = false;
     delete i.dupNameFirstStt;
@@ -501,11 +502,11 @@ function runAdvDuplicateCheckFile() {
 
   advHotelDataset.forEach((item, idx) => {
     const stt = item.originalStt || (idx + 1);
-    const name = String((item.cells && item.cells[0]) || item.hotelName || '').trim().toLowerCase();
+    const name = String((item.cells && item.cells[0]) || item.hotelName || '').trim().toLowerCase().replace(/\s+/g, ' ');
     const phone = String((item.cells && item.cells[2]) || item.phone || '').replace(/[^\d]/g, '');
     const email = String((item.cells && item.cells[1]) || item.email || '').trim().toLowerCase();
 
-    if (checkName && name) {
+    if (checkName && name && name !== '-' && name !== '—' && name !== '(trống)' && name !== 'null') {
       if (mapName.has(name)) {
         const first = mapName.get(name);
         item.isDup = true;
@@ -533,7 +534,7 @@ function runAdvDuplicateCheckFile() {
       }
     }
 
-    if (checkEmail && email && email.includes('@')) {
+    if (checkEmail && email && email.includes('@') && email !== '-' && email !== '—') {
       if (mapEmail.has(email)) {
         const first = mapEmail.get(email);
         item.isDup = true;
@@ -652,6 +653,13 @@ function openAdvDupDeleteModal() {
   const protectedCount = dupItems.filter(i => i.isAdvPassiveProtected).length;
   const deletableCount = dupItems.filter(i => !i.isAdvPassiveProtected).length;
 
+  if (deletableCount === 0 && protectedCount > 0) {
+    if (typeof showToast === 'function') {
+      showToast(`Toàn bộ ${protectedCount} cơ sở trùng lặp đều có khiên bảo vệ 🛡️ (4 cột HĐ/NCC) nên không thể xóa!`, 'warning');
+    }
+    return;
+  }
+
   const countDisplay = document.getElementById('advDupDeleteFileCount');
   if (countDisplay) {
     countDisplay.textContent = protectedCount > 0
@@ -681,20 +689,25 @@ function executeAdvDupDelete() {
       const checkName = document.getElementById('advChkDupName')?.checked;
       const checkPhone = document.getElementById('advChkDupPhone')?.checked;
       const checkEmail = document.getElementById('advChkDupEmail')?.checked;
-      let dupReason = 'Trùng lặp';
-      if (checkName) dupReason = 'Trùng tên';
-      else if (checkPhone) dupReason = 'Trùng SĐT';
-      else if (checkEmail) dupReason = 'Trùng Email';
+      let defaultReason = 'Trùng lặp';
+      if (checkName) defaultReason = 'Trùng tên';
+      else if (checkPhone) defaultReason = 'Trùng SĐT';
+      else if (checkEmail) defaultReason = 'Trùng Email';
 
       const timestamp = new Date().toLocaleTimeString('vi-VN');
       removedItems.forEach(item => {
+        let itemReason = defaultReason;
+        if (item.dupNameFirstStt) itemReason = 'Trùng tên';
+        else if (item.dupPhoneFirstStt) itemReason = 'Trùng SĐT';
+        else if (item.dupEmailFirstStt) itemReason = 'Trùng Email';
+
         const clonedItem = JSON.parse(JSON.stringify(item));
         if (clonedItem._historyStt) delete clonedItem._historyStt;
         advFilterHistoryList.push({
           id: 'adv_hist_' + Date.now() + '_' + Math.random().toString(36).substr(2, 7),
           item: clonedItem,
           sourceType: 'dup',
-          reason: dupReason,
+          reason: itemReason,
           timestamp: timestamp
         });
       });
@@ -703,8 +716,26 @@ function executeAdvDupDelete() {
     const deletedCount = initialLen - advHotelDataset.length;
     closeAdvDupDeleteModal();
 
-    advDupCheckPerformed = false;
-    advDupStats = { total: 0, name: 0, phone: 0, email: 0 };
+    // Tự động kiểm tra lại để cập nhật trạng thái nếu còn các cơ sở trùng có khiên bảo vệ
+    if (advHotelDataset.some(i => i.isAdvPassiveProtected)) {
+      runAdvDuplicateCheckFile();
+    } else {
+      advDupCheckPerformed = false;
+      advDupStats = { total: 0, name: 0, phone: 0, email: 0 };
+      advHotelDataset.forEach(i => {
+        i.isDup = false;
+        i.isDupFirst = false;
+        delete i.dupNameFirstStt;
+        delete i.dupPhoneFirstStt;
+        delete i.dupEmailFirstStt;
+        delete i.hasDupFollowers;
+        delete i.dupFollowersCount;
+      });
+      const statusEl = document.getElementById('advDupCheckStatus');
+      if (statusEl) statusEl.textContent = 'Chưa kiểm tra (Chủ động chọn)';
+      const totalNumEl = document.getElementById('advStatDupTotalNum');
+      if (totalNumEl) totalNumEl.textContent = '0';
+    }
 
     updateAdvGeneralStats();
     advApplyFilters();

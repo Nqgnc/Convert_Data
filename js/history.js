@@ -2366,23 +2366,26 @@ function copyHistoryTableData() {
   const rows = [];
   for (let i = 0; i < items.length; i++) {
     const entry = items[i];
-    const it = entry.item || {};
-    const cells = it.cells || [];
+    const it = entry.item || entry || {};
+    const cells = (it && Array.isArray(it.cells)) ? it.cells : (it.cells || entry.cells || entry.row || []);
     const rowValues = [];
 
     // 26 cột chuẩn (SCHEMA_26)
     for (let c = 0; c < 26; c++) {
       let val = cells[c];
       if (val === undefined || val === null) {
-        if (c === 0) val = it.hotelName || '';
-        else if (c === 1) val = it.email || '';
-        else if (c === 2) val = it.phone || '';
-        else if (c === 3) val = it.category || '';
-        else if (c === 24) val = it.address || '';
-        else if (c === 25) val = it.url || '';
+        if (c === 0) val = it.hotelName || entry.hotelName || '';
+        else if (c === 1) val = it.email || entry.email || '';
+        else if (c === 2) val = it.phone || entry.phone || '';
+        else if (c === 3) val = it.category || entry.category || '';
+        else if (c === 24) val = it.address || entry.address || '';
+        else if (c === 25) val = it.url || it.link || it.maps || entry.url || '';
         else val = '';
       }
-      if (c === 2) {
+      const colDef = (typeof SCHEMA_26 !== 'undefined') ? SCHEMA_26[c] : null;
+      if (colDef && colDef.type === 'date' && typeof normalizeDateString === 'function') {
+        val = normalizeDateString(val);
+      } else if (c === 2) {
         val = (typeof formatPhoneNumber === 'function') ? formatPhoneNumber(val) : String(val);
       } else {
         val = String(val);

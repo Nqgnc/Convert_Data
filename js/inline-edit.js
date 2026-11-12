@@ -248,11 +248,21 @@ function handleHistoryTableContextMenu(e) {
         if (typeof currentHistoryFilteredItems !== 'undefined' && Array.isArray(currentHistoryFilteredItems)) {
           tEntry = currentHistoryFilteredItems.find(e => String(e.id) === String(tId));
         }
-        if (!tEntry && typeof filterHistoryList !== 'undefined' && Array.isArray(filterHistoryList)) {
-          tEntry = filterHistoryList.find(e => String(e.id) === String(tId));
+        if (!tEntry) {
+          const activeHist = (typeof getActiveFilterHistoryList === 'function')
+            ? getActiveFilterHistoryList()
+            : (typeof filterHistoryList !== 'undefined' ? filterHistoryList : []);
+          if (Array.isArray(activeHist)) {
+            tEntry = activeHist.find(e => String(e.id) === String(tId));
+          }
         }
-        if (!tEntry && typeof getTableFilteredOutItems === 'function') {
-          tEntry = getTableFilteredOutItems().find(e => String(e.id) === String(tId));
+        if (!tEntry) {
+          const getHidden = (typeof currentHistoryTarget !== 'undefined' && currentHistoryTarget === 'adv')
+            ? (typeof getAdvTableFilteredOutItems === 'function' ? getAdvTableFilteredOutItems : null)
+            : (typeof getTableFilteredOutItems === 'function' ? getTableFilteredOutItems : null);
+          if (getHidden) {
+            tEntry = getHidden().find(e => String(e.id) === String(tId));
+          }
         }
 
         if (tEntry && tEntry.item) {
