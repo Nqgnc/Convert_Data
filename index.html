@@ -26,11 +26,8 @@
       <button class="nav-btn active" onclick="switchTab('main')">
         <span>🏠</span> Trang chủ
       </button>
-      <button class="nav-btn" onclick="switchTab('merge')">
-        <span>🔀</span> Hợp nhất file
-      </button>
-      <button class="nav-btn" onclick="switchTab('json')">
-        <span>✳️</span> Cộng dồn JSON
+      <button class="nav-btn nav-btn-advanced" onclick="switchTab('advanced')">
+        <span>⚡</span> Lọc nâng cao
       </button>
       <button class="nav-btn" onclick="switchTab('schema')">
         <span>📋</span> Quy chuẩn 26 Cột
@@ -599,64 +596,323 @@
 
     </div>
 
-    <!-- ================== TAB 2: HỢP NHẤT FILE ================== -->
-    <div id="tab-merge" class="tab-content">
-      <div class="tool-box">
-        <div class="tool-box-title">
-          <span>🔀</span> Hợp nhất nhiều tệp Excel / CSV (Đồng bộ 26 cột)
+        <!-- ================== TAB: LỌC NÂNG CAO ================== -->
+    <div id="tab-advanced" class="tab-content theme-advanced-filter">
+      <!-- 1. KÉO THẢ TỆP (DROPZONE RIÊNG) -->
+      <div class="dropzone-card" id="advDropzone" onclick="document.getElementById('advFileInput').click()">
+        <input type="file" id="advFileInput" accept=".xlsx, .xls, .csv, .json" style="display: none" onchange="handleAdvFileSelect(event)">
+        <div class="dropzone-icon-box">
+          <span>⚡</span>
+          <span>📁</span>
+          <span>🛡️</span>
         </div>
-        <p style="color: var(--text-muted); font-size: 0.9rem; margin-bottom: 20px;">
-          Ghép nối nhiều file từ các nhân viên thành 1 bảng 26 cột duy nhất, tự động định dạng SĐT có dấu <code>'0...</code> và chuẩn hóa toàn bộ ngày tháng.
-        </p>
-
-        <div class="dropzone-card" style="padding: 28px 20px;" onclick="document.getElementById('mergeFilesInput').click()">
-          <input type="file" id="mergeFilesInput" multiple accept=".xlsx, .xls, .csv" style="display: none" onchange="handleMergeFiles(event)">
-          <div style="font-size: 32px; margin-bottom: 8px;">📑</div>
-          <div class="dropzone-title" style="font-size: 1.1rem;">Chọn hoặc kéo nhiều tệp vào đây</div>
-          <button class="btn btn-outline-blue" onclick="event.stopPropagation(); document.getElementById('mergeFilesInput').click()">
-            📂 Chọn nhiều tệp từ máy
+        <div class="dropzone-title">Kéo thả tệp Excel (.xlsx, .xls), CSV (.csv) hoặc JSON vào đây</div>
+        <div class="dropzone-sub">Tab Lọc Nâng Cao hoạt động độc lập • Tự động bảo vệ 4 cột HĐ/NCC độc quyền</div>
+        <div style="display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 14px;">
+          <button class="btn btn-primary" style="background: linear-gradient(135deg, #10b981 0%, #059669 100%);" onclick="event.stopPropagation(); document.getElementById('advFileInput').click()">
+            📂 Chọn tệp từ máy tính
           </button>
-        </div>
-
-        <div id="mergeFileList" style="margin-top: 20px; display: flex; flex-direction: column; gap: 8px;"></div>
-
-        <div style="margin-top: 20px; display: flex; gap: 10px;" id="mergeActionBtns" style="display: none;">
-          <button class="btn btn-primary" onclick="executeMergeFiles()">
-            ⚡ Ghép dữ liệu và tải xuống File 26 Cột (.xlsx)
-          </button>
-          <button class="btn btn-subtle" onclick="loadMergedIntoMain()">
-            📥 Đưa dữ liệu đã ghép vào Trang Chủ
+          <button class="btn btn-outline-blue" style="border-color: #10b981; color: #10b981;" onclick="event.stopPropagation(); syncFromMainTab(true)">
+            📥 Lấy dữ liệu từ Trang Chủ
           </button>
         </div>
       </div>
-    </div>
 
-    <!-- ================== TAB 3: CỘNG DỒN JSON ================== -->
-    <div id="tab-json" class="tab-content">
-      <div class="tool-box">
-        <div class="tool-box-title">
-          <span>✳️</span> Cộng dồn JSON &amp; Xuất Excel 26 Cột
+      <!-- 2. BẢNG ĐIỀU KHIỂN & THAO TÁC DỮ LIỆU -->
+      <div class="dashboard-card" style="border-left: 4px solid #10b981;">
+        <div class="dashboard-header">
+          <div class="dashboard-title" style="color: #10b981;">
+            <span>⚡</span> Bảng Điều Khiển &amp; Thao Tác Dữ Liệu (Lọc Nâng Cao)
+          </div>
+          <div class="dashboard-subtitle">
+            Khắc phục triệt để lỗi chồng chữ khi cuộn | Cột Tên &amp; STT hiển thị sắc nét | Bảo vệ an toàn dữ liệu
+          </div>
         </div>
-        <p style="color: var(--text-muted); font-size: 0.9rem; margin-bottom: 16px;">
-          Dán dữ liệu JSON từ API để tự động chuyển thành bảng 26 cột chuẩn.
-        </p>
+        <div class="action-toolbar" style="display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 14px;">
+          <button class="btn btn-outline-blue" style="border-color: #10b981; color: #10b981;" onclick="syncFromMainTab(true)">
+            📥 Lấy từ Trang Chủ
+          </button>
+          <button class="btn btn-primary" style="background: linear-gradient(135deg, #10b981 0%, #059669 100%);" onclick="exportAdvExcel()">
+            📊 Xuất File Excel (26 Cột Chuẩn)
+          </button>
+          <button class="btn btn-subtle" id="advStickyToggleBtn" onclick="toggleAdvStickyMode()">
+            📌 Ghim cột Tên: BẬT
+          </button>
+          <button class="btn btn-subtle" onclick="standardizeAdvDatesNow()">
+            📅 Chuẩn hóa toàn bộ Ngày
+          </button>
+          <button class="btn btn-subtle" onclick="saveAdvToIndexedDB()">
+            💾 Lưu kho DB
+          </button>
+          <button class="btn btn-danger" onclick="clearAdvData()">
+            🗑️ Xóa bảng
+          </button>
+          <button class="btn btn-danger" id="btnAdvTableBulkDelete" style="display: none;">
+            🗑️ Xóa đã chọn (0)
+          </button>
+        </div>
+      </div>
 
-        <div class="form-group">
-          <label class="form-label">Dán mã JSON mảng đối tượng:</label>
-          <textarea id="jsonInput" class="form-control" rows="10" placeholder='[\n  {\n    "Tên khách sạn": "Khách sạn Mường Thanh",\n    "Phone": "0912345678",\n    "CategoryName": "Khách sạn 4 sao"\n  }\n]'></textarea>
+      <!-- 3. CÁC Ô THỂ HIỆN SỐ LIỆU THỐNG KÊ -->
+      <div class="stats-grid" id="advStatsGrid" style="display: none;">
+        <div class="stat-card">
+          <div class="stat-content">
+            <div class="stat-label">TỔNG KHÁCH SẠN</div>
+            <div class="stat-val" id="advStatTotal">0</div>
+          </div>
+          <div class="stat-icon" style="background: rgba(16, 185, 129, 0.15); color: #10b981;">🏨</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-content">
+            <div class="stat-label">CÓ SỐ PHONE</div>
+            <div class="stat-val" id="advStatPhone">0</div>
+          </div>
+          <div class="stat-icon" style="background: rgba(239, 68, 68, 0.15); color: #ef4444;">📞</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-content">
+            <div class="stat-label">SỐ LƯỢNG MAIL</div>
+            <div class="stat-val" id="advStatEmailAddr">0</div>
+          </div>
+          <div class="stat-icon" style="background: rgba(59, 130, 246, 0.15); color: #3b82f6;">✉️</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-content">
+            <div class="stat-label">TỔNG ĐÃ GỌI</div>
+            <div class="stat-val" id="advStatCalled">0</div>
+          </div>
+          <div class="stat-icon" style="background: rgba(139, 92, 246, 0.15); color: #8b5cf6;">📱</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-content">
+            <div class="stat-label">TỔNG GỬI MAIL</div>
+            <div class="stat-val" id="advStatMailSend">0</div>
+          </div>
+          <div class="stat-icon" style="background: rgba(6, 182, 212, 0.15); color: #06b6d4;">📤</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-content">
+            <div class="stat-label">TỔNG HĐ MAIL (CỘT 11 🛡️)</div>
+            <div class="stat-val" id="advStatMailContract">0</div>
+          </div>
+          <div class="stat-icon" style="background: rgba(16, 185, 129, 0.15); color: #10b981;">📑</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-content">
+            <div class="stat-label">TỔNG GỬI ZALO</div>
+            <div class="stat-val" id="advStatZaloSend">0</div>
+          </div>
+          <div class="stat-icon" style="background: rgba(16, 185, 129, 0.15); color: #10b981;">📲</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-content">
+            <div class="stat-label">TỔNG HĐ ZALO (CỘT 19 🛡️)</div>
+            <div class="stat-val" id="advStatZaloContract">0</div>
+          </div>
+          <div class="stat-icon" style="background: rgba(245, 158, 11, 0.15); color: #f59e0b;">📑</div>
+        </div>
+      </div>
+
+      <!-- 4. KHỐI QUẢN LÝ TRÙNG LẶP & BẢO VỆ DỮ LIỆU ĐỘC QUYỀN -->
+      <div class="dup-manager-card" style="margin-top: 16px; border-left: 4px solid #10b981;">
+        <div class="dup-card-header">
+          <div class="dup-header-left">
+            <div class="dup-title" style="color: #10b981;">
+              <span>🛡️</span> Quản lý Trùng lặp &amp; Bảo vệ Dữ liệu (Lọc Nâng Cao)
+            </div>
+            <div class="dup-subtitle">
+              Phát hiện dữ liệu trùng nội bộ tệp • <strong>Quy tắc bảo vệ 4 cột:</strong> Cột 11 (Mail Báo giá), Cột 12 (Mail TT NCC), Cột 19 (Zalo Báo giá), Cột 20 (Zalo TT NCC) được giữ lại an toàn tuyệt đối!
+            </div>
+          </div>
         </div>
 
-        <div style="display: flex; gap: 10px; flex-wrap: wrap;">
-          <button class="btn btn-primary" onclick="processJsonData()">
-            ⚡ Phân tích &amp; Đưa vào bảng 26 Cột
+        <div class="dup-criteria-grid" style="margin-top: 14px;">
+          <label class="dup-crit-card active" id="advLabelDupName" onclick="onAdvDupCriteriaChange('name')">
+            <input type="radio" name="advDupCrit" id="advChkDupName" checked style="display: none;">
+            <div class="crit-icon">🏨</div>
+            <div class="crit-info">
+              <div class="crit-title">Trùng Tên khách sạn</div>
+              <div class="crit-desc">So khớp tên cơ sở lưu trú (Cột 0)</div>
+            </div>
+          </label>
+
+          <label class="dup-crit-card" id="advLabelDupPhone" onclick="onAdvDupCriteriaChange('phone')">
+            <input type="radio" name="advDupCrit" id="advChkDupPhone" style="display: none;">
+            <div class="crit-icon">📞</div>
+            <div class="crit-info">
+              <div class="crit-title">Trùng Số Điện Thoại</div>
+              <div class="crit-desc">So khớp SĐT (Cột 2) chuẩn hóa</div>
+            </div>
+          </label>
+
+          <label class="dup-crit-card" id="advLabelDupEmail" onclick="onAdvDupCriteriaChange('email')">
+            <input type="radio" name="advDupCrit" id="advChkDupEmail" style="display: none;">
+            <div class="crit-icon">✉️</div>
+            <div class="crit-info">
+              <div class="crit-title">Trùng Địa chỉ Email</div>
+              <div class="crit-desc">So khớp hộp thư liên hệ (Cột 1)</div>
+            </div>
+          </label>
+        </div>
+
+        <div class="dup-actions-bar" style="display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 14px;">
+          <button class="btn btn-primary" style="background: linear-gradient(135deg, #10b981 0%, #059669 100%);" onclick="runAdvDuplicateCheckFile()">
+            🔍 Quét trùng trong tệp
           </button>
-          <button class="btn btn-outline-blue" onclick="document.getElementById('jsonFileInput').click()">
-            📁 Tải tệp JSON từ máy
+          <button class="btn btn-subtle" onclick="resetAdvDupCheckState()">
+            🔄 Bỏ đánh dấu trùng
           </button>
-          <input type="file" id="jsonFileInput" accept=".json, .txt" style="display: none" onchange="handleJsonFile(event)">
-          <button class="btn btn-subtle" onclick="formatJsonText()">
-            ✨ Làm đẹp JSON
+          <button class="btn btn-subtle" id="advBtnToggleDupFilter" onclick="toggleAdvShowOnlyDuplicates()">
+            👁️ Chỉ xem các dòng trùng
           </button>
+          <button class="btn btn-danger" onclick="openAdvDupDeleteModal()">
+            ⚡ Xóa sạch dòng trùng (Giữ lại dòng an toàn)
+          </button>
+        </div>
+
+        <div class="dup-summary-box" style="margin-top: 12px; padding: 12px 16px; background: rgba(16, 185, 129, 0.08); border-radius: var(--radius-md); border: 1px dashed rgba(16, 185, 129, 0.4); display: flex; flex-wrap: wrap; gap: 16px; align-items: center; font-size: 0.88rem;">
+          <div>Trạng thái: <span id="advDupCheckStatus" style="font-weight: 600;">Chưa kiểm tra (Chủ động chọn)</span></div>
+          <div>Tổng số trùng: <strong id="advStatDupTotalNum" style="color: #ef4444;">0</strong></div>
+          <div id="advStatDupNameNum" style="color: var(--text-muted);">Tên: 0</div>
+          <div id="advStatDupPhoneNum" style="color: var(--text-muted);">Phone: 0</div>
+          <div id="advStatDupEmailNum" style="color: var(--text-muted);">Email: 0</div>
+        </div>
+      </div>
+
+      <!-- 5. BẢNG 26 CỘT CHUẨN KÈM BỘ LỌC & TÌM KIẾM -->
+      <div class="filter-bar-container" id="advFilterBar" style="display: none; margin-top: 20px;">
+        <!-- Hàng 1: Nguồn tệp, Ô tìm kiếm, Dropdown NV, Loại hình, Tỉnh thành, Ghim bảo vệ -->
+        <div class="filter-row" style="display: flex; flex-wrap: wrap; gap: 10px; align-items: center;">
+          <div class="source-file-badge" title="Tệp dữ liệu đang làm việc trong Lọc Nâng Cao">
+            <span>📄</span> TỆP: <strong id="advCurrentFileNameText">Chưa nạp tệp</strong>
+          </div>
+
+          <div class="main-search-wrapper" style="display: flex; align-items: center; position: relative;">
+            <span class="main-search-icon">🔍</span>
+            <input type="text" class="main-search-input" id="advSearchInput" placeholder="Tìm kiếm nhanh..." oninput="handleAdvSearch()">
+            <div class="main-search-col-selector" id="advSearchColSelector" onclick="toggleAdvSearchColDropdown(event)">
+              <span id="advSearchColLabel">Tất cả cột</span> ▾
+              <div class="main-search-col-menu" id="advSearchColMenu" style="display: none;">
+                <div class="main-search-col-option active" data-col="all" onclick="selectAdvSearchCol('all', 'Tất cả cột')">Tất cả cột</div>
+                <div class="main-search-col-option" data-col="name" onclick="selectAdvSearchCol('name', 'Tên khách sạn')">Tên khách sạn</div>
+                <div class="main-search-col-option" data-col="phone" onclick="selectAdvSearchCol('phone', 'Phone')">Phone</div>
+                <div class="main-search-col-option" data-col="email" onclick="selectAdvSearchCol('email', 'Email')">Email</div>
+                <div class="main-search-col-option" data-col="address" onclick="selectAdvSearchCol('address', 'Địa chỉ')">Địa chỉ</div>
+                <div class="main-search-col-option" data-col="staff" onclick="selectAdvSearchCol('staff', 'NV gọi')">NV gọi</div>
+              </div>
+            </div>
+          </div>
+
+          <select class="filter-select" id="advFilterStaff" onchange="onAdvDropdownFilterChange()">
+            <option value="">-- Tất cả NV gọi --</option>
+          </select>
+
+          <select class="filter-select" id="advFilterCategory" onchange="onAdvDropdownFilterChange()">
+            <option value="">-- Loại hình Category --</option>
+          </select>
+
+          <!-- Dropdown Tỉnh thành -->
+          <div class="province-picker-wrapper" id="advProvincePickerWrapper" style="position: relative;">
+            <button class="btn btn-subtle" type="button" onclick="toggleAdvProvinceDropdown(event)">
+              <span id="advProvinceBtnLabel">📍 Chọn Tỉnh thành (0)</span> ▾
+            </button>
+            <div class="province-dropdown-panel" id="advProvinceDropdownPanel" style="display: none;">
+              <div class="province-dropdown-header">
+                <input type="text" id="advProvinceSearchInput" class="province-search-input" placeholder="Tìm tỉnh thành..." oninput="filterAdvProvinceCheckboxList()">
+                <span class="province-badge-count" id="advProvinceSelectedCountBadge">0/63</span>
+              </div>
+              <div class="province-quick-actions">
+                <button type="button" onclick="selectAllAdvProvinces(true)">Chọn tất cả</button>
+                <button type="button" onclick="selectAllAdvProvinces(false)">Bỏ chọn</button>
+                <button type="button" onclick="closeAdvProvinceDropdown()" style="color: #10b981; font-weight: 600;">Áp dụng</button>
+              </div>
+              <div class="province-checkbox-list" id="advProvinceCheckboxList"></div>
+            </div>
+          </div>
+
+          <!-- Ghim bảo vệ Toggle Button -->
+          <button class="btn btn-subtle" id="advProtectPinToggleBtn" onclick="toggleAdvProtectPinMode()" title="Khi BẬT: Các dòng có khiên bảo vệ 4 cột luôn luôn được hiển thị">
+            🛡️ Ghim bảo vệ: <strong id="advProtectPinStatusText" style="color: #10b981;">BẬT</strong>
+          </button>
+        </div>
+
+        <!-- Hàng 2: Filter Pills & Nút Copy / Sắp xếp -->
+        <div class="filter-row" style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; margin-top: 12px; gap: 10px;">
+          <div class="filter-pills" style="display: flex; flex-wrap: wrap; gap: 8px;">
+            <button class="filter-pill active" data-filter="all" onclick="setAdvFilter('all')">
+              Tất cả (<span id="advCountAll">0</span>)
+            </button>
+            <button class="filter-pill" data-filter="passive-protect" onclick="setAdvFilter('passive-protect')" style="border-color: rgba(16, 185, 129, 0.4);">
+              🛡️ Có khiên 4 cột (<span id="advCountPassiveProtected">0</span>)
+            </button>
+            <button class="filter-pill" data-filter="duplicate" onclick="setAdvFilter('duplicate')">
+              Trùng (<span id="advCountDup">0</span>)
+            </button>
+            <button class="filter-pill" data-filter="selected" onclick="setAdvFilter('selected')">
+              Được chọn (<span id="advCountSelected">0</span>)
+            </button>
+            <button class="filter-pill" data-filter="email-x" onclick="setAdvFilter('email-x')">
+              Gửi Email (<span id="advCountEmailX">0</span>)
+            </button>
+            <button class="filter-pill" data-filter="zalo-x" onclick="setAdvFilter('zalo-x')">
+              Gửi Zalo (<span id="advCountZaloX">0</span>)
+            </button>
+            <button class="filter-pill" data-filter="ai-read" onclick="setAdvFilter('ai-read')">
+              Đọc AI (<span id="advCountAiRead">0</span>)
+            </button>
+          </div>
+
+          <div style="display: flex; gap: 8px; align-items: center;">
+            <button class="btn btn-subtle" onclick="copyAdvTableToJson()" title="Sao chép toàn bộ bảng dưới dạng JSON">
+              📋 Copy Json
+            </button>
+            <button class="btn btn-subtle" onclick="copyAdvTableData()" title="Sao chép toàn bộ 26 cột vào Clipboard">
+              📋 Copy Dữ Liệu
+            </button>
+            <button class="btn btn-primary" style="background: linear-gradient(135deg, #10b981 0%, #059669 100%);" onclick="executeAdvPrioritySort()" title="Sắp xếp ưu tiên: Số sao &gt; Có khiên 4 cột &gt; Có SĐT">
+              ⚡ Sắp xếp ưu tiên
+            </button>
+            <button class="btn btn-subtle" id="btnAdvResetSort" style="display: none;" onclick="resetAdvSortOrder()">
+              🔄 Thứ tự gốc
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Trạng thái trống -->
+      <div id="advEmptyState" class="empty-state" style="display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 60px 20px; color: var(--text-muted); ">
+        <div style="font-size: 48px; margin-bottom: 12px;">🏨</div>
+        <div style="font-size: 1.1rem; font-weight: 600;">Chưa có dữ liệu trong tab Lọc Nâng Cao</div>
+        <p style="font-size: 0.9rem; margin-top: 6px;">Hãy tải tệp mới vào đây hoặc bấm "Lấy dữ liệu từ Trang Chủ" để bắt đầu lọc dữ liệu!</p>
+      </div>
+
+      <!-- Bảng dữ liệu 26 cột -->
+      <div class="table-container table-sticky" id="advTableContainer" style="margin-top: 16px;">
+        <table class="data-table" id="advDataTable" style="display: none;">
+          <thead id="advTableHead"></thead>
+          <tbody id="advTableBody"></tbody>
+        </table>
+      </div>
+
+      <!-- Phân trang -->
+      <div class="pagination-bar" id="advPaginationBar" style="display: none; margin-top: 14px;">
+        <div class="pagination-left">
+          Hiển thị <span id="advPageStart">0</span> - <span id="advPageEnd">0</span> trên <strong id="advPageTotal">0</strong> cơ sở
+          <span style="margin-left: 12px; color: var(--text-muted);">Mỗi trang:</span>
+          <select class="pagination-limit-select" onchange="changeAdvPageSize(this.value)">
+            <option value="25">25</option>
+            <option value="50" selected>50</option>
+            <option value="100">100</option>
+            <option value="200">200</option>
+            <option value="all">Tất cả</option>
+          </select>
+        </div>
+        <div class="pagination-right">
+          <button class="btn-page" id="advBtnFirstPage" onclick="goToAdvPage(1)" title="Trang đầu">&laquo;</button>
+          <button class="btn-page" id="advBtnPrevPage" onclick="changeAdvPage(-1)" title="Trang trước">&lsaquo;</button>
+          <span>Trang <input type="number" id="advPageJumpInput" min="1" value="1" style="width: 55px; text-align: center; border-radius: 4px; border: 1px solid var(--border-color); background: var(--bg-card); color: var(--text-main);" onchange="goToAdvPage(this.value)"> / <span id="advPageTotalPages">1</span></span>
+          <button class="btn-page" id="advBtnNextPage" onclick="changeAdvPage(1)" title="Trang sau">&rsaquo;</button>
+          <button class="btn-page" id="advBtnLastPage" onclick="goToAdvLastPage()" title="Trang cuối">&raquo;</button>
         </div>
       </div>
     </div>
@@ -1257,6 +1513,33 @@
     </div>
   </div>
 
+    <!-- MODAL XÁC NHẬN XÓA TRÙNG LẶP (LỌC NÂNG CAO) -->
+  <div class="modal-overlay" id="advDupDeleteModal" style="display: none;">
+    <div class="modal-box" style="max-width: 500px;">
+      <div class="modal-header">
+        <div class="modal-title" style="color: #10b981;">⚡ Xác nhận Xóa Dòng Trùng Lặp (Lọc Nâng Cao)</div>
+        <button class="modal-close-btn" onclick="closeAdvDupDeleteModal()">&times;</button>
+      </div>
+      <div class="modal-body" style="font-size: 0.92rem; line-height: 1.6;">
+        <p>Hệ thống sẽ thực hiện loại bỏ các dòng trùng lặp trong tệp hiện tại.</p>
+        <div style="margin: 14px 0; padding: 12px; background: rgba(16, 185, 129, 0.1); border-radius: var(--radius-sm); border: 1px solid rgba(16, 185, 129, 0.3);">
+          <div>🛡️ <strong>Bảo vệ an toàn 4 cột:</strong> Cột 11, 12, 19, 20.</div>
+          <div>Số dòng trùng có thể xóa: <strong id="advDupDeleteFileCount" style="color: #ef4444;">0</strong></div>
+        </div>
+        <div style="font-size: 0.85rem; color: var(--text-muted);">
+          💡 Các cơ sở có thông tin Hợp đồng hoặc TT NCC (Email / Zalo) sẽ được bảo vệ an toàn và không bị xóa bỏ.
+        </div>
+        <div style="display: none;">
+          <input type="radio" name="advDupTarget" value="file" checked>
+        </div>
+      </div>
+      <div class="modal-footer" style="display: flex; justify-content: flex-end; gap: 10px;">
+        <button class="btn btn-subtle" onclick="closeAdvDupDeleteModal()">Hủy</button>
+        <button class="btn btn-danger" style="background: #ef4444;" onclick="executeAdvDupDelete()">🗑️ Xác nhận xóa</button>
+      </div>
+    </div>
+  </div>
+
   <!-- TOAST CONTAINER -->
   <div class="toast-container" id="toastContainer"></div>
 
@@ -1274,6 +1557,7 @@
   <script src="js/parser.js"></script>
   <script src="js/table.js"></script>
   <script src="js/inline-edit.js"></script>
+  <script src="js/advanced-filter.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

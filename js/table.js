@@ -52,6 +52,10 @@ function switchTab(tabKey) {
       btn.classList.add('active');
     }
   });
+
+  if (tabKey === 'advanced' && typeof onSwitchToAdvancedTab === 'function') {
+    onSwitchToAdvancedTab();
+  }
 }
 
 // TOGGLE STICKY COLUMNS

@@ -3936,3 +3936,80 @@ body.is-drag-selecting * {
   background: transparent !important;
   height: inherit !important;
 }
+
+/* ========================================================
+   GIAO DIỆN CHUYÊN BIỆT: TAB LỌC NÂNG CAO (EMERALD GREEN THEME)
+   ======================================================== */
+.nav-btn-advanced:hover {
+  border-color: #10b981 !important;
+  color: #10b981 !important;
+}
+
+.nav-btn-advanced.active {
+  background: linear-gradient(135deg, #10b981 0%, #059669 100%) !important;
+  color: #ffffff !important;
+  border-color: transparent !important;
+  box-shadow: 0 4px 14px rgba(16, 185, 129, 0.4) !important;
+}
+
+#advDropzone:hover,
+#advDropzone.dragover {
+  border-color: #10b981 !important;
+  background: rgba(16, 185, 129, 0.06) !important;
+}
+
+#tab-advanced .filter-pill.active {
+  background: #10b981 !important;
+  color: #ffffff !important;
+  border-color: #10b981 !important;
+  box-shadow: 0 2px 8px rgba(16, 185, 129, 0.35) !important;
+}
+
+#tab-advanced .filter-pill:hover:not(.active) {
+  border-color: #10b981 !important;
+  color: #10b981 !important;
+}
+
+.th-adv-protected {
+  background: rgba(16, 185, 129, 0.12) !important;
+  color: #10b981 !important;
+  border-bottom: 2px solid #10b981 !important;
+}
+
+#tab-advanced .badge-adv-shield {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: rgba(16, 185, 129, 0.18);
+  color: #10b981;
+  font-size: 0.85rem;
+  margin-right: 4px;
+}
+
+#tab-advanced tr.is-adv-protected {
+  background: rgba(16, 185, 129, 0.04);
+}
+
+#tab-advanced tr.is-adv-protected:hover {
+  background: rgba(16, 185, 129, 0.08);
+}
+
+#advSearchInput:focus {
+  border-color: #10b981 !important;
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.2) !important;
+}
+
+#tab-advanced .btn-page.active {
+  background: #10b981 !important;
+  color: #ffffff !important;
+  border-color: #10b981 !important;
+}
+
+#tab-advanced .btn-page:not(:disabled):hover {
+  border-color: #10b981 !important;
+  color: #10b981 !important;
+}
+
