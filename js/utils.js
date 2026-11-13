@@ -28,36 +28,53 @@ function formatPhoneNumber(val) {
   }
   if (!str) return '';
 
-  // Nếu là chuỗi gồm nhiều số điện thoại ngăn cách bởi dấu | (Ví dụ: '0345286906 | 0833390000)
+  // Xử lý chuỗi gồm nhiều số điện thoại ngăn cách bởi dấu | (Ví dụ: '0345286906 | 0833390000)
   if (str.includes('|')) {
     const parts = str.split('|').map(p => {
       let pClean = p.trim();
       if (pClean.startsWith("'")) pClean = pClean.substring(1).trim();
-      let pDigits = pClean.replace(/[^\d]/g, '');
-      if (/^84\d{9,10}$/.test(pDigits)) {
-        pDigits = '0' + pDigits.substring(2);
-      }
-      if (/^[1-9]\d{8,10}$/.test(pDigits)) {
-        pDigits = '0' + pDigits;
-      }
-      return pDigits || pClean;
+      const formatted = formatSinglePhone(pClean);
+      return formatted.startsWith("'") ? formatted.substring(1) : formatted;
     });
     return "'" + parts.join(' | ');
   }
 
-  // Tự động nhận diện +84, (+84), + 84 và thay bằng 0
-  let cleaned = str.replace(/^\s*\(\s*\+?84\s*\)[\s.-]*/i, '0');
-  cleaned = cleaned.replace(/^\s*\+?\s*84[\s.-]*/i, '0');
+  return formatSinglePhone(str);
+}
 
-  let digits = cleaned.replace(/[^\d]/g, '');
-  if (!digits) return "'" + str;
+function formatSinglePhone(str) {
+  if (!str) return '';
+  let s = str.trim();
+  if (s.startsWith("'")) s = s.substring(1).trim();
+  if (!s) return '';
 
-  // Nếu còn sót đầu số 84 dạng 84xxxxxxxxx (11 hoặc 12 số)
-  if (/^84\d{9,10}$/.test(digits)) {
-    digits = '0' + digits.substring(2);
+  // 1. Chỉ khi có đầu +84 (hoặc (+84), + 84, (+ 84)) thì mới tự động chuyển đổi +84 thành 0
+  const plus84Regex = /^\s*(\(\s*\+\s*84\s*\)|\+\s*84)[\s.-]*/i;
+  if (plus84Regex.test(s)) {
+    let remainder = s.replace(plus84Regex, '');
+    let digits = remainder.replace(/[^\d]/g, '');
+    if (!digits) return "'" + s;
+    if (!digits.startsWith('0')) {
+      digits = '0' + digits;
+    }
+    return "'" + digits;
   }
 
-  // Nếu thiếu số 0 ở đầu (9 đến 11 số, ví dụ 912345678 hoặc 2363937979)
+  // Nếu là số quốc tế khác bắt đầu bằng dấu + (không phải +84), giữ nguyên
+  if (s.startsWith('+')) {
+    return "'" + s;
+  }
+
+  // 2. Không có đầu +84: Lấy toàn bộ chữ số
+  let digits = s.replace(/[^\d]/g, '');
+  if (!digits) return "'" + s;
+
+  // Nếu đã có số 0 ở đầu (ví dụ '0843883838' hoặc '0912345678') -> giữ nguyên
+  if (digits.startsWith('0')) {
+    return "'" + digits;
+  }
+
+  // Nếu thiếu số 0 ở đầu (9 đến 11 số từ 1-9, ví dụ 843883838 -> 0843883838, 912345678 -> 0912345678, 2438838388 -> 02438838388)
   if (/^[1-9]\d{8,10}$/.test(digits)) {
     digits = '0' + digits;
   }

@@ -1535,6 +1535,20 @@ function applyFilters() {
     if (currentFilter === 'email-x' && item.cells[7] !== 'x' && !item.cells[8]) return false;
     if (currentFilter === 'zalo-x' && item.cells[15] !== 'x' && !item.cells[16]) return false;
     if (currentFilter === 'ai-read' && !item.cells[13] && !item.cells[21]) return false;
+    if (currentFilter === 'selected') {
+      const isSelected = (typeof mainTableBulkManager !== 'undefined' && mainTableBulkManager)
+        ? mainTableBulkManager.isSelected(item.id)
+        : false;
+      if (!isSelected) return false;
+      if (qLower) {
+        const targetCol = (typeof currentMainSearchColumn !== 'undefined') ? currentMainSearchColumn : 'all';
+        const match = (typeof isItemMatchingSearch === 'function')
+          ? isItemMatchingSearch(item, qLower, qNoTone, qDigits, targetCol)
+          : true;
+        if (!match) return false;
+      }
+      return true;
+    }
 
     // 2.1 BỘ LỌC NGUYÊN NHÂN FORMAT (KHI CHỌN QUA NGUYÊN NHÂN DẤU GẠCH HOẶC SAI LOẠI HÌNH)
     if (activeWarningType === 'format' && formatActiveReasonFilter) {

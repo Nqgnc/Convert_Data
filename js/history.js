@@ -58,7 +58,8 @@ function createDefaultHistoryTabState() {
     scrollLeft: 0,
     historyDashDupsChecked: false,
     isBatchEditDashActive: false,
-    batchEditKeywords: ''
+    batchEditKeywords: '',
+    showSelectedOnly: false
   };
 }
 
@@ -105,6 +106,7 @@ function saveCurrentTabState() {
   if (kwInput) {
     state.batchEditKeywords = kwInput.value || '';
   }
+  state.showSelectedOnly = !!isHistoryShowSelectedOnly;
 }
 
 function restoreTabState(targetTab) {
@@ -154,6 +156,12 @@ function restoreTabState(targetTab) {
   // 4. Phục hồi danh sách chọn trong historyBulkManager
   if (historyBulkManager) {
     historyBulkManager.selectedIds = new Set(state.selectedIds);
+  }
+
+  // 4.1. Phục hồi trạng thái chỉ xem DL được chọn
+  isHistoryShowSelectedOnly = !!state.showSelectedOnly;
+  if (typeof updateHistoryShowSelectedOnlyUI === 'function') {
+    updateHistoryShowSelectedOnlyUI();
   }
 
   // 5. Cập nhật tab active trên giao diện
@@ -311,11 +319,12 @@ function getTableFilteredOutItems() {
     }
 
     return {
-      id: 'tbl_' + (item.originalStt || Math.random().toString(36).substr(2, 7)),
+      id: 'tbl_' + (item.id || item.originalStt || Math.random().toString(36).substr(2, 7)),
       item: item,
       sourceType: 'table',
       reason: reason,
       isTableHidden: true,
+      _historyStt: item._historyStt || null,
       timestamp: new Date().toLocaleTimeString('vi-VN')
     };
   });
@@ -423,6 +432,36 @@ function toggleHistoryStickyMode() {
   } else {
     showToast('Đã TẮT cố định cột Tên. Bạn có thể cuộn toàn bộ bảng tự do', 'info');
   }
+}
+
+// ========================================================
+// 2.5.1. CHẾ ĐỘ CHỈ HIỂN THỊ DỮ LIỆU ĐƯỢC CHỌN TRONG TAB POPUP
+// ========================================================
+let isHistoryShowSelectedOnly = false;
+
+function updateHistoryShowSelectedOnlyUI() {
+  const btn = document.getElementById('historySelectedOnlyToggleBtn');
+  if (!btn) return;
+  if (isHistoryShowSelectedOnly) {
+    btn.innerHTML = '☑️ DL được chọn: <strong style="color: #10b981;">BẬT</strong>';
+    btn.title = 'Đang CHỈ hiển thị các dòng được tích chọn trong tab này. Nhấp để tắt chế độ lọc';
+    btn.classList.remove('btn-danger');
+    btn.classList.add('btn-subtle');
+  } else {
+    btn.innerHTML = '☑️ DL được chọn: <strong style="color: #ef4444;">TẮT</strong>';
+    btn.title = 'Đang hiển thị toàn bộ dữ liệu của tab này. Nhấp để chỉ lọc các dòng đã tích chọn';
+    btn.classList.remove('btn-subtle');
+    btn.classList.add('btn-danger');
+  }
+}
+
+function toggleHistoryShowSelectedOnly() {
+  isHistoryShowSelectedOnly = !isHistoryShowSelectedOnly;
+  const currentTab = currentHistorySource || 'all';
+  const state = getHistoryTabState(currentTab);
+  state.showSelectedOnly = isHistoryShowSelectedOnly;
+  updateHistoryShowSelectedOnlyUI();
+  renderFilterHistoryTable();
 }
 
 // ========================================================
@@ -871,6 +910,7 @@ function openFilterHistoryModal(source) {
   restoreTabState(targetTab);
 
   updateHistoryStickyUI();
+  updateHistoryShowSelectedOnlyUI();
   if (typeof initInlineEditing === 'function') initInlineEditing();
   modal.classList.add('open');
 }
@@ -908,6 +948,58 @@ function setHistorySourceFilter(source) {
 }
 
 // ========================================================
+// 3.8. QUẢN LÝ SỐ THỨ TỰ (STT) ĐỘC LẬP THEO TỪNG TAB LỊCH SỬ LỌC
+// ========================================================
+// Bộ đếm STT tối đa đã cấp cho từng tab (STT gắn liền với dữ liệu, không bị đánh số lại khi xóa dòng)
+let historyTabMaxStt = {
+  all: 0,
+  dup: 0,
+  smart: 0,
+  format: 0,
+  table: 0
+};
+
+function resetHistoryTabSttCounters() {
+  historyTabMaxStt = {
+    all: 0,
+    dup: 0,
+    smart: 0,
+    format: 0,
+    table: 0
+  };
+}
+
+function ensureHistoryEntriesStt(tabKey, entries) {
+  if (!entries || entries.length === 0) return;
+  if (!historyTabMaxStt[tabKey]) historyTabMaxStt[tabKey] = 0;
+
+  for (let i = 0; i < entries.length; i++) {
+    const entry = entries[i];
+    if (!entry) continue;
+
+    if (!entry._historyStt) entry._historyStt = {};
+
+    // Nếu là item từ tableHidden hoặc đã có _historyStt trên item
+    if (entry.item && entry.item._historyStt && typeof entry.item._historyStt[tabKey] === 'number') {
+      entry._historyStt[tabKey] = entry.item._historyStt[tabKey];
+    }
+
+    if (typeof entry._historyStt[tabKey] !== 'number') {
+      historyTabMaxStt[tabKey]++;
+      entry._historyStt[tabKey] = historyTabMaxStt[tabKey];
+      if (entry.item) {
+        if (!entry.item._historyStt) entry.item._historyStt = {};
+        entry.item._historyStt[tabKey] = entry._historyStt[tabKey];
+      }
+    } else {
+      if (entry._historyStt[tabKey] > historyTabMaxStt[tabKey]) {
+        historyTabMaxStt[tabKey] = entry._historyStt[tabKey];
+      }
+    }
+  }
+}
+
+// ========================================================
 // 4. RENDER BẢNG LỊCH SỬ LỌC TRONG POPUP
 // ========================================================
 function renderFilterHistoryTable() {
@@ -923,6 +1015,18 @@ function renderFilterHistoryTable() {
   const manualTableList = filterHistoryList.filter(h => h.sourceType === 'table');
   const tableHidden = getTableFilteredOutItems();
   const allTableList = [...manualTableList, ...tableHidden];
+
+  // Nếu toàn bộ lịch sử rỗng, tự động reset bộ đếm STT
+  if (filterHistoryList.length === 0 && tableHidden.length === 0) {
+    resetHistoryTabSttCounters();
+  }
+
+  // Đảm bảo số thứ tự (STT) ảo gắn liền với dữ liệu theo từng tab
+  ensureHistoryEntriesStt('dup', dupList);
+  ensureHistoryEntriesStt('smart', smartList);
+  ensureHistoryEntriesStt('format', formatList);
+  ensureHistoryEntriesStt('table', allTableList);
+  ensureHistoryEntriesStt('all', [...filterHistoryList, ...tableHidden]);
 
   // Cập nhật số lượng trên các tab
   const countAllElem = document.getElementById('histCountAll');
@@ -1080,6 +1184,21 @@ function renderFilterHistoryTable() {
     });
   }
 
+  // 6. LỌC CHỈ HIỂN THỊ CÁC DÒNG ĐÃ CHỌN (KHI BẬT NÚT "DL ĐƯỢC CHỌN")
+  if (isHistoryShowSelectedOnly && historyBulkManager) {
+    activeItems = activeItems.filter(entry => historyBulkManager.isSelected(entry.id));
+    // Sắp xếp dữ liệu theo số thứ tự (STT) từ nhỏ đến lớn
+    activeItems.sort((a, b) => {
+      const sttA = (a._historyStt && a._historyStt[currentHistorySource])
+        || (a._historyStt && a._historyStt.all)
+        || 0;
+      const sttB = (b._historyStt && b._historyStt[currentHistorySource])
+        || (b._historyStt && b._historyStt.all)
+        || 0;
+      return sttA - sttB;
+    });
+  }
+
   // LƯU LẠI DANH SÁCH DÒNG ĐANG HIỂN THỊ THỰC TẾ
   currentHistoryFilteredItems = activeItems;
 
@@ -1089,7 +1208,18 @@ function renderFilterHistoryTable() {
   // Hiển thị trạng thái rỗng nếu không có dữ liệu
   if (activeItems.length === 0) {
     tbody.innerHTML = '';
-    if (emptyState) emptyState.style.display = 'flex';
+    if (emptyState) {
+      emptyState.style.display = 'flex';
+      const emptyTitle = emptyState.querySelector('div:nth-child(2)');
+      const emptyDesc = emptyState.querySelector('div:nth-child(3)');
+      if (isHistoryShowSelectedOnly) {
+        if (emptyTitle) emptyTitle.textContent = 'Chưa có dữ liệu nào được chọn trong tab này.';
+        if (emptyDesc) emptyDesc.textContent = 'Vui lòng tích chọn ít nhất một dòng dữ liệu hoặc tắt nút "DL được chọn" để xem toàn bộ danh sách.';
+      } else {
+        if (emptyTitle) emptyTitle.textContent = 'Không có dữ liệu trong lịch sử lọc.';
+        if (emptyDesc) emptyDesc.textContent = 'Các dữ liệu đã bị xóa do trùng lặp hoặc ẩn bởi bộ lọc sẽ xuất hiện tại đây.';
+      }
+    }
     if (table) table.style.display = 'none';
     return;
   }
@@ -1138,10 +1268,17 @@ function renderHistoryRowHtml(entry, index) {
   ].filter(Boolean).join(' ');
   const rowSelectedAttr = rowClasses ? ` class="${rowClasses}"` : '';
 
+  const stt = (entry._historyStt && entry._historyStt[currentHistorySource])
+    || (entry._historyStt && entry._historyStt.all)
+    || (index + 1);
+
   return `
     <tr${rowSelectedAttr} data-history-id="${escapeHtml(entry.id)}" data-index="${index}">
       <td class="history-col-checkbox">
         <input type="checkbox" class="history-row-cb" data-id="${escapeHtml(entry.id)}" ${isChecked ? 'checked' : ''} onchange="historyBulkManager && historyBulkManager.toggleRow('${escapeHtml(entry.id)}', this.checked)">
+      </td>
+      <td class="history-col-stt" style="text-align: center; font-weight: 700; color: var(--text-muted);">
+        <span class="stt-num-text">${stt}</span>
       </td>
       <td class="history-col-name font-semibold editable-cell" data-col-id="0" title="${hotelName}">
         ${(it._isDashDup && it._dashGroupNum) ? `<span class="badge-dash-group" style="padding: 1px 6px; font-size: 0.68rem; margin-right: 4px;">[Nhóm ${it._dashGroupNum}]</span>` : ''}
@@ -1219,14 +1356,14 @@ function renderHistoryVirtualSlice(force = false) {
   const bottomHeight = Math.max(0, (totalRows - endIndex) * VIRTUAL_ROW_HEIGHT);
 
   const topSpacer = topHeight > 0
-    ? `<tr class="virtual-spacer" style="height: ${topHeight}px;"><td colspan="9" style="height: ${topHeight}px; padding: 0; border: none; background: transparent;"></td></tr>`
+    ? `<tr class="virtual-spacer" style="height: ${topHeight}px;"><td colspan="10" style="height: ${topHeight}px; padding: 0; border: none; background: transparent;"></td></tr>`
     : '';
 
   const visibleSlice = items.slice(startIndex, endIndex);
   const rowsHtml = visibleSlice.map((entry, idx) => renderHistoryRowHtml(entry, startIndex + idx)).join('');
 
   const bottomSpacer = bottomHeight > 0
-    ? `<tr class="virtual-spacer" style="height: ${bottomHeight}px;"><td colspan="9" style="height: ${bottomHeight}px; padding: 0; border: none; background: transparent;"></td></tr>`
+    ? `<tr class="virtual-spacer" style="height: ${bottomHeight}px;"><td colspan="10" style="height: ${bottomHeight}px; padding: 0; border: none; background: transparent;"></td></tr>`
     : '';
 
   tbody.innerHTML = topSpacer + rowsHtml + bottomSpacer;
@@ -1291,6 +1428,7 @@ function restoreHistoryItem(id) {
     const entry = filterHistoryList[idx];
     const restoredItem = entry.item;
     restoredItem._forceVisible = true;
+    if (restoredItem._historyStt) delete restoredItem._historyStt;
 
     // Đưa lại vào hotelDataset và luôn bảo toàn thứ tự dòng gốc
     hotelDataset.push(restoredItem);
@@ -1385,6 +1523,7 @@ function restoreAllHistoryItems() {
   const histRestoreSet = new Set();
   toRestoreFromHist.forEach(entry => {
     entry.item._forceVisible = true;
+    if (entry.item && entry.item._historyStt) delete entry.item._historyStt;
     hotelDataset.push(entry.item);
     histRestoreSet.add(entry.id);
     restoredCount++;
@@ -1550,6 +1689,7 @@ function bulkRestoreHistorySelected() {
   const histRestoreSet = new Set();
   toRestoreFromHist.forEach(entry => {
     entry.item._forceVisible = true;
+    if (entry.item && entry.item._historyStt) delete entry.item._historyStt;
     hotelDataset.push(entry.item);
     histRestoreSet.add(entry.id);
     restoredCount++;
@@ -1563,6 +1703,7 @@ function bulkRestoreHistorySelected() {
   tableItems.forEach(t => {
     if (set.has(t.id) && t.item) {
       t.item._forceVisible = true;
+      if (t.item._historyStt) delete t.item._historyStt;
       restoredCount++;
     }
   });

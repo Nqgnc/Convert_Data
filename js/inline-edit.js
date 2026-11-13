@@ -1,8 +1,13 @@
 /**
  * INLINE EDITING ENGINE (CHỈNH SỬA TRỰC TIẾP TRÊN BẢNG)
- * Hỗ trợ chỉnh sửa trực tiếp thời gian thực cho:
- * 1. Bảng hiển thị chính (#dataTable)
- * 2. Bảng trong popup Lịch sử lọc (#historyTable - tất cả các tab)
+ * Quy tắc tương tác theo chuẩn:
+ * 1. Nhấp chuột trái 1 lần: Chọn / bỏ chọn dòng dữ liệu (quản lý bởi bulk-select.js).
+ * 2. Nhấp chuột phải 1 lần: Chỉnh sửa dữ liệu chủ động (kích hoạt inline editor).
+ * 3. Nhấp đôi: Vô hiệu hóa hoàn toàn, không kích hoạt bất kỳ hành động nào.
+ *
+ * Hỗ trợ Chỉnh sửa hàng loạt thụ động (Passive Bulk Edit):
+ * Khi có nhiều dòng đang được chọn theo đánh dấu (checkbox), thao tác nhấp chuột phải sửa 1 ô
+ * sẽ tự động áp dụng giá trị mới cho toàn bộ các dòng đang được chọn tại cột đó khi chốt sửa.
  */
 
 // Phiên chỉnh sửa đang hoạt động
@@ -23,10 +28,10 @@ function cancelActiveInlineEditor() {
 }
 
 /**
- * XỬ LÝ CLICK CHUỘT PHẢI (CONTEXTMENU) TRÊN BẢNG CHÍNH
+ * XỬ LÝ CHỈNH SỬA TRỰC TIẾP TRÊN BẢNG CHÍNH (KÍCH HOẠT DUY NHẤT BẰNG CHUỘT PHẢI)
  */
 function handleMainTableContextMenu(e) {
-  const td = e.target.closest('td');
+  const td = e.target ? e.target.closest('td') : null;
   if (!td) return;
   if (!td.classList.contains('editable-cell')) return;
   if (td.dataset.colId === undefined) return;
@@ -54,10 +59,15 @@ function handleMainTableContextMenu(e) {
   if (!item) return;
 
   // Ngăn chặn menu chuột phải mặc định của trình duyệt
-  e.preventDefault();
-  e.stopPropagation();
+  if (e && typeof e.preventDefault === 'function') e.preventDefault();
+  if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
 
   const rawVal = (item.cells && item.cells[colId] !== undefined) ? item.cells[colId] : '';
+
+  // Kiểm tra xem dòng đang sửa có nằm trong danh sách các dòng được chọn hàng loạt hay không
+  const isTargetSelected = (typeof mainTableBulkManager !== 'undefined' && mainTableBulkManager && mainTableBulkManager.isSelected(rowId));
+  const isBulkEdit = isTargetSelected && mainTableBulkManager.selectedIds.size > 1;
+  const targetIds = isBulkEdit ? Array.from(mainTableBulkManager.selectedIds) : [rowId];
 
   startInlineEdit({
     tableType: 'main',
@@ -68,66 +78,93 @@ function handleMainTableContextMenu(e) {
     item: item,
     initialVal: rawVal,
     onSave: (newVal) => {
-      // 1. Cập nhật thời gian thực vào item.cells (nguồn chân lý duy nhất)
-      if (!item.cells) item.cells = new Array(26).fill('');
-      item.cells[colId] = newVal;
+      // Chuẩn hóa thụ động nếu là cột SĐT
+      if (colId === 2 && typeof formatPhoneNumber === 'function') {
+        newVal = formatPhoneNumber(newVal);
+      }
 
-      // 2. Đồng bộ các thuộc tính phái sinh tương ứng
-      if (colId === 0) item.hotelName = newVal;
-      if (colId === 1) item.email = newVal;
-      if (colId === 2) item.phone = newVal;
-      if (colId === 3) item.category = newVal;
-      if (colId === 24) item.address = newVal;
+      // 1. Cập nhật thời gian thực vào cells của tất cả các dòng mục tiêu (1 dòng hoặc hàng loạt dòng đã chọn)
+      targetIds.forEach(tId => {
+        const targetItem = (typeof hotelDataset !== 'undefined' && Array.isArray(hotelDataset))
+          ? hotelDataset.find(r => String(r.id) === String(tId))
+          : null;
+        if (targetItem) {
+          if (!targetItem.cells) targetItem.cells = new Array(26).fill('');
+          targetItem.cells[colId] = newVal;
 
-      // 3. Đồng bộ với originalDatasetSnapshot (nếu có bản sao lưu)
-      if (typeof originalDatasetSnapshot !== 'undefined' && Array.isArray(originalDatasetSnapshot)) {
-        const orig = originalDatasetSnapshot.find(r => String(r.id) === String(rowId));
-        if (orig && orig.cells) {
-          orig.cells[colId] = newVal;
-          if (colId === 0) orig.hotelName = newVal;
-          if (colId === 1) orig.email = newVal;
-          if (colId === 2) orig.phone = newVal;
-          if (colId === 3) orig.category = newVal;
-          if (colId === 24) orig.address = newVal;
+          // Đồng bộ các thuộc tính phái sinh tương ứng
+          if (colId === 0) targetItem.hotelName = newVal;
+          if (colId === 1) targetItem.email = newVal;
+          if (colId === 2) targetItem.phone = newVal;
+          if (colId === 3) targetItem.category = newVal;
+          if (colId === 24) targetItem.address = newVal;
+        }
+
+        // Đồng bộ với originalDatasetSnapshot (nếu có bản sao lưu)
+        if (typeof originalDatasetSnapshot !== 'undefined' && Array.isArray(originalDatasetSnapshot)) {
+          const orig = originalDatasetSnapshot.find(r => String(r.id) === String(tId));
+          if (orig) {
+            if (!orig.cells) orig.cells = new Array(26).fill('');
+            orig.cells[colId] = newVal;
+            if (colId === 0) orig.hotelName = newVal;
+            if (colId === 1) orig.email = newVal;
+            if (colId === 2) orig.phone = newVal;
+            if (colId === 3) orig.category = newVal;
+            if (colId === 24) orig.address = newVal;
+          }
+        }
+      });
+
+      // 2. Cập nhật số liệu thống kê & áp dụng lại bộ lọc nếu cần
+      if (typeof dupCheckPerformed !== 'undefined' && dupCheckPerformed && typeof runDuplicateCheckFile === 'function') {
+        runDuplicateCheckFile();
+      } else {
+        if (typeof updateGeneralStats === 'function') updateGeneralStats();
+        if (typeof applyFilters === 'function') {
+          applyFilters();
+        } else if (typeof renderTable === 'function') {
+          renderTable();
         }
       }
 
-      // 4. Cập nhật số liệu thống kê tổng quát
-      if (typeof updateGeneralStats === 'function') updateGeneralStats();
-
-      // 5. Re-render bảng chính và bảo toàn vị trí scroll
+      // 3. Re-render bảng chính và bảo toàn vị trí scroll
       const container = document.getElementById('tableContainer');
       const scrollTop = container ? container.scrollTop : 0;
       const scrollLeft = container ? container.scrollLeft : 0;
-
-      if (typeof renderTable === 'function') renderTable();
 
       if (container) {
         container.scrollTop = scrollTop;
         container.scrollLeft = scrollLeft;
       }
 
-      // Hiệu ứng nhấp nháy xanh xác nhận đã cập nhật
-      const newTr = document.querySelector(`#tableBody tr[data-row-id="${rowId}"]`);
-      if (newTr) {
-        const newTd = newTr.querySelector(`td[data-col-id="${colId}"]`);
-        if (newTd) newTd.classList.add('cell-just-edited');
-      }
+      // 4. Hiệu ứng nhấp nháy xanh xác nhận đã cập nhật trên tất cả các ô mục tiêu
+      targetIds.forEach(tId => {
+        const newTr = document.querySelector(`#tableBody tr[data-row-id="${tId}"]`);
+        if (newTr) {
+          const newTd = newTr.querySelector(`td[data-col-id="${colId}"]`);
+          if (newTd) newTd.classList.add('cell-just-edited');
+        }
+      });
 
+      // 5. Thông báo Toast
       if (typeof showToast === 'function') {
         const colDef = (typeof SCHEMA_26 !== 'undefined') ? SCHEMA_26[colId] : null;
         const colName = colDef ? colDef.name : `cột ${colId}`;
-        showToast(`Đã lưu "${colName}" thành công!`, 'success');
+        if (isBulkEdit) {
+          showToast(`⚡ Đã cập nhật hàng loạt cột "${colName}" cho ${targetIds.length} cơ sở được chọn!`, 'success');
+        } else {
+          showToast(`Đã lưu "${colName}" thành công!`, 'success');
+        }
       }
     }
   });
 }
 
 /**
- * XỬ LÝ CLICK CHUỘT PHẢI (CONTEXTMENU) TRÊN BẢNG LỊCH SỬ LỌC (TẤT CẢ CÁC TAB)
+ * XỬ LÝ CHỈNH SỬA TRỰC TIẾP TRÊN BẢNG LỊCH SỬ LỌC (KÍCH HOẠT DUY NHẤT BẰNG CHUỘT PHẢI)
  */
 function handleHistoryTableContextMenu(e) {
-  const td = e.target.closest('td');
+  const td = e.target ? e.target.closest('td') : null;
   if (!td) return;
   if (!td.classList.contains('editable-cell')) return;
   if (td.dataset.colId === undefined) return;
@@ -138,8 +175,8 @@ function handleHistoryTableContextMenu(e) {
   // CÁC CỘT BỊ CẤM CHỈNH SỬA TRÊN BẢNG LỊCH SỬ LỌC:
   // - Cột Maps Url (25)
   // - Cột Nguyên nhân (không có editable-cell)
-  // - Checkbox & Action
-  if (colId === 25 || td.classList.contains('history-col-maps') || td.classList.contains('history-col-reason')) return;
+  // - Checkbox, Action & STT
+  if (colId === 25 || td.classList.contains('history-col-maps') || td.classList.contains('history-col-reason') || td.classList.contains('history-col-stt')) return;
 
   const tr = td.closest('tr');
   if (!tr) return;
@@ -160,13 +197,18 @@ function handleHistoryTableContextMenu(e) {
   if (!entry || !entry.item) return;
 
   // Ngăn chặn menu chuột phải mặc định của trình duyệt
-  e.preventDefault();
-  e.stopPropagation();
+  if (e && typeof e.preventDefault === 'function') e.preventDefault();
+  if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
 
   const it = entry.item;
   const rawVal = (it.cells && it.cells[colId] !== undefined)
     ? it.cells[colId]
     : (colId === 0 ? it.hotelName : (colId === 1 ? it.email : (colId === 2 ? it.phone : (colId === 3 ? it.category : (colId === 24 ? it.address : ''))))) || '';
+
+  // Kiểm tra xem dòng đang sửa có nằm trong danh sách các dòng được chọn hàng loạt hay không
+  const isTargetSelected = (typeof historyBulkManager !== 'undefined' && historyBulkManager && historyBulkManager.isSelected(historyId));
+  const isBulkEdit = isTargetSelected && historyBulkManager.selectedIds.size > 1;
+  const targetIds = isBulkEdit ? Array.from(historyBulkManager.selectedIds) : [historyId];
 
   startInlineEdit({
     tableType: 'history',
@@ -177,32 +219,53 @@ function handleHistoryTableContextMenu(e) {
     item: it,
     initialVal: rawVal,
     onSave: (newVal) => {
-      // 1. Cập nhật dữ liệu thời gian thực trong it.cells
-      if (!it.cells) it.cells = new Array(26).fill('');
-      it.cells[colId] = newVal;
-
-      // 2. Đồng bộ các thuộc tính phái sinh
-      if (colId === 0) it.hotelName = newVal;
-      if (colId === 1) it.email = newVal;
-      if (colId === 2) it.phone = newVal;
-      if (colId === 3) it.category = newVal;
-      if (colId === 24) it.address = newVal;
-
-      // 3. Nếu dòng này thuộc hotelDataset (như các dòng bị ẩn bảng), đồng bộ luôn
-      if (typeof hotelDataset !== 'undefined' && Array.isArray(hotelDataset)) {
-        const foundMain = hotelDataset.find(r => r === it || (it.id && r.id === it.id) || (it.originalStt && r.originalStt === it.originalStt));
-        if (foundMain && foundMain !== it) {
-          if (!foundMain.cells) foundMain.cells = new Array(26).fill('');
-          foundMain.cells[colId] = newVal;
-          if (colId === 0) foundMain.hotelName = newVal;
-          if (colId === 1) foundMain.email = newVal;
-          if (colId === 2) foundMain.phone = newVal;
-          if (colId === 3) foundMain.category = newVal;
-          if (colId === 24) foundMain.address = newVal;
-        }
+      // Chuẩn hóa thụ động nếu là cột SĐT
+      if (colId === 2 && typeof formatPhoneNumber === 'function') {
+        newVal = formatPhoneNumber(newVal);
       }
 
-      // 4. Re-render bảng lịch sử lọc và bảo toàn vị trí scroll
+      // 1. Cập nhật dữ liệu thời gian thực cho tất cả các mục tiêu được chọn
+      targetIds.forEach(tId => {
+        let tEntry = null;
+        if (typeof currentHistoryFilteredItems !== 'undefined' && Array.isArray(currentHistoryFilteredItems)) {
+          tEntry = currentHistoryFilteredItems.find(e => String(e.id) === String(tId));
+        }
+        if (!tEntry && typeof filterHistoryList !== 'undefined' && Array.isArray(filterHistoryList)) {
+          tEntry = filterHistoryList.find(e => String(e.id) === String(tId));
+        }
+        if (!tEntry && typeof getTableFilteredOutItems === 'function') {
+          tEntry = getTableFilteredOutItems().find(e => String(e.id) === String(tId));
+        }
+
+        if (tEntry && tEntry.item) {
+          const itemObj = tEntry.item;
+          if (!itemObj.cells) itemObj.cells = new Array(26).fill('');
+          itemObj.cells[colId] = newVal;
+
+          // Đồng bộ các thuộc tính phái sinh
+          if (colId === 0) itemObj.hotelName = newVal;
+          if (colId === 1) itemObj.email = newVal;
+          if (colId === 2) itemObj.phone = newVal;
+          if (colId === 3) itemObj.category = newVal;
+          if (colId === 24) itemObj.address = newVal;
+
+          // Nếu dòng này thuộc hotelDataset (như các dòng bị ẩn bảng), đồng bộ luôn
+          if (typeof hotelDataset !== 'undefined' && Array.isArray(hotelDataset)) {
+            const foundMain = hotelDataset.find(r => r === itemObj || (itemObj.id && r.id === itemObj.id) || (itemObj.originalStt && r.originalStt === itemObj.originalStt));
+            if (foundMain) {
+              if (!foundMain.cells) foundMain.cells = new Array(26).fill('');
+              foundMain.cells[colId] = newVal;
+              if (colId === 0) foundMain.hotelName = newVal;
+              if (colId === 1) foundMain.email = newVal;
+              if (colId === 2) foundMain.phone = newVal;
+              if (colId === 3) foundMain.category = newVal;
+              if (colId === 24) foundMain.address = newVal;
+            }
+          }
+        }
+      });
+
+      // 2. Re-render bảng lịch sử lọc và bảo toàn vị trí scroll
       const container = document.querySelector('.history-table-container');
       const scrollTop = container ? container.scrollTop : 0;
       const scrollLeft = container ? container.scrollLeft : 0;
@@ -214,15 +277,24 @@ function handleHistoryTableContextMenu(e) {
         container.scrollLeft = scrollLeft;
       }
 
-      // Hiệu ứng nhấp nháy xanh xác nhận đã lưu
-      const newTr = document.querySelector(`#historyTableBody tr[data-history-id="${historyId}"]`);
-      if (newTr) {
-        const newTd = newTr.querySelector(`td[data-col-id="${colId}"]`);
-        if (newTd) newTd.classList.add('cell-just-edited');
-      }
+      // 3. Hiệu ứng nhấp nháy xanh xác nhận đã lưu cho tất cả các ô mục tiêu
+      targetIds.forEach(tId => {
+        const newTr = document.querySelector(`#historyTableBody tr[data-history-id="${tId}"]`);
+        if (newTr) {
+          const newTd = newTr.querySelector(`td[data-col-id="${colId}"]`);
+          if (newTd) newTd.classList.add('cell-just-edited');
+        }
+      });
 
+      // 4. Thông báo Toast
       if (typeof showToast === 'function') {
-        showToast('Đã lưu chỉnh sửa trong Lịch sử lọc!', 'success');
+        const colDef = (typeof SCHEMA_26 !== 'undefined') ? SCHEMA_26[colId] : null;
+        const colName = colDef ? colDef.name : `cột ${colId}`;
+        if (isBulkEdit) {
+          showToast(`⚡ Đã cập nhật hàng loạt cột "${colName}" cho ${targetIds.length} cơ sở được chọn trong Lịch sử lọc!`, 'success');
+        } else {
+          showToast('Đã lưu chỉnh sửa trong Lịch sử lọc!', 'success');
+        }
       }
     }
   });
@@ -308,7 +380,10 @@ function startInlineEdit(options) {
 }
 
 /**
- * KHỞI TẠO VÀ LẮNG NGHE SỰ KIỆN CLICK CHUỘT PHẢI TRÊN TẤT CẢ CÁC BẢNG
+ * KHỞI TẠO VÀ LẮNG NGHE SỰ KIỆN CHỈNH SỬA TRỰC TIẾP TRÊN TẤT CẢ CÁC BẢNG
+ * Chỉ sử dụng Nhấp chuột phải (contextmenu).
+ * Nhấp chuột trái để chọn dòng (do bulk-select.js xử lý).
+ * Nhấp đôi hoàn toàn không kích hoạt hành động nào.
  */
 function initInlineEditing() {
   const dataTable = document.getElementById('dataTable');
@@ -324,9 +399,13 @@ function initInlineEditing() {
   }
 }
 
-// Giữ alias tương thích ngược
-window.handleMainTableDblClick = handleMainTableContextMenu;
-window.handleHistoryTableDblClick = handleHistoryTableContextMenu;
+// Khai báo bí danh (aliases) tương thích ngược cho các module khác
+window.handleMainTableContextMenu = handleMainTableContextMenu;
+window.handleHistoryTableContextMenu = handleHistoryTableContextMenu;
+window.handleMainTableClick = () => {}; // Vô hiệu hóa kích hoạt sửa bằng chuột trái
+window.handleHistoryTableClick = () => {}; // Vô hiệu hóa kích hoạt sửa bằng chuột trái
+window.handleMainTableDblClick = () => {}; // Vô hiệu hóa nhấp đôi
+window.handleHistoryTableDblClick = () => {}; // Vô hiệu hóa nhấp đôi
 
 // Tự động khởi tạo khi DOM sẵn sàng
 if (typeof document !== 'undefined') {

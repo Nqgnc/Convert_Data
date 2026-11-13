@@ -174,6 +174,14 @@ function updateGeneralStats() {
   const aiReadCount = hotelDataset.filter(i => (i.cells[13] || i.cells[21])).length;
   document.getElementById('countAiRead').textContent = aiReadCount;
 
+  const countSelectedElem = document.getElementById('countSelected');
+  if (countSelectedElem) {
+    const selCount = (typeof mainTableBulkManager !== 'undefined' && mainTableBulkManager)
+      ? mainTableBulkManager.selectedIds.size
+      : 0;
+    countSelectedElem.textContent = selCount.toLocaleString();
+  }
+
   document.getElementById('statsGrid').style.display = total > 0 ? 'grid' : 'none';
   document.getElementById('filterBar').style.display = total > 0 ? 'flex' : 'none';
 }
@@ -196,7 +204,10 @@ function renderTable() {
     emptyState.style.display = 'flex';
     table.style.display = 'none';
     paginationBar.style.display = 'none';
-    emptyState.querySelector('div:nth-child(2)').textContent = 'Không tìm thấy khách sạn nào khớp với bộ lọc.';
+    const emptyMsg = (currentFilter === 'selected')
+      ? 'Chưa có cơ sở nào được tích chọn. Vui lòng tích chọn ít nhất 1 cơ sở để xem.'
+      : 'Không tìm thấy khách sạn nào khớp với bộ lọc.';
+    emptyState.querySelector('div:nth-child(2)').textContent = emptyMsg;
     return;
   }
 
@@ -674,9 +685,11 @@ function executeDeleteSingleRow() {
     const historyReason = isShielded
       ? `Xóa chủ động (Có khiên 🛡️: ${isPassive ? 'Thụ động' : 'Từ khóa'})`
       : 'Xóa chủ động';
+    const clonedItem = JSON.parse(JSON.stringify(targetItem));
+    if (clonedItem._historyStt) delete clonedItem._historyStt;
     filterHistoryList.push({
       id: 'hist_' + Date.now() + '_' + Math.random().toString(36).substr(2, 7),
-      item: JSON.parse(JSON.stringify(targetItem)),
+      item: clonedItem,
       sourceType: 'table',
       reason: historyReason,
       timestamp: new Date().toLocaleTimeString('vi-VN')
@@ -732,9 +745,11 @@ function bulkDeleteMainTableRows(selectedIds) {
         ? `Xóa chủ động hàng loạt (Có khiên 🛡️: ${isPassive ? 'Thụ động' : 'Từ khóa'})`
         : 'Xóa chủ động hàng loạt';
 
+      const clonedItem = JSON.parse(JSON.stringify(targetItem));
+      if (clonedItem._historyStt) delete clonedItem._historyStt;
       filterHistoryList.push({
         id: 'hist_' + Date.now() + '_' + Math.random().toString(36).substr(2, 7),
-        item: JSON.parse(JSON.stringify(targetItem)),
+        item: clonedItem,
         sourceType: 'table',
         reason: historyReason,
         timestamp: timestamp
@@ -768,6 +783,7 @@ function clearCurrentData() {
     hotelDataset = [];
     displayedDataset = [];
     filterHistoryList = [];
+    if (typeof resetHistoryTabSttCounters === 'function') resetHistoryTabSttCounters();
     currentPage = 1;
     originalDatasetSnapshot = null;
     dupCheckPerformed = false;
