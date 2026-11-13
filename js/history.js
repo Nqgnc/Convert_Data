@@ -1132,7 +1132,7 @@ function initHistoryColumnResize() {
 }
 
 // ========================================================
-// 3.9. SẮP XẾP VÀ ĐÁNH SỐ NHÓM CÁC DỮ LIỆU TRÙNG CẠNH NHAU (NHÓM 1, NHÓM 2, ...)
+// 3.9. SẮP XẾP VÀ ĐÁNH SỐ NHÓM CÁC DỮ LIỆU TRÙNG CẠNH NHAU (CHỈ ĐẶT NHÓM KHI CÓ TỪ 2 DỮ LIỆU TRỞ LÊN)
 // ========================================================
 function groupDuplicateHistoryEntries(list) {
   if (!list || list.length === 0) return list || [];
@@ -1141,6 +1141,10 @@ function groupDuplicateHistoryEntries(list) {
   const otherItems = [];
 
   list.forEach(entry => {
+    // Reset cờ nhóm cũ
+    entry._dupGroupNum = null;
+    entry._dupGroupKey = null;
+
     const it = entry.item || {};
     const cells = it.cells || [];
     let key = entry.dupGroupKey || it.dupGroupKey || '';
@@ -1165,28 +1169,48 @@ function groupDuplicateHistoryEntries(list) {
   });
 
   const grouped = [];
+  const singleItems = [];
   let groupCounter = 1;
 
   groupOrder.forEach(k => {
     const members = groupMap.get(k);
-    members.sort((a, b) => {
-      const sttA = (a.item && a.item.originalStt) || 0;
-      const sttB = (b.item && b.item.originalStt) || 0;
-      return sttA - sttB;
-    });
-    members.forEach(member => {
-      member._dupGroupNum = groupCounter;
-      member._dupGroupKey = k;
-    });
-    groupCounter++;
-    grouped.push(...members);
+    if (members.length >= 2) {
+      // Chỉ gom nhóm và hiển thị nhóm khi số lượng của nhóm lớn hơn hoặc bằng 2
+      members.sort((a, b) => {
+        const sttA = (a.item && a.item.originalStt) || 0;
+        const sttB = (b.item && b.item.originalStt) || 0;
+        return sttA - sttB;
+      });
+      members.forEach(member => {
+        member._dupGroupNum = groupCounter;
+        member._dupGroupKey = k;
+      });
+      groupCounter++;
+      grouped.push(...members);
+    } else {
+      // Dữ liệu trùng trong lịch sử lọc chỉ có 1 dữ liệu: không cần đặt nhóm
+      members.forEach(member => {
+        member._dupGroupNum = null;
+        member._dupGroupKey = k;
+      });
+      singleItems.push(...members);
+    }
   });
 
+  // Các mục không có key rõ ràng cũng không đặt nhóm
   otherItems.forEach(entry => {
-    entry._dupGroupNum = groupCounter++;
-    grouped.push(entry);
+    entry._dupGroupNum = null;
+    singleItems.push(entry);
   });
 
+  // Sắp xếp các mục đơn lẻ theo STT gốc để hiển thị ngăn nắp
+  singleItems.sort((a, b) => {
+    const sttA = (a.item && a.item.originalStt) || 0;
+    const sttB = (b.item && b.item.originalStt) || 0;
+    return sttA - sttB;
+  });
+
+  grouped.push(...singleItems);
   return grouped;
 }
 
