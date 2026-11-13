@@ -1152,7 +1152,7 @@ function groupDuplicateHistoryEntries(list) {
       const phone = String(cells[2] || it.phone || '').replace(/[^\d]/g, '');
       const email = String(cells[1] || it.email || '').trim().toLowerCase();
       const name = String(cells[0] || it.hotelName || '').trim().toLowerCase();
-      if (phone && phone.length >= 8) key = 'phone:' + phone;
+      if (phone && phone.length >= 4) key = 'phone:' + phone;
       else if (email && email.includes('@')) key = 'email:' + email;
       else if (name) key = 'name:' + name;
     }
