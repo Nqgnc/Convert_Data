@@ -453,7 +453,7 @@ function itemHasQuote(item) {
   return checkFn(mailVal) || checkFn(zaloVal);
 }
 
-// LẤY ĐỊA CHỈ ĐÃ ĐƯỢC CHUẨN HÓA ĐỂ SO SÁNH PHÂN NHÁNH CHI NHÁNH
+// LẤY ĐỊA CHỈ NGUYÊN BẢN ĐỂ ĐO ĐỘ TƯƠNG ĐỒNG VÀ PHÂN NHÁNH CHI NHÁNH
 function getNormalizedAddress(item) {
   if (!item) return '';
   const cells = item.cells || [];
@@ -472,10 +472,94 @@ function getNormalizedAddress(item) {
   if (!raw || raw === '-' || raw === '—' || raw === '–' || raw === '(trống)' || raw.toLowerCase() === 'null' || raw.toLowerCase() === 'undefined') {
     return '';
   }
-  return raw.toLowerCase().replace(/\s+/g, ' ').trim();
+  return raw.replace(/\s+/g, ' ').trim();
 }
 
-// TÍNH TOÁN DANH SÁCH DÒNG BỊ XÓA THEO QUY TẮC XÓA THÔNG MINH (PHÂN NHÁNH THEO ĐỊA CHỈ & BÁO GIÁ)
+// CHUẨN HÓA ĐỊA CHỈ ĐỂ ĐO ĐỘ TƯƠNG ĐỒNG (BỎ DẤU, CHUẨN HÓA VIẾT TẮT, XÓA DẤU CÂU)
+function normalizeAddressForMatching(str) {
+  if (!str) return '';
+  const stripTones = (typeof removeVietnameseTones === 'function')
+    ? removeVietnameseTones
+    : (s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[đĐ]/g, 'd').toLowerCase().trim());
+  let s = stripTones(str);
+
+  // Chuẩn hóa các viết tắt & định dạng thường gặp
+  s = s.replace(/\bvietnam\b/g, 'viet nam');
+  s = s.replace(/\b(tp\.?\s*hcm|tphcm|tp\s*ho\s*chi\s*minh)\b/g, 'ho chi minh');
+  s = s.replace(/\b(tp\.?\s*hn|tphn)\b/g, 'ha noi');
+  s = s.replace(/\bq\.?\s*(\d+)\b/g, (m, g1) => 'quan ' + g1);
+  s = s.replace(/\bp\.?\s*(\d+)\b/g, (m, g1) => 'phuong ' + g1);
+  s = s.replace(/\bng\.\s*/g, 'ngo ');
+  s = s.replace(/\bstr\b|\bstreet\b/g, '');
+
+  // Xóa dấu câu, ký tự đặc biệt
+  s = s.replace(/[,\.\-\_\/\(\)\:\#]/g, ' ');
+  return s.replace(/\s+/g, ' ').trim();
+}
+
+// TÍNH ĐỘ TƯƠNG ĐỒNG GIỮA 2 ĐỊA CHỈ (KẾT HỢP TOKEN DICE, CHARACTER BIGRAM DICE VÀ SUBSTRING OVERLAP)
+function getAddressSimilarity(addr1, addr2) {
+  const s1 = normalizeAddressForMatching(addr1);
+  const s2 = normalizeAddressForMatching(addr2);
+
+  if (!s1 || !s2) return 0;
+  if (s1 === s2) return 1.0;
+
+  const t1 = s1.split(' ').filter(Boolean);
+  const t2 = s2.split(' ').filter(Boolean);
+
+  const set1 = new Set(t1);
+  const set2 = new Set(t2);
+
+  let commonTokens = 0;
+  set1.forEach(t => {
+    if (set2.has(t)) commonTokens++;
+  });
+
+  // 1. Token-level Dice
+  const tokenDice = (2.0 * commonTokens) / (set1.size + set2.size);
+
+  // 2. Token Overlap (xét địa chỉ con/tên tòa nhà kèm theo)
+  const minTokens = Math.min(set1.size, set2.size);
+  const maxTokens = Math.max(set1.size, set2.size);
+  const overlap = minTokens > 0 ? (commonTokens / minTokens) : 0;
+
+  // 3. Character Bigram Dice (đo tương đồng chuỗi ký tự)
+  const getBigrams = str => {
+    const bg = new Map();
+    for (let i = 0; i < str.length - 1; i++) {
+      const pair = str.substr(i, 2);
+      bg.set(pair, (bg.get(pair) || 0) + 1);
+    }
+    return bg;
+  };
+  const bg1 = getBigrams(s1);
+  const bg2 = getBigrams(s2);
+  let commonBg = 0;
+  bg1.forEach((cnt, pair) => {
+    if (bg2.has(pair)) commonBg += Math.min(cnt, bg2.get(pair));
+  });
+  const charDice = (2.0 * commonBg) / ((s1.length - 1) + (s2.length - 1));
+
+  let containmentScore = 0;
+  if (overlap >= 0.85 && (minTokens / maxTokens) >= 0.6) {
+    containmentScore = overlap * (0.4 + 0.6 * (minTokens / maxTokens));
+  }
+
+  const finalScore = Math.max(tokenDice, charDice, containmentScore);
+  return Math.min(1.0, finalScore);
+}
+
+// KIỂM TRA 2 ĐỊA CHỈ CÓ ĐỘ TƯƠNG ĐỒNG TỪ 80% TRỞ LÊN KHÔNG
+function areAddressesSimilar(addr1, addr2, threshold = 0.80) {
+  const norm1 = normalizeAddressForMatching(addr1);
+  const norm2 = normalizeAddressForMatching(addr2);
+  if (!norm1 || !norm2) return false;
+  if (norm1 === norm2) return true;
+  return getAddressSimilarity(addr1, addr2) >= threshold;
+}
+
+// TÍNH TOÁN DANH SÁCH DÒNG BỊ XÓA THEO QUY TẮC XÓA THÔNG MINH (PHÂN NHÁNH THEO ĐỊA CHỈ TƯƠNG ĐỒNG >= 80% & BÁO GIÁ)
 function calculateSmartDeleteItems(targetItems, checkName, checkPhone, checkEmail) {
   if (!targetItems || targetItems.length === 0) return [];
   const groupMap = new Map();
@@ -520,52 +604,60 @@ function calculateSmartDeleteItems(targetItems, checkName, checkPhone, checkEmai
     members.sort((a, b) => a.originalStt - b.originalStt);
 
     const keptMembers = [];
-    const addressMap = new Map();
+    const clusters = [];
     const noAddressMembers = [];
 
     members.forEach(m => {
-      const normAddr = getNormalizedAddress(m.item);
+      const rawAddr = getNormalizedAddress(m.item);
       const hasQuote = itemHasQuote(m.item);
       m._hasQuote = hasQuote;
-      m._normAddr = normAddr;
+      m._rawAddr = rawAddr;
 
-      if (normAddr) {
-        if (!addressMap.has(normAddr)) {
-          addressMap.set(normAddr, []);
+      if (rawAddr) {
+        // Tìm xem m có tương đồng >= 80% với bất kỳ thành viên nào trong các cụm đã tạo
+        let matchedCluster = null;
+        for (const cl of clusters) {
+          if (cl.members.some(cm => areAddressesSimilar(rawAddr, cm._rawAddr, 0.80))) {
+            matchedCluster = cl;
+            break;
+          }
         }
-        addressMap.get(normAddr).push(m);
+        if (matchedCluster) {
+          matchedCluster.members.push(m);
+        } else {
+          clusters.push({ members: [m] });
+        }
       } else {
         noAddressMembers.push(m);
       }
     });
 
-    // 1. Phân nhánh theo địa chỉ (các địa chỉ khác nhau là các chi nhánh khác nhau)
-    addressMap.forEach((addrMembers) => {
-      if (addrMembers.length === 1) {
-        // Chi nhánh riêng biệt có địa chỉ khác -> GIỮ LẠI
-        keptMembers.push(addrMembers[0]);
+    // 1. Phân nhánh theo độ tương đồng địa chỉ (các cụm có độ tương đồng < 80% là các chi nhánh khác nhau)
+    clusters.forEach(cl => {
+      if (cl.members.length === 1) {
+        // Chi nhánh riêng biệt có địa chỉ khác biệt (< 80%) -> GIỮ LẠI
+        keptMembers.push(cl.members[0]);
       } else {
-        // Trùng cả địa chỉ:
+        // Trùng địa chỉ (độ tương đồng giống nhau >= 80%):
         // - Ưu tiên giữ lại cơ sở có báo giá.
-        // - Cơ sở không có báo giá sẽ bị loại bỏ.
-        // - Nếu cả 2 đều có báo giá (hoặc đều không có): giữ lại 1 cơ sở (đầu tiên theo STT), xóa các cơ sở còn lại.
-        const withQuote = addrMembers.filter(m => m._hasQuote);
+        // - Nếu cùng có báo giá (hoặc cùng không có): giữ lại 1 cơ sở (đầu tiên theo STT), xóa các cơ sở còn lại.
+        const withQuote = cl.members.filter(m => m._hasQuote);
         let winner;
         if (withQuote.length > 0) {
           winner = withQuote[0];
         } else {
-          winner = addrMembers[0];
+          winner = cl.members[0];
         }
         keptMembers.push(winner);
 
         // Xóa các cơ sở trùng địa chỉ còn lại
-        addrMembers.forEach(m => {
+        cl.members.forEach(m => {
           if (m !== winner) {
             allItemsToDelete.push({
               item: m.item,
               groupKey: group.key,
               originalStt: m.originalStt,
-              reason: `Trùng ${group.criteriaText} & địa chỉ`
+              reason: `Trùng ${group.criteriaText} & địa chỉ (giống ≥ 80%)`
             });
           }
         });
@@ -613,7 +705,7 @@ function updateDupDeleteDropdownUI() {
     if (allDisabled) {
       optSmart.classList.remove('disabled');
       optSmart.removeAttribute('disabled');
-      optSmart.title = 'Xóa thông minh: Ưu tiên cơ sở có Báo giá/Hợp đồng gần cơ sở gốc nhất làm gốc mới';
+      optSmart.title = 'Xóa thông minh: Phân nhánh theo địa chỉ (giống ≥ 80%), giữ chi nhánh khác biệt, ưu tiên cơ sở có Báo giá/Hợp đồng';
     } else {
       optSmart.classList.add('disabled');
       optSmart.setAttribute('disabled', 'true');
@@ -708,10 +800,10 @@ async function openDupDeleteModal(mode = 'normal') {
     if (iconElem) iconElem.textContent = '⚡';
     if (titleElem) titleElem.textContent = 'Xóa Thông Minh Dữ Liệu Trùng Lặp';
     if (descElem) {
-      descElem.innerHTML = `Quy tắc xóa thông minh (phân nhánh theo địa chỉ):
+      descElem.innerHTML = `Quy tắc xóa thông minh (phân nhánh theo địa chỉ tương đồng ≥ 80%):
       <ul style="margin: 6px 0 0 18px; padding: 0; line-height: 1.5;">
-        <li>Các cơ sở có <strong>địa chỉ khác nhau</strong> được xem là <strong>các chi nhánh khác nhau</strong> và <strong>được giữ lại</strong>.</li>
-        <li>Với các cơ sở <strong>trùng cả địa chỉ</strong>: ưu tiên giữ lại cơ sở có Báo giá/Hợp đồng, loại bỏ các cơ sở trùng còn lại.</li>
+        <li>Cơ sở có <strong>địa chỉ giống nhau từ 80% trở lên</strong> được xem là <strong>cùng một cơ sở</strong> (trùng địa chỉ): ưu tiên giữ lại cơ sở có Báo giá/Hợp đồng, loại bỏ các cơ sở trùng còn lại.</li>
+        <li>Các cơ sở có <strong>địa chỉ khác biệt (&lt; 80%)</strong> được xem là <strong>các chi nhánh khác nhau</strong> và <strong>được giữ lại</strong>.</li>
         <li>Cơ sở <strong>không có địa chỉ</strong>: nếu có Báo giá/Hợp đồng sẽ được <strong>giữ lại</strong>; nếu không có Báo giá/Hợp đồng sẽ bị <strong>loại bỏ</strong>.</li>
       </ul>`;
     }
@@ -719,7 +811,7 @@ async function openDupDeleteModal(mode = 'normal') {
       shieldAlertElem.style.background = '#fef3c7';
       shieldAlertElem.style.borderColor = '#f59e0b';
       shieldAlertElem.style.color = '#92400e';
-      shieldAlertElem.innerHTML = `⚡ <strong>Chế độ Xóa thông minh đã sẵn sàng:</strong> Tất cả khiên bảo vệ thụ động đã được tắt. Thuật toán phân nhánh theo địa chỉ và tối ưu Báo giá/Hợp đồng được kích hoạt!`;
+      shieldAlertElem.innerHTML = `⚡ <strong>Chế độ Xóa thông minh đã sẵn sàng:</strong> Tất cả khiên bảo vệ thụ động đã được tắt. Thuật toán phân nhánh theo địa chỉ (tương đồng ≥ 80%) và tối ưu Báo giá/Hợp đồng được kích hoạt!`;
     }
   } else {
     if (iconElem) iconElem.textContent = '🗑️';
