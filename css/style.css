@@ -2365,14 +2365,12 @@ tbody tr.is-duplicate td.col-hotel-name {
 
 /* MODAL XÁC NHẬN - LUÔN NỔI LÊN TRÊN CÙNG (ĐÈ LÊN TẤT CẢ CÁC MODAL KHÁC KỂ CẢ LỊCH SỬ LỌC) */
 #bulkDeleteConfirmModal,
-#confirmDeleteRowModal,
-#advDupDeleteModal {
+#confirmDeleteRowModal {
   z-index: 2500 !important;
 }
 
 #bulkDeleteConfirmModal .modal-dialog,
-#confirmDeleteRowModal .modal-dialog,
-#advDupDeleteModal .modal-dialog {
+#confirmDeleteRowModal .modal-dialog {
   z-index: 2501 !important;
   box-shadow: 0 25px 60px -15px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(0, 0, 0, 0.15) !important;
 }
@@ -3065,32 +3063,6 @@ textarea.form-control {
 [data-theme="dark"] .history-table-container.table-sticky tbody tr.is-row-selected td.history-col-stt,
 [data-theme="dark"] .history-table-container.table-sticky tbody tr.is-row-selected td.history-col-name {
   background-color: #1e3a5f !important;
-}
-
-/* 6. Theme xanh lá cho popup mở từ Lọc Nâng Cao (.history-theme-adv) */
-.history-theme-adv .history-table-container.table-sticky thead th.history-col-name,
-.history-theme-adv .history-table-container.table-sticky tbody td.history-col-name {
-  border-right-color: #10b981 !important;
-}
-.history-theme-adv .history-table-container.table-sticky tbody tr:hover td.history-col-checkbox,
-.history-theme-adv .history-table-container.table-sticky tbody tr:hover td.history-col-stt,
-.history-theme-adv .history-table-container.table-sticky tbody tr:hover td.history-col-name {
-  background-color: #ecfdf5 !important;
-}
-[data-theme="dark"] .history-theme-adv .history-table-container.table-sticky tbody tr:hover td.history-col-checkbox,
-[data-theme="dark"] .history-theme-adv .history-table-container.table-sticky tbody tr:hover td.history-col-stt,
-[data-theme="dark"] .history-theme-adv .history-table-container.table-sticky tbody tr:hover td.history-col-name {
-  background-color: #0f2d22 !important;
-}
-.history-theme-adv .history-table-container.table-sticky tbody tr.is-row-selected td.history-col-checkbox,
-.history-theme-adv .history-table-container.table-sticky tbody tr.is-row-selected td.history-col-stt,
-.history-theme-adv .history-table-container.table-sticky tbody tr.is-row-selected td.history-col-name {
-  background-color: #d1fae5 !important;
-}
-[data-theme="dark"] .history-theme-adv .history-table-container.table-sticky tbody tr.is-row-selected td.history-col-checkbox,
-[data-theme="dark"] .history-theme-adv .history-table-container.table-sticky tbody tr.is-row-selected td.history-col-stt,
-[data-theme="dark"] .history-theme-adv .history-table-container.table-sticky tbody tr.is-row-selected td.history-col-name {
-  background-color: #064e3b !important;
 }
 
 /* 7. CHỐNG XUYÊN THẤU VÀ NỔI ĐÈ: Các ô không ghim luôn nằm dưới cột ghim (z-index: 1 / hover z-index: 2) */
@@ -4062,163 +4034,6 @@ body.is-drag-selecting * {
 }
 
 /* ========================================================
-   GIAO DIỆN CHUYÊN BIỆT: TAB LỌC NÂNG CAO (EMERALD GREEN THEME)
-   ======================================================== */
-.nav-btn-advanced:hover {
-  border-color: #10b981 !important;
-  color: #10b981 !important;
-}
-
-.nav-btn-advanced.active {
-  background: linear-gradient(135deg, #10b981 0%, #059669 100%) !important;
-  color: #ffffff !important;
-  border-color: transparent !important;
-  box-shadow: 0 4px 14px rgba(16, 185, 129, 0.4) !important;
-}
-
-/* 1. DROPZONE VIỀN XANH LÁ */
-#advDropzone {
-  border: 2px dashed #10b981 !important;
-}
-#advDropzone:hover,
-#advDropzone.drag-over,
-#advDropzone.dragover {
-  border-color: #059669 !important;
-  background: rgba(16, 185, 129, 0.08) !important;
-}
-[data-theme="dark"] #advDropzone {
-  border-color: #059669 !important;
-}
-[data-theme="dark"] #advDropzone:hover,
-[data-theme="dark"] #advDropzone.drag-over,
-[data-theme="dark"] #advDropzone.dragover {
-  border-color: #10b981 !important;
-  background: rgba(16, 185, 129, 0.12) !important;
-}
-
-/* 2. CARD & BẢNG ĐIỀU KHIỂN */
-#tab-advanced .card {
-  border: 1px solid rgba(16, 185, 129, 0.45) !important;
-}
-[data-theme="dark"] #tab-advanced .card {
-  border-color: #065f46 !important;
-}
-#tab-advanced .card-header-title {
-  color: #10b981 !important;
-}
-
-/* 3. KHỐI QUẢN LÝ TRÙNG LẶP VIỀN XANH LÁ */
-#tab-advanced .dup-manager-box {
-  border: 1.5px solid rgba(16, 185, 129, 0.5) !important;
-  box-shadow: 0 4px 12px rgba(16, 185, 129, 0.08) !important;
-}
-[data-theme="dark"] #tab-advanced .dup-manager-box {
-  border-color: #065f46 !important;
-}
-#tab-advanced .dup-manager-title {
-  color: #10b981 !important;
-}
-#tab-advanced .dup-checkbox-card:hover {
-  border-color: #10b981 !important;
-}
-#tab-advanced .dup-checkbox-card.active {
-  border-color: #10b981 !important;
-  background: rgba(16, 185, 129, 0.08) !important;
-  box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.15) !important;
-}
-[data-theme="dark"] #tab-advanced .dup-checkbox-card.active {
-  background: rgba(16, 185, 129, 0.18) !important;
-  border-color: #10b981 !important;
-}
-#tab-advanced .dup-checkbox-card input[type="checkbox"] {
-  accent-color: #10b981 !important;
-}
-
-/* 4. TỆP BADGE & Ô TÌM KIẾM */
-#advCurrentFileBadge {
-  border-color: #10b981 !important;
-}
-#advCurrentFileBadge:hover {
-  border-color: #059669 !important;
-  box-shadow: 0 2px 6px rgba(16, 185, 129, 0.25) !important;
-}
-#advCurrentFileBadge .file-badge-label {
-  color: #10b981 !important;
-}
-[data-theme="dark"] #advCurrentFileBadge {
-  background: #062b1e !important;
-  border-color: #059669 !important;
-}
-[data-theme="dark"] #advCurrentFileBadge .file-badge-label {
-  color: #34d399 !important;
-}
-
-#advMainSearchWrapper:focus-within {
-  border-color: #10b981 !important;
-  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.18) !important;
-}
-
-/* 5. TABLE CARD WRAPPER & FILTER BAR */
-#advTableCardWrapper {
-  border-color: rgba(16, 185, 129, 0.35) !important;
-}
-[data-theme="dark"] #advTableCardWrapper {
-  border-color: #065f46 !important;
-}
-
-#advFilterBar {
-  border-color: rgba(16, 185, 129, 0.35) !important;
-}
-[data-theme="dark"] #advFilterBar {
-  border-color: #065f46 !important;
-}
-
-/* 6. NÚT BẤM & FILTER PILLS */
-#tab-advanced .btn-primary {
-  background: linear-gradient(135deg, #10b981 0%, #059669 100%) !important;
-  color: #ffffff !important;
-}
-#tab-advanced .btn-outline-blue {
-  border-color: #10b981 !important;
-  color: #10b981 !important;
-}
-#tab-advanced .btn-outline-blue:hover {
-  background: rgba(16, 185, 129, 0.1) !important;
-  border-color: #059669 !important;
-}
-#tab-advanced .filter-pill.active {
-  background: #10b981 !important;
-  color: #ffffff !important;
-  border-color: #10b981 !important;
-  box-shadow: 0 2px 8px rgba(16, 185, 129, 0.35) !important;
-}
-#tab-advanced .filter-pill:hover:not(.active) {
-  border-color: #10b981 !important;
-  color: #10b981 !important;
-}
-
-#tab-advanced .page-btn-nav:hover {
-  border-color: #10b981 !important;
-  color: #10b981 !important;
-}
-#tab-advanced .page-jump-input:focus {
-  border-color: #10b981 !important;
-  box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.2) !important;
-}
-#tab-advanced .filter-select:focus {
-  border-color: #10b981 !important;
-}
-#tab-advanced .btn-sort-priority {
-  background: linear-gradient(135deg, #10b981 0%, #059669 100%) !important;
-}
-
-.th-adv-protected {
-  background: rgba(16, 185, 129, 0.12) !important;
-  color: #10b981 !important;
-  border-bottom: 2px solid #10b981 !important;
-}
-
-/* ========================================================
    CỐ ĐỊNH CỘT CHỐNG XUYÊN THẤU VÀ CHỐNG TRÀN CHỮ (STICKY OPAQUE FIX)
    ======================================================== */
 
@@ -4337,56 +4152,6 @@ td.col-hotel-name {
   background-color: #1a273a !important;
 }
 
-/* KHI HOVER TRÊN DÒNG Ở TAB LỌC NÂNG CAO: NỀN XANH LÁ ĐẶC 100% (KHÔNG DÙNG RGBA MỜ) */
-#tab-advanced .table-sticky tbody tr:hover td.col-checkbox,
-#tab-advanced .table-sticky tbody tr:hover td.col-stt,
-#tab-advanced .table-sticky tbody tr:hover td.col-hotel-name {
-  background-color: #ecfdf5 !important;
-}
-[data-theme="dark"] #tab-advanced .table-sticky tbody tr:hover td.col-checkbox,
-[data-theme="dark"] #tab-advanced .table-sticky tbody tr:hover td.col-stt,
-[data-theme="dark"] #tab-advanced .table-sticky tbody tr:hover td.col-hotel-name {
-  background-color: #0f2d22 !important;
-}
-
-/* KHI DÒNG CÓ KHIÊN BẢO VỆ (TAB LỌC NÂNG CAO): CÁC Ô GHIM CÓ NỀN ĐẶC 100% */
-#tab-advanced tbody tr.is-adv-protected td.col-checkbox,
-#tab-advanced tbody tr.is-adv-protected td.col-hotel-name,
-#tab-advanced tbody tr.is-passive-protected td.col-checkbox,
-#tab-advanced tbody tr.is-passive-protected td.col-hotel-name {
-  background-color: #f4fbf7 !important;
-}
-[data-theme="dark"] #tab-advanced tbody tr.is-adv-protected td.col-checkbox,
-[data-theme="dark"] #tab-advanced tbody tr.is-adv-protected td.col-hotel-name,
-[data-theme="dark"] #tab-advanced tbody tr.is-passive-protected td.col-checkbox,
-[data-theme="dark"] #tab-advanced tbody tr.is-passive-protected td.col-hotel-name {
-  background-color: #0b1e17 !important;
-}
-
-/* RIÊNG Ô STT CỦA DÒNG CÓ KHIÊN: VIỀN XANH LÁ VÀ NỀN ĐẶC NHƯ TRANG CHỦ */
-#tab-advanced tbody tr.is-adv-protected td.col-stt,
-#tab-advanced tbody tr.is-passive-protected td.col-stt {
-  background-color: #ecfdf5 !important;
-  border-left: 3px solid #10b981 !important;
-}
-[data-theme="dark"] #tab-advanced tbody tr.is-adv-protected td.col-stt,
-[data-theme="dark"] #tab-advanced tbody tr.is-passive-protected td.col-stt {
-  background-color: #062b1e !important;
-  border-left: 3px solid #10b981 !important;
-}
-
-/* KHI DÒNG ĐƯỢC CHỌN (ROW SELECTED) */
-#tab-advanced .table-sticky tbody tr.is-row-selected td.col-checkbox,
-#tab-advanced .table-sticky tbody tr.is-row-selected td.col-stt,
-#tab-advanced .table-sticky tbody tr.is-row-selected td.col-hotel-name {
-  background-color: #d1fae5 !important;
-}
-[data-theme="dark"] #tab-advanced .table-sticky tbody tr.is-row-selected td.col-checkbox,
-[data-theme="dark"] #tab-advanced .table-sticky tbody tr.is-row-selected td.col-stt,
-[data-theme="dark"] #tab-advanced .table-sticky tbody tr.is-row-selected td.col-hotel-name {
-  background-color: #064e3b !important;
-}
-
 /* KHI HOVER TRÊN DÒNG TRONG POPUP LỊCH SỬ */
 .history-table-container.table-sticky tbody tr:hover td.history-col-checkbox,
 .history-table-container.table-sticky tbody tr:hover td.history-col-stt,
@@ -4397,16 +4162,6 @@ td.col-hotel-name {
 [data-theme="dark"] .history-table-container.table-sticky tbody tr:hover td.history-col-stt,
 [data-theme="dark"] .history-table-container.table-sticky tbody tr:hover td.history-col-name {
   background-color: #1a273a !important;
-}
-.history-theme-adv .history-table-container.table-sticky tbody tr:hover td.history-col-checkbox,
-.history-theme-adv .history-table-container.table-sticky tbody tr:hover td.history-col-stt,
-.history-theme-adv .history-table-container.table-sticky tbody tr:hover td.history-col-name {
-  background-color: #ecfdf5 !important;
-}
-[data-theme="dark"] .history-theme-adv .history-table-container.table-sticky tbody tr:hover td.history-col-checkbox,
-[data-theme="dark"] .history-theme-adv .history-table-container.table-sticky tbody tr:hover td.history-col-stt,
-[data-theme="dark"] .history-theme-adv .history-table-container.table-sticky tbody tr:hover td.history-col-name {
-  background-color: #0f2d22 !important;
 }
 
 /* KHI DÒNG ĐƯỢC CHỌN (ROW SELECTED) TRONG POPUP LỊCH SỬ */
@@ -4420,79 +4175,6 @@ td.col-hotel-name {
 [data-theme="dark"] .history-table-container.table-sticky tbody tr.is-row-selected td.history-col-name {
   background-color: #1e3a5f !important;
 }
-.history-theme-adv .history-table-container.table-sticky tbody tr.is-row-selected td.history-col-checkbox,
-.history-theme-adv .history-table-container.table-sticky tbody tr.is-row-selected td.history-col-stt,
-.history-theme-adv .history-table-container.table-sticky tbody tr.is-row-selected td.history-col-name {
-  background-color: #d1fae5 !important;
-}
-[data-theme="dark"] .history-theme-adv .history-table-container.table-sticky tbody tr.is-row-selected td.history-col-checkbox,
-[data-theme="dark"] .history-theme-adv .history-table-container.table-sticky tbody tr.is-row-selected td.history-col-stt,
-[data-theme="dark"] .history-theme-adv .history-table-container.table-sticky tbody tr.is-row-selected td.history-col-name {
-  background-color: #064e3b !important;
-}
 
-/* 3. HUY HIỆU KHIÊN BẢO VỆ TRONG Ô STT CHO TAB LỌC NÂNG CAO */
-#tab-advanced .badge-stt-shield {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 22px;
-  height: 22px;
-  background: #ecfdf5;
-  color: #10b981;
-  border: 1.5px solid #a7f3d0;
-  border-radius: 50%;
-  font-size: 0.8rem;
-  cursor: help;
-  box-shadow: 0 1px 3px rgba(16, 185, 129, 0.25);
-  transition: transform 0.15s ease, box-shadow 0.15s ease;
-  margin-bottom: 2px;
-}
-#tab-advanced .badge-stt-shield:hover {
-  transform: scale(1.25);
-  box-shadow: 0 2px 6px rgba(16, 185, 129, 0.45);
-}
-[data-theme="dark"] #tab-advanced .badge-stt-shield {
-  background: #062b1e !important;
-  border-color: #059669 !important;
-  color: #34d399 !important;
-  box-shadow: 0 1px 4px rgba(16, 185, 129, 0.3) !important;
-}
-
-/* ĐƯỜNG VIỀN NGĂN CÁCH GIỮA CỘT TÊN VÀ CÁC CỘT CUỘN TRONG LỌC NÂNG CAO */
-#tab-advanced .table-sticky td.col-hotel-name {
-  border-right: 2px solid #10b981 !important;
-}
-#tab-advanced .table-sticky thead th.col-hotel-name {
-  border-right: 2px solid #10b981 !important;
-}
-
-/* ĐỊNH DẠNG CON TRỎ CHUỘT VÀ TƯƠNG TÁC DÒNG */
-#advDataTable tbody tr {
-  cursor: pointer;
-}
-#advDataTable tbody tr td.col-action,
-#advDataTable tbody tr td.col-maps {
-  cursor: default;
-}
-
-/* THEME XANH LÁ CHO MODAL LỊCH SỬ LỌC (LỌC NÂNG CAO) */
-.history-modal-dialog.history-theme-adv .badge-history-count {
-  background: rgba(16, 185, 129, 0.2) !important;
-  color: #10b981 !important;
-  border: 1px solid #10b981 !important;
-}
-
-.history-modal-dialog.history-theme-adv .history-tab-btn:hover {
-  border-color: #10b981 !important;
-  color: #10b981 !important;
-}
-
-.history-modal-dialog.history-theme-adv .history-tab-btn.active {
-  background: #10b981 !important;
-  color: #ffffff !important;
-  border-color: #10b981 !important;
-  box-shadow: 0 2px 8px rgba(16, 185, 129, 0.35) !important;
-}
 
 

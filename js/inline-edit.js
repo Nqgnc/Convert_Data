@@ -257,9 +257,7 @@ function handleHistoryTableContextMenu(e) {
           }
         }
         if (!tEntry) {
-          const getHidden = (typeof currentHistoryTarget !== 'undefined' && currentHistoryTarget === 'adv')
-            ? (typeof getAdvTableFilteredOutItems === 'function' ? getAdvTableFilteredOutItems : null)
-            : (typeof getTableFilteredOutItems === 'function' ? getTableFilteredOutItems : null);
+          const getHidden = (typeof getTableFilteredOutItems === 'function' ? getTableFilteredOutItems : null);
           if (getHidden) {
             tEntry = getHidden().find(e => String(e.id) === String(tId));
           }
@@ -277,10 +275,8 @@ function handleHistoryTableContextMenu(e) {
           if (colId === 3) itemObj.category = newVal;
           if (colId === 24) itemObj.address = newVal;
 
-          // Nếu dòng này thuộc target dataset (như các dòng bị ẩn bảng), đồng bộ luôn
-          const targetDs = (typeof currentHistoryTarget !== 'undefined' && currentHistoryTarget === 'adv')
-            ? (typeof advHotelDataset !== 'undefined' ? advHotelDataset : [])
-            : (typeof hotelDataset !== 'undefined' ? hotelDataset : []);
+          // Nếu dòng này thuộc main dataset (như các dòng bị ẩn bảng), đồng bộ luôn
+          const targetDs = (typeof hotelDataset !== 'undefined' ? hotelDataset : []);
           if (Array.isArray(targetDs)) {
             const foundMain = targetDs.find(r => r === itemObj || (itemObj.id && r.id === itemObj.id) || (itemObj.originalStt && r.originalStt === itemObj.originalStt));
             if (foundMain) {
