@@ -1,6 +1,5 @@
 :root {
   --history-name-width: 260px;
-  --main-name-width: 250px;
   --bg-main: #f0f7ff;
   --bg-card: #ffffff;
   --bg-card-subtle: #f8fbff;
@@ -4482,13 +4481,13 @@ body.is-drag-selecting * {
    CỐ ĐỊNH CỘT CHỐNG XUYÊN THẤU VÀ CHỐNG TRÀN CHỮ (STICKY OPAQUE FIX)
    ======================================================== */
 
-/* 1. KHỐNG CHẾ ĐỘ RỘNG CỘT TÊN KHÁCH SẠN */
-#dataTable .col-hotel-name,
-#dataTable th.col-hotel-name,
-#dataTable td.col-hotel-name {
-  width: var(--main-name-width, 250px) !important;
-  min-width: var(--main-name-width, 250px) !important;
-  max-width: var(--main-name-width, 250px) !important;
+/* 1. KHỐNG CHẾ ĐỘ RỘNG CỘT TÊN KHÁCH SẠN (250px) - TUYỆT ĐỐI KHÔNG TRÀN CHỮ RA NGOÀI */
+.col-hotel-name,
+th.col-hotel-name,
+td.col-hotel-name {
+  width: 250px !important;
+  min-width: 250px !important;
+  max-width: 250px !important;
   box-sizing: border-box !important;
   overflow: hidden !important;
   text-overflow: ellipsis !important;
@@ -4710,8 +4709,8 @@ body.is-drag-selecting * {
 /* ========================================================
    THANH KÉO TÙY CHỈNH ĐỘ RỘNG CỘT TÊN KHÁCH SẠN (COLUMN RESIZER)
    ======================================================== */
-th.resizable-col {
-  position: relative !important;
+.history-table th.history-col-name {
+  position: relative;
 }
 
 .col-resize-handle {
