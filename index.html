@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
   <script src="xlsx.full.min.js"></script>
-  <link rel="stylesheet" href="css/style.css?v=20261113_quote">
+  <link rel="stylesheet" href="css/style.css?v=20261113_fixed_cols">
 </head>
 <body>
 
@@ -981,6 +981,19 @@
       <div class="modal-body history-modal-body">
         <div class="history-table-container table-sticky" id="historyTableContainer">
           <table class="history-table" id="historyTable">
+            <colgroup>
+              <col class="history-col-checkbox" style="width: 44px;">
+              <col class="history-col-stt" style="width: 60px;">
+              <col class="history-col-name" style="width: 250px;">
+              <col class="history-col-email" style="width: 200px;">
+              <col class="history-col-phone" style="width: 130px;">
+              <col class="history-col-category" style="width: 160px;">
+              <col class="history-col-address" style="width: 280px;">
+              <col class="history-col-maps" style="width: 120px;">
+              <col class="history-col-quote" style="width: 150px;">
+              <col class="history-col-reason" style="width: 200px;">
+              <col class="history-col-action" style="width: 180px;">
+            </colgroup>
             <thead>
               <tr>
                 <th class="history-col-checkbox col-checkbox" id="historyThCheckbox" style="width: 44px; min-width: 44px; max-width: 44px; text-align: center;">
@@ -993,14 +1006,14 @@
                     <span id="historyPinIcon" onclick="toggleHistoryStickyMode()" title="Bật/Tắt cố định cột Tên" style="cursor: pointer; font-size: 0.85rem; user-select: none;" role="button">📌</span>
                   </div>
                 </th>
-                <th style="min-width: 190px;">email</th>
-                <th style="min-width: 130px;">Phone</th>
-                <th style="min-width: 150px;">CategoryName</th>
-                <th style="min-width: 240px;">Address</th>
-                <th style="min-width: 120px; text-align: center;">Maps Url</th>
-                <th style="min-width: 150px; text-align: center;">Nhận HĐ báo giá</th>
-                <th style="min-width: 170px;">Nguyên nhân</th>
-                <th style="min-width: 190px; text-align: center;">Action</th>
+                <th class="history-col-email" id="historyThEmail" style="width: 200px; min-width: 200px; max-width: 200px;">email</th>
+                <th class="history-col-phone" id="historyThPhone" style="width: 130px; min-width: 130px; max-width: 130px;">Phone</th>
+                <th class="history-col-category" id="historyThCategory" style="width: 160px; min-width: 160px; max-width: 160px;">CategoryName</th>
+                <th class="history-col-address" id="historyThAddress" style="width: 280px; min-width: 280px; max-width: 280px;">Address</th>
+                <th class="history-col-maps" id="historyThMaps" style="width: 120px; min-width: 120px; max-width: 120px; text-align: center;">Maps Url</th>
+                <th class="history-col-quote" id="historyThQuote" style="width: 150px; min-width: 150px; max-width: 150px; text-align: center;">Nhận HĐ báo giá</th>
+                <th class="history-col-reason" id="historyThReason" style="width: 200px; min-width: 200px; max-width: 200px;">Nguyên nhân</th>
+                <th class="history-col-action" id="historyThAction" style="width: 180px; min-width: 180px; max-width: 180px; text-align: center;">Action</th>
               </tr>
             </thead>
             <tbody id="historyTableBody">

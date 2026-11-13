@@ -1325,7 +1325,7 @@ function renderHistoryRowHtml(entry, index) {
       <td class="history-col-checkbox col-checkbox">
         <input type="checkbox" class="history-row-cb" data-id="${escapeHtml(entry.id)}" ${isChecked ? 'checked' : ''} onchange="historyBulkManager && historyBulkManager.toggleRow('${escapeHtml(entry.id)}', this.checked)">
       </td>
-      <td class="history-col-stt col-stt" style="text-align: center; font-weight: 700; color: var(--text-muted);">
+      <td class="history-col-stt col-stt" style="text-align: center; font-weight: 700; color: var(--text-muted);" title="STT: ${stt}">
         <span class="stt-num-text">${stt}</span>
       </td>
       <td class="history-col-name col-hotel-name font-semibold editable-cell" data-col-id="0" title="${hotelName}">
@@ -1343,13 +1343,13 @@ function renderHistoryRowHtml(entry, index) {
           ` : ''}
         </div>
       </td>
-      <td class="editable-cell" data-col-id="1" title="${email}">${email}</td>
-      <td class="editable-cell" data-col-id="2">${phone}</td>
-      <td class="editable-cell" data-col-id="3"><span class="badge-cat-tag">${category}</span></td>
-      <td class="editable-cell" data-col-id="24" title="${address}">${address}</td>
+      <td class="editable-cell history-col-email" data-col-id="1" title="${email}">${email}</td>
+      <td class="editable-cell history-col-phone" data-col-id="2" title="${phone}">${phone}</td>
+      <td class="editable-cell history-col-category" data-col-id="3" title="${category}"><span class="badge-cat-tag" title="${category}">${category}</span></td>
+      <td class="editable-cell history-col-address" data-col-id="24" title="${address}">${address}</td>
       <td class="history-col-maps" data-col-id="25" style="text-align: center; white-space: nowrap;">${mapUrlHtml}</td>
-      <td class="history-col-quote" style="text-align: center; white-space: nowrap;">${quoteHtml}</td>
-      <td class="history-col-reason"><span class="badge-reason ${reasonBadgeClass}">${reason}</span></td>
+      <td class="history-col-quote" style="text-align: center; white-space: nowrap;" title="${quoteVal || ''}">${quoteHtml}</td>
+      <td class="history-col-reason" title="${reason}"><span class="badge-reason ${reasonBadgeClass}" title="${reason}">${reason}</span></td>
       <td class="history-col-action" style="text-align: center; white-space: nowrap;">
         <div style="display: inline-flex; gap: 6px;">
           <button type="button" class="btn-action-restore" onclick="restoreHistoryItem('${entry.id}')" title="Khôi phục dòng này trở lại bảng dữ liệu chính">

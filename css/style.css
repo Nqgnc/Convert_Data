@@ -2961,11 +2961,14 @@ textarea.form-control {
 }
 
 .history-table {
-  width: 100%;
+  width: 1774px !important;
+  min-width: 1774px !important;
+  table-layout: fixed !important;
   border-collapse: separate;
   border-spacing: 0;
   font-size: 0.82rem;
   text-align: left;
+  box-sizing: border-box !important;
 }
 
 .history-table th {
@@ -2978,6 +2981,9 @@ textarea.form-control {
   top: 0;
   z-index: 4;
   white-space: nowrap;
+  box-sizing: border-box !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
 }
 
 .history-table td {
@@ -2986,15 +2992,28 @@ textarea.form-control {
   color: var(--text-main);
   vertical-align: middle;
   background: var(--bg-card);
+  box-sizing: border-box !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
 }
 
 .history-table tr:hover td {
   background-color: var(--bg-card-subtle);
 }
 
-/* ĐỘ RỘNG VÀ CỐ ĐỊNH CỘT CHECKBOX & TÊN TRONG POPUP LỊCH SỬ LỌC */
+.history-table tr.virtual-spacer td {
+  padding: 0 !important;
+  border: none !important;
+  background: transparent !important;
+  overflow: hidden !important;
+}
+
+/* ĐẶT KÍCH THƯỚC CỐ ĐỊNH CHO TỪNG CỘT TRONG POPUP LỊCH SỬ LỌC (11 CỘT CHUẨN) */
+/* 1. Checkbox: 44px */
 .history-table th.history-col-checkbox,
-.history-table td.history-col-checkbox {
+.history-table td.history-col-checkbox,
+.history-table col.history-col-checkbox {
   width: 44px !important;
   min-width: 44px !important;
   max-width: 44px !important;
@@ -3003,8 +3022,22 @@ textarea.form-control {
   padding: 8px 4px !important;
 }
 
+/* 2. STT: 60px */
+.history-table th.history-col-stt,
+.history-table td.history-col-stt,
+.history-table col.history-col-stt {
+  width: 60px !important;
+  min-width: 60px !important;
+  max-width: 60px !important;
+  text-align: center !important;
+  box-sizing: border-box !important;
+  padding: 8px 4px !important;
+}
+
+/* 3. Tên khách sạn: 250px */
 .history-table th.history-col-name,
-.history-table td.history-col-name {
+.history-table td.history-col-name,
+.history-table col.history-col-name {
   width: 250px !important;
   min-width: 250px !important;
   max-width: 250px !important;
@@ -3012,6 +3045,140 @@ textarea.form-control {
   white-space: nowrap !important;
   overflow: hidden !important;
   text-overflow: ellipsis !important;
+}
+
+/* 4. Email: 200px */
+.history-table th.history-col-email,
+.history-table td.history-col-email,
+.history-table col.history-col-email {
+  width: 200px !important;
+  min-width: 200px !important;
+  max-width: 200px !important;
+  box-sizing: border-box !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+}
+
+/* 5. Phone: 130px */
+.history-table th.history-col-phone,
+.history-table td.history-col-phone,
+.history-table col.history-col-phone {
+  width: 130px !important;
+  min-width: 130px !important;
+  max-width: 130px !important;
+  box-sizing: border-box !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+}
+
+/* 6. CategoryName: 160px */
+.history-table th.history-col-category,
+.history-table td.history-col-category,
+.history-table col.history-col-category {
+  width: 160px !important;
+  min-width: 160px !important;
+  max-width: 160px !important;
+  box-sizing: border-box !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+}
+
+/* 7. Address: 280px */
+.history-table th.history-col-address,
+.history-table td.history-col-address,
+.history-table col.history-col-address {
+  width: 280px !important;
+  min-width: 280px !important;
+  max-width: 280px !important;
+  box-sizing: border-box !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+}
+
+/* 8. Maps Url: 120px */
+.history-table th.history-col-maps,
+.history-table td.history-col-maps,
+.history-table col.history-col-maps {
+  width: 120px !important;
+  min-width: 120px !important;
+  max-width: 120px !important;
+  text-align: center !important;
+  box-sizing: border-box !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+}
+
+/* 9. Nhận HĐ báo giá: 150px */
+.history-table th.history-col-quote,
+.history-table td.history-col-quote,
+.history-table col.history-col-quote {
+  width: 150px !important;
+  min-width: 150px !important;
+  max-width: 150px !important;
+  text-align: center !important;
+  box-sizing: border-box !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+}
+
+/* 10. Nguyên nhân: 200px */
+.history-table th.history-col-reason,
+.history-table td.history-col-reason,
+.history-table col.history-col-reason {
+  width: 200px !important;
+  min-width: 200px !important;
+  max-width: 200px !important;
+  box-sizing: border-box !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+}
+
+/* 11. Action: 180px */
+.history-table th.history-col-action,
+.history-table td.history-col-action,
+.history-table col.history-col-action {
+  width: 180px !important;
+  min-width: 180px !important;
+  max-width: 180px !important;
+  text-align: center !important;
+  box-sizing: border-box !important;
+  white-space: nowrap !important;
+}
+
+/* TỰ ĐỘNG THU GỌN THEO 3 CHẤM (...) CHO CÁC PHẦN TỬ CON NẰM TRONG Ô DỮ LIỆU */
+.history-table td.history-col-reason .badge-reason {
+  max-width: 100% !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+  display: inline-block !important;
+  box-sizing: border-box !important;
+  vertical-align: middle;
+}
+
+.history-table td.history-col-category .badge-cat-tag {
+  max-width: 100% !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+  display: inline-block !important;
+  box-sizing: border-box !important;
+  vertical-align: middle;
+}
+
+.history-table td.history-col-quote .badge-quote-source {
+  max-width: 100% !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+  box-sizing: border-box !important;
 }
 
 /* BẬT GHIM CỐ ĐỊNH CỘT CHECKBOX, STT & TÊN TRONG POPUP (KHI CÓ CLASS .table-sticky) */
