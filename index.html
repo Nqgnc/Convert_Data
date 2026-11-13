@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
   <script src="xlsx.full.min.js"></script>
-  <link rel="stylesheet" href="css/style.css?v=20261113_clean">
+  <link rel="stylesheet" href="css/style.css?v=20261113_shield">
 </head>
 <body>
 
@@ -84,6 +84,9 @@
           <button class="btn btn-subtle" onclick="standardizeAllDatesNow()">
             📅 Chuẩn hóa toàn bộ Ngày
           </button>
+          <button class="btn btn-subtle btn-shield-choice" onclick="openPassiveProtectModal()" title="Bấm để lựa chọn các cột được trao Khiên bảo vệ dữ liệu">
+            🛡️ Lựa chọn khiên chủ động (<span id="actionShieldColCount">4</span>)
+          </button>
           <button class="btn btn-danger" onclick="clearCurrentData()">
             🗑️ Xóa bảng
           </button>
@@ -154,7 +157,7 @@
           </div>
           <div class="stat-icon" style="background: rgba(16, 185, 129, 0.12); color: #10b981;">📑</div>
         </div>
-        <div class="stat-card" style="border-left: 3px solid #0284c7;">
+        <div class="stat-card" style="border-left: 3px solid #0284c7; cursor: pointer;" onclick="openPassiveProtectModal()" title="Bấm để tùy chỉnh các cột trao Khiên bảo vệ">
           <div>
             <div class="stat-title">Bảo Vệ Thụ Động (🛡️)</div>
             <div class="stat-value" id="statPassiveProtected" style="color: #0284c7;">0</div>
@@ -494,6 +497,11 @@
           <!-- NÚT BẬT / TẮT GHIM BẢO VỆ KHI LỌC BẢNG -->
           <button type="button" class="filter-select" id="btnToggleProtectPin" onclick="toggleProtectPinMode()" title="Khi BẬT: Các cơ sở có khiên bảo vệ 🛡️ sẽ luôn luôn hiển thị trên bảng, không bao giờ bị lọc ẩn" style="display: inline-flex; align-items: center; gap: 5px; font-weight: 600;">
             <span>🛡️ Ghim bảo vệ: <strong id="protectPinStatusText" style="color: #10b981;">BẬT</strong></span>
+          </button>
+
+          <!-- NÚT LỰA CHỌN KHIÊN CHỦ ĐỘNG -->
+          <button type="button" class="filter-select btn-shield-choice" id="btnPassiveProtectConfig" onclick="openPassiveProtectModal()" title="Bấm để lựa chọn các cột được trao Khiên bảo vệ dữ liệu" style="cursor: pointer; display: inline-flex; align-items: center; gap: 6px; font-weight: 600;">
+            <span>🛡️</span> Lựa chọn khiên chủ động (<span id="activeShieldColCount" style="color: #0284c7; font-weight: 700;">4</span>)
           </button>
         </div>
 
@@ -1094,7 +1102,7 @@
 
         <div style="background: #e0f2fe; border: 1px solid #7dd3fc; border-radius: var(--radius-sm); padding: 9px 12px; font-size: 0.78rem; color: #0369a1; display: flex; align-items: center; gap: 8px;">
           <span style="font-size: 1.1rem;">🛡️</span>
-          <span><strong>Bảo vệ thụ động tối cao:</strong> Các dòng trùng lặp có dữ liệu tại 4 cột (Ngày tương tác, Báo giá Gmail, Gửi Zalo, Báo giá Zalo) sẽ được bảo tồn nguyên vẹn, tuyệt đối không bị xóa!</span>
+          <span id="dupModalShieldDesc"><strong>Bảo vệ thụ động tối cao:</strong> Các dòng trùng lặp có dữ liệu tại 4 cột (Ngày tương tác, Báo giá Gmail, Gửi Zalo, Báo giá Zalo) sẽ được bảo tồn nguyên vẹn, tuyệt đối không bị xóa!</span>
         </div>
 
         <div style="background: var(--bg-card-subtle); border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 10px 12px; font-size: 0.78rem; color: var(--text-muted);">
@@ -1189,7 +1197,72 @@
     </div>
   </div>
 
-    <!-- TOAST CONTAINER -->
+  <!-- ========================================================
+       MODAL LỰA CHỌN KHIÊN CHỦ ĐỘNG (PASSIVE PROTECT CONFIG MODAL)
+       ======================================================== -->
+  <div class="modal-backdrop" id="passiveProtectModal">
+    <div class="modal-dialog" style="max-width: 720px; width: 95%; max-height: 90vh; display: flex; flex-direction: column;">
+      <div class="modal-header" style="border-bottom: 1px solid var(--border-color); padding: 16px 20px;">
+        <div class="modal-title" style="display: flex; align-items: center; gap: 10px; color: #0284c7; font-size: 1.1rem; font-weight: 700;">
+          <span style="font-size: 1.35rem;">🛡️</span>
+          <div>
+            <div>Lựa Chọn Khiên Chủ Động</div>
+            <div style="font-size: 0.76rem; font-weight: 500; color: var(--text-muted); margin-top: 2px;">
+              Tùy chọn danh sách các cột được trao Khiên bảo vệ thụ động tối cao cho dữ liệu
+            </div>
+          </div>
+        </div>
+        <button class="close-btn" onclick="closePassiveProtectModal()">✕</button>
+      </div>
+
+      <div class="modal-body" style="padding: 18px 20px; overflow-y: auto; flex: 1 1 auto; display: flex; flex-direction: column; gap: 14px;">
+        <!-- BANNER GIẢI THÍCH -->
+        <div style="background: rgba(2, 132, 199, 0.08); border: 1px solid rgba(2, 132, 199, 0.25); border-radius: var(--radius-sm); padding: 12px 14px; font-size: 0.82rem; color: var(--text-main); line-height: 1.5; display: flex; gap: 10px;">
+          <span style="font-size: 1.2rem; line-height: 1;">💡</span>
+          <div>
+            <strong>Cơ chế trao khiên:</strong> Khi dòng dữ liệu có thông tin hợp lệ (khác ô trống, khác dấu <code>-</code>) tại <strong>bất kỳ cột nào được tích chọn</strong> dưới đây, cơ sở đó sẽ tự động nhận <strong>Khiên bảo vệ 🛡️</strong> tối cao (bảo tồn nguyên vẹn, không bị xóa bởi bộ lọc trùng hay cảnh báo).
+          </div>
+        </div>
+
+        <!-- THANH CÔNG CỤ TÌM KIẾM & THAO TÁC NHANH -->
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; background: var(--bg-card-subtle); padding: 10px 14px; border-radius: var(--radius-sm); border: 1px solid var(--border-color);">
+          <div style="position: relative; flex: 1 1 220px; min-width: 180px;">
+            <input type="text" id="protectColSearchInput" placeholder="🔍 Tìm kiếm cột..." oninput="filterPassiveProtectColList(this.value)" style="width: 100%; padding: 6px 12px; font-size: 0.82rem; border-radius: var(--radius-sm); border: 1px solid var(--border-color); background: var(--bg-card); color: var(--text-main);">
+          </div>
+          <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+            <button type="button" class="btn btn-subtle" style="padding: 5px 10px; font-size: 0.78rem; font-weight: 600;" onclick="resetDefaultPassiveProtectCols()" title="Khôi phục lại 4 cột bảo vệ mặc định: Cột 5, 11, 16, 19">
+              🔄 Mặc định (4 cột gốc)
+            </button>
+            <button type="button" class="btn btn-subtle" style="padding: 5px 10px; font-size: 0.78rem;" onclick="setAllPassiveProtectCols(true)">
+              ☑️ Chọn tất cả
+            </button>
+            <button type="button" class="btn btn-subtle" style="padding: 5px 10px; font-size: 0.78rem;" onclick="setAllPassiveProtectCols(false)">
+              ⏹️ Bỏ chọn
+            </button>
+          </div>
+        </div>
+
+        <!-- DANH SÁCH 26 CỘT PHÂN THEO NHÓM -->
+        <div id="passiveProtectColContainer" style="display: flex; flex-direction: column; gap: 14px;">
+          <!-- RENDER DYNAMIC VIA JS -->
+        </div>
+      </div>
+
+      <div class="modal-footer" style="padding: 14px 20px; border-top: 1px solid var(--border-color); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+        <div style="font-size: 0.86rem; color: var(--text-muted);">
+          Đang chọn: <strong id="protectModalSelectedCount" style="color: #0284c7; font-size: 1.05rem;">4</strong> / 26 cột
+        </div>
+        <div style="display: flex; gap: 10px;">
+          <button type="button" class="btn btn-subtle" onclick="closePassiveProtectModal()">Hủy bỏ</button>
+          <button type="button" class="btn btn-primary" onclick="applyPassiveProtectSelection()" style="padding: 7px 18px; font-size: 0.86rem; font-weight: 700; display: inline-flex; align-items: center; gap: 6px;">
+            <span>💾</span> Áp dụng
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST CONTAINER -->
   <div class="toast-container" id="toastContainer"></div>
 
 

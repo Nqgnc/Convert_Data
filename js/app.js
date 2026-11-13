@@ -65,4 +65,9 @@ window.addEventListener('DOMContentLoaded', () => {
   if (typeof updateProtectPinUI === 'function') {
     updateProtectPinUI();
   }
+
+  // Khôi phục hiển thị số lượng cột bảo vệ thụ động
+  if (typeof updatePassiveProtectButtonUI === 'function') {
+    updatePassiveProtectButtonUI();
+  }
 });

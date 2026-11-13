@@ -904,7 +904,11 @@ function isPassiveProtectValue(val) {
 
 function evaluatePassiveProtectionOnItem(item) {
   const reasons = [];
-  PASSIVE_PROTECT_CONFIG.forEach(cfg => {
+  const configs = (typeof getActivePassiveProtectConfig === 'function')
+    ? getActivePassiveProtectConfig()
+    : PASSIVE_PROTECT_CONFIG;
+
+  configs.forEach(cfg => {
     let val = '';
     if (Array.isArray(item.cells) && item.cells[cfg.id] !== undefined) {
       val = item.cells[cfg.id];
@@ -915,7 +919,7 @@ function evaluatePassiveProtectionOnItem(item) {
     }
 
     if (isPassiveProtectValue(val)) {
-      reasons.push(`${cfg.name}: ${String(val).trim()}`);
+      reasons.push(`Cột ${cfg.id + 1} (${cfg.name}): ${String(val).trim()}`);
     }
   });
 
@@ -929,6 +933,198 @@ function evaluatePassiveProtectionOnDataset() {
   hotelDataset.forEach(item => {
     evaluatePassiveProtectionOnItem(item);
   });
+}
+
+// ========================================================
+// QUẢN LÝ LỰA CHỌN KHIÊN BẢO VỆ CHỦ ĐỘNG (PASSIVE PROTECT CONFIG MODAL)
+// ========================================================
+let tempPassiveProtectColIds = new Set(typeof activePassiveProtectColIds !== 'undefined' ? activePassiveProtectColIds : [5, 11, 16, 19]);
+
+function updatePassiveProtectButtonUI() {
+  const count = (typeof activePassiveProtectColIds !== 'undefined') ? activePassiveProtectColIds.size : 4;
+  const countSpan = document.getElementById('activeShieldColCount');
+  if (countSpan) countSpan.textContent = count;
+
+  const actionSpan = document.getElementById('actionShieldColCount');
+  if (actionSpan) actionSpan.textContent = count;
+
+  const dupDesc = document.getElementById('dupModalShieldDesc');
+  if (dupDesc) {
+    const activeNames = (typeof getActivePassiveProtectConfig === 'function')
+      ? getActivePassiveProtectConfig().map(c => `Cột ${c.id + 1} - ${c.name}`).join(', ')
+      : 'Cột 6 - Ngày tương tác, Cột 12 - Ngày nhận Báo giá, Hợp đồng (Email), Cột 17 - Gửi Zalo, Cột 20 - Ngày nhận Báo giá, Hợp đồng (Zalo)';
+    dupDesc.innerHTML = `<strong>Bảo vệ thụ động tối cao (${count} cột):</strong> Các dòng trùng lặp có dữ liệu tại các cột được trao khiên (<em>${escapeHtml(activeNames || 'Không có cột nào')}</em>) sẽ được bảo tồn nguyên vẹn, tuyệt đối không bị xóa!`;
+  }
+}
+
+function openPassiveProtectModal() {
+  tempPassiveProtectColIds = new Set(activePassiveProtectColIds);
+  const searchInput = document.getElementById('protectColSearchInput');
+  if (searchInput) searchInput.value = '';
+
+  renderPassiveProtectColList('');
+
+  const modal = document.getElementById('passiveProtectModal');
+  if (modal) modal.classList.add('open');
+}
+
+function closePassiveProtectModal() {
+  const modal = document.getElementById('passiveProtectModal');
+  if (modal) modal.classList.remove('open');
+}
+
+function renderPassiveProtectColList(searchQuery = '') {
+  const container = document.getElementById('passiveProtectColContainer');
+  if (!container) return;
+
+  const q = String(searchQuery || '').trim().toLowerCase();
+
+  // Nhóm theo group trong SCHEMA_26
+  const groups = [
+    { key: 'base', title: '🏨 Nhóm Thông Tin Cơ Bản (Cột 1 - 7)', icon: '🏨' },
+    { key: 'email', title: '📧 Nhóm Tiến Trình Email (Cột 8 - 15)', icon: '📧' },
+    { key: 'zalo', title: '💬 Nhóm Tiến Trình Zalo (Cột 16 - 23)', icon: '💬' },
+    { key: 'extra', title: '🌐 Nhóm Khác & Địa Chỉ (Cột 24 - 26)', icon: '🌐' }
+  ];
+
+  let totalVisible = 0;
+  let html = '';
+
+  groups.forEach(grp => {
+    const colsInGroup = SCHEMA_26.filter(col => {
+      if (col.group !== grp.key) return false;
+      if (!q) return true;
+      const searchTarget = `${col.id + 1} ${col.name} ${col.badge} ${col.key}`.toLowerCase();
+      return searchTarget.includes(q);
+    });
+
+    if (colsInGroup.length === 0) return;
+    totalVisible += colsInGroup.length;
+
+    html += `
+      <div class="protect-group-box">
+        <div class="protect-group-title">
+          <span>${grp.icon}</span> ${grp.title}
+        </div>
+        <div class="protect-grid">
+    `;
+
+    colsInGroup.forEach(col => {
+      const isChecked = tempPassiveProtectColIds.has(col.id);
+      const isDefault = (typeof DEFAULT_PASSIVE_PROTECT_IDS !== 'undefined') && DEFAULT_PASSIVE_PROTECT_IDS.includes(col.id);
+      const activeClass = isChecked ? ' active' : '';
+
+      html += `
+        <label class="protect-col-card${activeClass}" id="protectCard_${col.id}">
+          <input type="checkbox" class="protect-col-cb" data-col-id="${col.id}" ${isChecked ? 'checked' : ''} onchange="togglePassiveProtectCol(${col.id}, this.checked)">
+          <div class="protect-col-info">
+            <div class="protect-col-name" title="Cột ${col.id + 1}: ${escapeHtml(col.name)}">
+              Cột ${col.id + 1}: ${escapeHtml(col.name)}
+            </div>
+            <div class="protect-col-meta">
+              <span class="th-badge b-${col.group}" style="font-size: 0.65rem; padding: 1px 4px;">${col.badge}</span>
+              ${isDefault ? '<span class="badge-col-default" title="Cột bảo vệ gốc mặc định">🛡️ Gốc</span>' : ''}
+            </div>
+          </div>
+        </label>
+      `;
+    });
+
+    html += `
+        </div>
+      </div>
+    `;
+  });
+
+  if (totalVisible === 0) {
+    html = `<div style="text-align: center; color: var(--text-muted); padding: 30px;">Không tìm thấy cột nào khớp với từ khóa "<strong>${escapeHtml(q)}</strong>"</div>`;
+  }
+
+  container.innerHTML = html;
+
+  const countBadge = document.getElementById('protectModalSelectedCount');
+  if (countBadge) countBadge.textContent = tempPassiveProtectColIds.size;
+}
+
+function togglePassiveProtectCol(colId, isChecked) {
+  if (isChecked) {
+    tempPassiveProtectColIds.add(colId);
+  } else {
+    tempPassiveProtectColIds.delete(colId);
+  }
+
+  const card = document.getElementById(`protectCard_${colId}`);
+  if (card) {
+    if (isChecked) card.classList.add('active');
+    else card.classList.remove('active');
+  }
+
+  const countBadge = document.getElementById('protectModalSelectedCount');
+  if (countBadge) countBadge.textContent = tempPassiveProtectColIds.size;
+}
+
+function setAllPassiveProtectCols(selectAll) {
+  if (selectAll) {
+    SCHEMA_26.forEach(c => tempPassiveProtectColIds.add(c.id));
+  } else {
+    tempPassiveProtectColIds.clear();
+  }
+
+  const q = document.getElementById('protectColSearchInput')?.value || '';
+  renderPassiveProtectColList(q);
+}
+
+function resetDefaultPassiveProtectCols() {
+  if (typeof DEFAULT_PASSIVE_PROTECT_IDS !== 'undefined') {
+    tempPassiveProtectColIds = new Set(DEFAULT_PASSIVE_PROTECT_IDS);
+  } else {
+    tempPassiveProtectColIds = new Set([5, 11, 16, 19]);
+  }
+  const q = document.getElementById('protectColSearchInput')?.value || '';
+  renderPassiveProtectColList(q);
+  if (typeof showToast === 'function') {
+    showToast('Đã chọn lại 4 cột bảo vệ mặc định (Cột 6: Ngày tương tác, Cột 12: Báo giá Email, Cột 17: Gửi Zalo, Cột 20: Báo giá Zalo). Bấm Áp Dụng để xác nhận!', 'info');
+  }
+}
+
+function filterPassiveProtectColList(query) {
+  renderPassiveProtectColList(query);
+}
+
+function applyPassiveProtectSelection() {
+  activePassiveProtectColIds = new Set(tempPassiveProtectColIds);
+  if (typeof refreshPassiveProtectConfig === 'function') {
+    refreshPassiveProtectConfig();
+  }
+
+  try {
+    localStorage.setItem('active_passive_protect_col_ids', JSON.stringify(Array.from(activePassiveProtectColIds)));
+  } catch (e) {
+    console.warn('Lỗi khi lưu active_passive_protect_col_ids vào localStorage:', e);
+  }
+
+  // 1. Đánh giá lại toàn bộ khiên bảo vệ trên bộ dữ liệu
+  evaluatePassiveProtectionOnDataset();
+
+  // 2. Cập nhật các chỉ số thống kê & badge
+  if (typeof updateGeneralStats === 'function') updateGeneralStats();
+  updatePassiveProtectButtonUI();
+
+  // 3. Render lại bảng chính
+  if (typeof renderTable === 'function') renderTable();
+
+  // 4. Nếu có quét trùng đang chạy, cập nhật lại số trùng
+  if (typeof runDuplicateCheckFile === 'function' && dupCheckPerformed) {
+    runDuplicateCheckFile();
+  }
+
+  closePassiveProtectModal();
+
+  const count = activePassiveProtectColIds.size;
+  const colNames = getActivePassiveProtectConfig().map(c => `Cột ${c.id + 1} (${c.name})`).join(', ');
+  if (typeof showToast === 'function') {
+    showToast(`Đã áp dụng thành công Khiên bảo vệ thụ động cho ${count} cột đã chọn: ${colNames || 'Không chọn cột nào'}`, 'success');
+  }
 }
 
 function evaluateSmartFiltersOnDataset() {
