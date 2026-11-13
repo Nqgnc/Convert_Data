@@ -3302,6 +3302,60 @@ td.history-col-stt {
   border-color: #9a3412;
 }
 
+/* CỘT & HUY HIỆU NHẬN HĐ BÁO GIÁ */
+.history-col-quote {
+  text-align: center;
+  white-space: nowrap;
+}
+
+.badge-quote-source {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 3px 9px;
+  border-radius: var(--radius-sm);
+  font-size: 0.76rem;
+  font-weight: 700;
+  white-space: nowrap;
+  letter-spacing: 0.02em;
+}
+
+.badge-quote-zalo {
+  background: #e0f2fe;
+  color: #0369a1;
+  border: 1px solid #7dd3fc;
+}
+
+.badge-quote-email {
+  background: #fef3c7;
+  color: #b45309;
+  border: 1px solid #fde68a;
+}
+
+.badge-quote-both {
+  background: #f3e8ff;
+  color: #7e22ce;
+  border: 1px solid #d8b4fe;
+}
+
+[data-theme="dark"] .badge-quote-zalo {
+  background: #082f49;
+  color: #7dd3fc;
+  border-color: #0369a1;
+}
+
+[data-theme="dark"] .badge-quote-email {
+  background: #451a03;
+  color: #fde68a;
+  border-color: #b45309;
+}
+
+[data-theme="dark"] .badge-quote-both {
+  background: #3b0764;
+  color: #d8b4fe;
+  border-color: #7e22ce;
+}
+
 /* NÚT THAO TÁC TRÊN DÒNG ACTION */
 .btn-action-restore {
   padding: 4px 10px;

@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
   <script src="xlsx.full.min.js"></script>
-  <link rel="stylesheet" href="css/style.css?v=20261113_shield">
+  <link rel="stylesheet" href="css/style.css?v=20261113_quote">
 </head>
 <body>
 
@@ -912,6 +912,9 @@
                 <button type="button" class="history-search-col-option" data-col="maps" onclick="selectHistorySearchCol('maps', 'Maps Url')">
                   <span class="col-opt-icon">🗺️</span> Maps Url
                 </button>
+                <button type="button" class="history-search-col-option" data-col="quote" onclick="selectHistorySearchCol('quote', 'Nhận HĐ báo giá')">
+                  <span class="col-opt-icon">📋</span> Nhận HĐ báo giá
+                </button>
                 <button type="button" class="history-search-col-option" data-col="reason" onclick="selectHistorySearchCol('reason', 'Nguyên nhân')">
                   <span class="col-opt-icon">⚠️</span> Nguyên nhân
                 </button>
@@ -995,6 +998,7 @@
                 <th style="min-width: 150px;">CategoryName</th>
                 <th style="min-width: 240px;">Address</th>
                 <th style="min-width: 120px; text-align: center;">Maps Url</th>
+                <th style="min-width: 150px; text-align: center;">Nhận HĐ báo giá</th>
                 <th style="min-width: 170px;">Nguyên nhân</th>
                 <th style="min-width: 190px; text-align: center;">Action</th>
               </tr>
@@ -1028,7 +1032,7 @@
         </div>
         <div style="display: flex; gap: 8px; flex-wrap: wrap;">
           <input type="file" id="historyFileInput" accept=".xlsx, .xls, .json" style="display: none;" onchange="handleHistoryFileImport(event)">
-          <button type="button" class="btn btn-outline-green" id="btnHistoryCopyData" onclick="copyHistoryTableData()" title="Sao chép toàn bộ dữ liệu 27 cột (26 cột chuẩn + cột Nguyên nhân) đang hiển thị trong popup vào Clipboard" style="display: inline-flex; align-items: center; gap: 6px;">
+          <button type="button" class="btn btn-outline-green" id="btnHistoryCopyData" onclick="copyHistoryTableData()" title="Sao chép toàn bộ dữ liệu 28 cột (26 cột chuẩn + cột Nhận HĐ báo giá + cột Nguyên nhân) đang hiển thị trong popup vào Clipboard" style="display: inline-flex; align-items: center; gap: 6px;">
             📋 Copy dữ liệu
           </button>
           <button type="button" class="btn btn-outline-amber" id="btnHistoryImportData" onclick="document.getElementById('historyFileInput').click()" title="Nạp dữ liệu từ file Excel (.xlsx) hoặc JSON vào lịch sử lọc" style="display: inline-flex; align-items: center; gap: 6px;">

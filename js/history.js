@@ -130,12 +130,14 @@ function restoreTabState(targetTab) {
   if (colLabel) {
     const colNameMap = {
       all: 'Tất cả cột',
+      name: 'Tên khách sạn',
       hotelName: 'Tên khách sạn',
       email: 'Email',
       phone: 'Phone',
       category: 'CategoryName',
       address: 'Địa chỉ',
       maps: 'Maps Url',
+      quote: 'Nhận HĐ báo giá',
       reason: 'Nguyên nhân'
     };
     colLabel.textContent = colNameMap[currentHistorySearchColumn] || 'Tất cả cột';
@@ -284,6 +286,36 @@ function extractProvinceFromReason(reason) {
   const m = String(reason || '').match(/Khác tỉnh thành \((.+?)\)/i);
   if (m && m[1]) return m[1].trim();
   return 'Khác / Không rõ';
+}
+
+// ========================================================
+// HÀM TRÍCH XUẤT NGUỒN NHẬN HỢP ĐỒNG BÁO GIÁ (EMAIL / ZALO / ZALO, EMAIL)
+// ========================================================
+function isQuoteMarked(val) {
+  if (val === null || val === undefined) return false;
+  const s = String(val).trim();
+  if (!s || s === '-' || s === '—' || s === '(trống)' || s === '0' || s === 'null' || s === 'undefined') return false;
+  return true;
+}
+
+function getHistoryItemQuoteSource(entry) {
+  if (!entry) return '';
+  const it = entry.item || entry || {};
+  const cells = (it && Array.isArray(it.cells)) ? it.cells : (it.cells || entry.cells || entry.row || []);
+  let emailVal = (Array.isArray(cells) && cells[11] !== undefined)
+    ? cells[11]
+    : (it.mail_quote || it['Ngày nhận Báo giá, Hợp đồng'] || it['mailQuote'] || '');
+  let zaloVal = (Array.isArray(cells) && cells[19] !== undefined)
+    ? cells[19]
+    : (it.zalo_quote || it['Ngày nhận Báo giá, Hợp đồng (Zalo)'] || it['zaloQuote'] || '');
+
+  const hasEmail = isQuoteMarked(emailVal);
+  const hasZalo = isQuoteMarked(zaloVal);
+
+  if (hasZalo && hasEmail) return 'zalo, email';
+  if (hasZalo) return 'zalo';
+  if (hasEmail) return 'email';
+  return '';
 }
 
 // ========================================================
@@ -1164,6 +1196,10 @@ function renderFilterHistoryTable() {
         const mapVal = (it.cells && it.cells[25] !== undefined) ? it.cells[25] : (it.url || it.link || it.maps || '');
         return matchField(mapVal);
       }
+      // 6.5. Chỉ định cột Nhận HĐ báo giá
+      if (currentHistorySearchColumn === 'quote') {
+        return matchField(getHistoryItemQuoteSource(entry));
+      }
       // 7. Chỉ định cột Nguyên nhân
       if (currentHistorySearchColumn === 'reason') {
         return matchField(entry.reason || '');
@@ -1177,6 +1213,7 @@ function renderFilterHistoryTable() {
         String(it.cells ? it.cells[3] : (it.category || '')),
         String(it.cells ? it.cells[24] : (it.address || '')),
         String((it.cells && it.cells[25] !== undefined) ? it.cells[25] : (it.url || it.link || it.maps || '')),
+        String(getHistoryItemQuoteSource(entry)),
         String(entry.reason || '')
       ];
 
@@ -1248,6 +1285,17 @@ function renderHistoryRowHtml(entry, index) {
     mapUrlHtml = `<a class="cell-link" href="${escapeHtml(href)}" target="_blank" rel="noreferrer" title="${escapeHtml(mapUrlClean)}">📍 Mở Maps</a>`;
   }
 
+  // Cột Nhận HĐ báo giá: Đối chiếu cột 11 (Email) và cột 19 (Zalo)
+  const quoteVal = getHistoryItemQuoteSource(entry);
+  let quoteHtml = '';
+  if (quoteVal === 'zalo, email') {
+    quoteHtml = '<span class="badge-quote-source badge-quote-both" title="Nhận HĐ báo giá qua Zalo và Email">zalo, email</span>';
+  } else if (quoteVal === 'zalo') {
+    quoteHtml = '<span class="badge-quote-source badge-quote-zalo" title="Nhận HĐ báo giá qua Zalo">zalo</span>';
+  } else if (quoteVal === 'email') {
+    quoteHtml = '<span class="badge-quote-source badge-quote-email" title="Nhận HĐ báo giá qua Email">email</span>';
+  }
+
   const reason = escapeHtml(entry.reason || 'Đã loại bỏ');
 
   // Huy hiệu màu tương ứng theo lý do
@@ -1300,6 +1348,7 @@ function renderHistoryRowHtml(entry, index) {
       <td class="editable-cell" data-col-id="3"><span class="badge-cat-tag">${category}</span></td>
       <td class="editable-cell" data-col-id="24" title="${address}">${address}</td>
       <td class="history-col-maps" data-col-id="25" style="text-align: center; white-space: nowrap;">${mapUrlHtml}</td>
+      <td class="history-col-quote" style="text-align: center; white-space: nowrap;">${quoteHtml}</td>
       <td class="history-col-reason"><span class="badge-reason ${reasonBadgeClass}">${reason}</span></td>
       <td class="history-col-action" style="text-align: center; white-space: nowrap;">
         <div style="display: inline-flex; gap: 6px;">
@@ -1359,14 +1408,14 @@ function renderHistoryVirtualSlice(force = false) {
   const bottomHeight = Math.max(0, (totalRows - endIndex) * VIRTUAL_ROW_HEIGHT);
 
   const topSpacer = topHeight > 0
-    ? `<tr class="virtual-spacer" style="height: ${topHeight}px;"><td colspan="10" style="height: ${topHeight}px; padding: 0; border: none; background: transparent;"></td></tr>`
+    ? `<tr class="virtual-spacer" style="height: ${topHeight}px;"><td colspan="11" style="height: ${topHeight}px; padding: 0; border: none; background: transparent;"></td></tr>`
     : '';
 
   const visibleSlice = items.slice(startIndex, endIndex);
   const rowsHtml = visibleSlice.map((entry, idx) => renderHistoryRowHtml(entry, startIndex + idx)).join('');
 
   const bottomSpacer = bottomHeight > 0
-    ? `<tr class="virtual-spacer" style="height: ${bottomHeight}px;"><td colspan="10" style="height: ${bottomHeight}px; padding: 0; border: none; background: transparent;"></td></tr>`
+    ? `<tr class="virtual-spacer" style="height: ${bottomHeight}px;"><td colspan="11" style="height: ${bottomHeight}px; padding: 0; border: none; background: transparent;"></td></tr>`
     : '';
 
   tbody.innerHTML = topSpacer + rowsHtml + bottomSpacer;
@@ -2070,7 +2119,7 @@ function cancelBatchEditDashState() {
 
 
 // ========================================================
-// SAO CHÉP DỮ LIỆU BẢNG LỊCH SỬ LỌC (27 CỘT: 26 CỘT CHUẨN + CỘT NGUYÊN NHÂN)
+// SAO CHÉP DỮ LIỆU BẢNG LỊCH SỬ LỌC (28 CỘT: 26 CỘT CHUẨN + CỘT NHẬN HĐ BÁO GIÁ + CỘT NGUYÊN NHÂN)
 // ========================================================
 
 function copyHistoryDataUsingTextarea(text, count) {
@@ -2086,7 +2135,7 @@ function copyHistoryDataUsingTextarea(text, count) {
     const successful = document.execCommand('copy');
     document.body.removeChild(textarea);
     if (successful) {
-      showToast(`Đã sao chép thành công ${count} hàng dữ liệu (27 cột) vào Clipboard!`, 'success');
+      showToast(`Đã sao chép thành công ${count} hàng dữ liệu (28 cột) vào Clipboard!`, 'success');
     } else {
       showToast('Không thể tự động sao chép! Trình duyệt chặn quyền truy cập Clipboard.', 'error');
     }
@@ -2103,7 +2152,7 @@ function copyHistoryTableData() {
     return;
   }
 
-  showToast(`Đang sao chép ${items.length} hàng dữ liệu (27 cột) vào Clipboard...`, 'info');
+  showToast(`Đang sao chép ${items.length} hàng dữ liệu (28 cột) vào Clipboard...`, 'info');
 
   const rows = [];
   for (let i = 0; i < items.length; i++) {
@@ -2136,7 +2185,11 @@ function copyHistoryTableData() {
       rowValues.push(val);
     }
 
-    // Cột thứ 27: Nguyên nhân bị lọc
+    // Cột thứ 27: Nhận HĐ báo giá (nằm bên trái cột Nguyên nhân)
+    let quoteVal = String(getHistoryItemQuoteSource(entry) || '').replace(/\t/g, ' ').replace(/\r?\n/g, ' ').trim();
+    rowValues.push(quoteVal);
+
+    // Cột thứ 28: Nguyên nhân bị lọc
     let reasonVal = String(entry.reason || '').replace(/\t/g, ' ').replace(/\r?\n/g, ' ').trim();
     rowValues.push(reasonVal);
 
@@ -2147,7 +2200,7 @@ function copyHistoryTableData() {
 
   if (navigator.clipboard && navigator.clipboard.writeText) {
     navigator.clipboard.writeText(tsvText).then(() => {
-      showToast(`Đã sao chép thành công ${items.length} hàng dữ liệu (27 cột) vào Clipboard!`, 'success');
+      showToast(`Đã sao chép thành công ${items.length} hàng dữ liệu (28 cột) vào Clipboard!`, 'success');
     }).catch(() => {
       copyHistoryDataUsingTextarea(tsvText, items.length);
     });
@@ -2276,14 +2329,18 @@ async function handleHistoryFileImport(event) {
             reasonColIdx = cIdx;
           }
         });
-        if (reasonColIdx === -1 && headerRow.length >= 27) {
-          reasonColIdx = 26;
+        if (reasonColIdx === -1) {
+          if (headerRow.length >= 28) {
+            reasonColIdx = 27;
+          } else if (headerRow.length >= 27) {
+            reasonColIdx = 26;
+          }
         }
         dataRows = rows.slice(headerIdx + 1);
       } else {
         dataRows = rows;
         for (let c = 0; c < 26; c++) colMap[c] = c;
-        reasonColIdx = 26;
+        reasonColIdx = 27;
       }
 
       dataRows.forEach(row => {
@@ -2308,6 +2365,8 @@ async function handleHistoryFileImport(event) {
         let reasonVal = '';
         if (reasonColIdx !== -1 && reasonColIdx < row.length) {
           reasonVal = String(row[reasonColIdx] || '').trim();
+        } else if (row.length >= 28) {
+          reasonVal = String(row[27] || '').trim();
         } else if (row.length >= 27) {
           reasonVal = String(row[26] || '').trim();
         }
