@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
   <script src="xlsx.full.min.js"></script>
-  <link rel="stylesheet" href="css/style.css?v=20261113_smart_dup">
+  <link rel="stylesheet" href="css/style.css?v=20261113_dup_group_resize">
 </head>
 <body>
 
@@ -1007,7 +1007,7 @@
             <colgroup>
               <col class="history-col-checkbox" style="width: 44px;">
               <col class="history-col-stt" style="width: 60px;">
-              <col class="history-col-name" style="width: 250px;">
+              <col class="history-col-name" id="historyColNameCol" style="width: var(--history-name-width, 260px);">
               <col class="history-col-email" style="width: 200px;">
               <col class="history-col-phone" style="width: 130px;">
               <col class="history-col-category" style="width: 160px;">
@@ -1023,11 +1023,12 @@
                   <input type="checkbox" id="historySelectAll" title="Chọn / Bỏ chọn tất cả các dòng đang hiển thị" onchange="historyBulkManager.toggleSelectAll(this.checked)">
                 </th>
                 <th class="history-col-stt col-stt" id="historyThStt" style="width: 60px; min-width: 60px; max-width: 60px; text-align: center;">STT</th>
-                <th class="history-col-name col-hotel-name" style="width: 250px; min-width: 250px; max-width: 250px;" id="historyThHotelName">
-                  <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px;">
-                    <span>Tên khách sạn</span>
+                <th class="history-col-name col-hotel-name resizable-col" id="historyThHotelName">
+                  <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; position: relative;">
+                    <span class="th-name-text">Tên khách sạn</span>
                     <span id="historyPinIcon" onclick="toggleHistoryStickyMode()" title="Bật/Tắt cố định cột Tên" style="cursor: pointer; font-size: 0.85rem; user-select: none;" role="button">📌</span>
                   </div>
+                  <div class="col-resize-handle" id="historyHotelNameResizer" title="Kéo sang trái/phải để tùy chỉnh độ rộng cột Tên khách sạn (Nhấp đúp để đặt lại mặc định 260px)"></div>
                 </th>
                 <th class="history-col-email" id="historyThEmail" style="width: 200px; min-width: 200px; max-width: 200px;">email</th>
                 <th class="history-col-phone" id="historyThPhone" style="width: 130px; min-width: 130px; max-width: 130px;">Phone</th>
@@ -1307,18 +1308,18 @@
 
 
   <!-- SCRIPTS & APPLICATION MODULES -->
-  <script src="js/constants.js?v=20261113_smart_dup"></script>
+  <script src="js/constants.js?v=20261113_dup_group_resize"></script>
   <script src="js/state.js"></script>
   <script src="js/utils.js"></script>
   <script src="js/bulk-select.js"></script>
   <script src="js/sample-data.js"></script>
   <script src="js/db.js"></script>
-  <script src="js/history.js?v=20261113_smart_dup"></script>
-  <script src="js/filters.js?v=20261113_smart_dup"></script>
-  <script src="js/duplicates.js?v=20261113_smart_dup"></script>
+  <script src="js/history.js?v=20261113_dup_group_resize"></script>
+  <script src="js/filters.js?v=20261113_dup_group_resize"></script>
+  <script src="js/duplicates.js?v=20261113_dup_group_resize"></script>
   <script src="js/parser.js"></script>
-  <script src="js/table.js"></script>
+  <script src="js/table.js?v=20261113_dup_group_resize"></script>
   <script src="js/inline-edit.js"></script>
-  <script src="js/app.js?v=20261113_smart_dup"></script>
+  <script src="js/app.js?v=20261113_dup_group_resize"></script>
 </body>
 </html>

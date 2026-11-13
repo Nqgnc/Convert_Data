@@ -221,9 +221,12 @@ function renderTable() {
         <input type="checkbox" id="mainTableSelectAll" title="Chọn / Bỏ chọn tất cả các dòng trên trang này" onchange="mainTableBulkManager && mainTableBulkManager.toggleSelectAll(this.checked)">
       </th>
       <th class="col-stt" style="width: 60px; min-width: 60px; text-align: center;">STT</th>
-      <th class="col-hotel-name" style="width: 250px; min-width: 250px;">
-        <span class="th-badge b-base">Cơ bản</span><br>
-        Tên khách sạn
+      <th class="col-hotel-name resizable-col" id="mainThHotelName">
+        <div style="position: relative; width: 100%; height: 100%;">
+          <span class="th-badge b-base">Cơ bản</span><br>
+          Tên khách sạn
+          <div class="col-resize-handle" id="mainHotelNameResizer" title="Kéo để tùy chỉnh độ rộng cột Tên khách sạn (Nhấp đúp để đặt lại mặc định 250px)"></div>
+        </div>
       </th>
   `;
 
@@ -244,6 +247,7 @@ function renderTable() {
 
   headerHtml += `<th style="width: 140px; min-width: 140px; text-align: center;">Thao tác</th></tr>`;
   thead.innerHTML = headerHtml;
+  if (typeof initMainColumnResize === 'function') initMainColumnResize();
 
   const totalRows = displayedDataset.length;
   const currentLimit = (pageSize === 'all' || pageSize >= 999999) ? (totalRows || 1) : pageSize;
@@ -811,5 +815,102 @@ function clearCurrentData() {
 // Khởi tạo Bulk Manager cho bảng chính
 if (typeof window !== 'undefined') {
   initMainTableBulkManager();
+}
+
+// ========================================================
+// TÙY Ý CHỈNH SỬA ĐỘ RỘNG CỘT TÊN KHÁCH SẠN TRÊN BẢNG CHÍNH
+// ========================================================
+function initMainColumnResize() {
+  const resizer = document.getElementById('mainHotelNameResizer');
+  const th = document.getElementById('mainThHotelName');
+  if (!resizer || !th) return;
+
+  try {
+    const saved = localStorage.getItem('main_col_name_width');
+    if (saved) {
+      const parsed = parseInt(saved, 10);
+      if (!isNaN(parsed) && parsed >= 140 && parsed <= 900) {
+        document.documentElement.style.setProperty('--main-name-width', `${parsed}px`);
+      }
+    }
+  } catch (e) {}
+
+  if (resizer._hasResizerBound) return;
+  resizer._hasResizerBound = true;
+
+  let startX = 0;
+  let startWidth = 0;
+  let tooltip = null;
+
+  function onMouseMove(e) {
+    const delta = e.pageX - startX;
+    let newWidth = Math.round(startWidth + delta);
+    if (newWidth < 140) newWidth = 140;
+    if (newWidth > 900) newWidth = 900;
+
+    document.documentElement.style.setProperty('--main-name-width', `${newWidth}px`);
+
+    if (tooltip) {
+      tooltip.textContent = `Độ rộng: ${newWidth}px`;
+      tooltip.style.left = `${e.pageX}px`;
+      tooltip.style.top = `${e.pageY}px`;
+    }
+  }
+
+  function onMouseUp(e) {
+    resizer.classList.remove('active');
+    document.body.classList.remove('is-resizing-column');
+
+    window.removeEventListener('mousemove', onMouseMove);
+    window.removeEventListener('mouseup', onMouseUp);
+
+    if (tooltip) {
+      tooltip.remove();
+      tooltip = null;
+    }
+
+    const currentWidth = th.offsetWidth;
+    try {
+      localStorage.setItem('main_col_name_width', `${currentWidth}px`);
+    } catch (e) {}
+  }
+
+  function onMouseDown(e) {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    e.stopPropagation();
+
+    startX = e.pageX;
+    startWidth = th.offsetWidth;
+    resizer.classList.add('active');
+    document.body.classList.add('is-resizing-column');
+
+    if (!tooltip) {
+      tooltip = document.createElement('div');
+      tooltip.className = 'col-resize-tooltip';
+      document.body.appendChild(tooltip);
+    }
+    tooltip.textContent = `Độ rộng: ${startWidth}px`;
+    tooltip.style.left = `${e.pageX}px`;
+    tooltip.style.top = `${e.pageY}px`;
+
+    window.addEventListener('mousemove', onMouseMove);
+    window.addEventListener('mouseup', onMouseUp);
+  }
+
+  resizer.addEventListener('mousedown', onMouseDown);
+
+  resizer.addEventListener('dblclick', function(e) {
+    e.preventDefault();
+    e.stopPropagation();
+    const defaultWidth = 250;
+    document.documentElement.style.setProperty('--main-name-width', `${defaultWidth}px`);
+    try {
+      localStorage.setItem('main_col_name_width', `${defaultWidth}px`);
+    } catch (e) {}
+    if (typeof showToast === 'function') {
+      showToast(`Đã đặt lại độ rộng cột Tên khách sạn về mặc định (${defaultWidth}px)`, 'info');
+    }
+  });
 }
 

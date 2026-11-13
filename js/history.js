@@ -944,6 +944,7 @@ function openFilterHistoryModal(source) {
   updateHistoryStickyUI();
   updateHistoryShowSelectedOnlyUI();
   if (typeof initInlineEditing === 'function') initInlineEditing();
+  if (typeof initHistoryColumnResize === 'function') initHistoryColumnResize();
   modal.classList.add('open');
 }
 
@@ -1032,10 +1033,109 @@ function ensureHistoryEntriesStt(tabKey, entries) {
 }
 
 // ========================================================
-// 3.9. SẮP XẾP NGẦM CÁC DỮ LIỆU TRÙNG CÙNG NHÓM Ở CẠNH NHAU
+// 3.85. TÙY Ý ĐIỀU CHỈNH ĐỘ RỘNG CỘT TÊN KHÁCH SẠN (COLUMN RESIZING)
+// ========================================================
+function initHistoryColumnResize() {
+  const resizer = document.getElementById('historyHotelNameResizer');
+  const th = document.getElementById('historyThHotelName');
+  if (!resizer || !th) return;
+
+  // 1. Khôi phục độ rộng đã lưu từ localStorage
+  try {
+    const saved = localStorage.getItem('history_col_name_width');
+    if (saved) {
+      const parsed = parseInt(saved, 10);
+      if (!isNaN(parsed) && parsed >= 140 && parsed <= 900) {
+        document.documentElement.style.setProperty('--history-name-width', `${parsed}px`);
+      }
+    }
+  } catch (e) {}
+
+  if (resizer._hasResizerBound) return;
+  resizer._hasResizerBound = true;
+
+  let startX = 0;
+  let startWidth = 0;
+  let tooltip = null;
+
+  function onMouseMove(e) {
+    const delta = e.pageX - startX;
+    let newWidth = Math.round(startWidth + delta);
+    if (newWidth < 140) newWidth = 140;
+    if (newWidth > 900) newWidth = 900;
+
+    document.documentElement.style.setProperty('--history-name-width', `${newWidth}px`);
+
+    if (tooltip) {
+      tooltip.textContent = `Độ rộng: ${newWidth}px`;
+      tooltip.style.left = `${e.pageX}px`;
+      tooltip.style.top = `${e.pageY}px`;
+    }
+  }
+
+  function onMouseUp(e) {
+    resizer.classList.remove('active');
+    document.body.classList.remove('is-resizing-column');
+
+    window.removeEventListener('mousemove', onMouseMove);
+    window.removeEventListener('mouseup', onMouseUp);
+
+    if (tooltip) {
+      tooltip.remove();
+      tooltip = null;
+    }
+
+    const currentWidth = th.offsetWidth;
+    try {
+      localStorage.setItem('history_col_name_width', `${currentWidth}px`);
+    } catch (e) {}
+  }
+
+  function onMouseDown(e) {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    e.stopPropagation();
+
+    startX = e.pageX;
+    startWidth = th.offsetWidth;
+    resizer.classList.add('active');
+    document.body.classList.add('is-resizing-column');
+
+    if (!tooltip) {
+      tooltip = document.createElement('div');
+      tooltip.className = 'col-resize-tooltip';
+      document.body.appendChild(tooltip);
+    }
+    tooltip.textContent = `Độ rộng: ${startWidth}px`;
+    tooltip.style.left = `${e.pageX}px`;
+    tooltip.style.top = `${e.pageY}px`;
+
+    window.addEventListener('mousemove', onMouseMove);
+    window.addEventListener('mouseup', onMouseUp);
+  }
+
+  resizer.addEventListener('mousedown', onMouseDown);
+
+  // Nhấp đúp chuột để reset về độ rộng mặc định (260px)
+  resizer.addEventListener('dblclick', function(e) {
+    e.preventDefault();
+    e.stopPropagation();
+    const defaultWidth = 260;
+    document.documentElement.style.setProperty('--history-name-width', `${defaultWidth}px`);
+    try {
+      localStorage.setItem('history_col_name_width', `${defaultWidth}px`);
+    } catch (e) {}
+    if (typeof showToast === 'function') {
+      showToast(`Đã đặt lại độ rộng cột Tên khách sạn về mặc định (${defaultWidth}px)`, 'info');
+    }
+  });
+}
+
+// ========================================================
+// 3.9. SẮP XẾP VÀ ĐÁNH SỐ NHÓM CÁC DỮ LIỆU TRÙNG CẠNH NHAU (NHÓM 1, NHÓM 2, ...)
 // ========================================================
 function groupDuplicateHistoryEntries(list) {
-  if (!list || list.length <= 1) return list || [];
+  if (!list || list.length === 0) return list || [];
   const groupOrder = [];
   const groupMap = new Map();
   const otherItems = [];
@@ -1065,6 +1165,8 @@ function groupDuplicateHistoryEntries(list) {
   });
 
   const grouped = [];
+  let groupCounter = 1;
+
   groupOrder.forEach(k => {
     const members = groupMap.get(k);
     members.sort((a, b) => {
@@ -1072,9 +1174,19 @@ function groupDuplicateHistoryEntries(list) {
       const sttB = (b.item && b.item.originalStt) || 0;
       return sttA - sttB;
     });
+    members.forEach(member => {
+      member._dupGroupNum = groupCounter;
+      member._dupGroupKey = k;
+    });
+    groupCounter++;
     grouped.push(...members);
   });
-  grouped.push(...otherItems);
+
+  otherItems.forEach(entry => {
+    entry._dupGroupNum = groupCounter++;
+    grouped.push(entry);
+  });
+
   return grouped;
 }
 
@@ -1261,7 +1373,8 @@ function renderFilterHistoryTable() {
         String(it.cells ? it.cells[24] : (it.address || '')),
         String((it.cells && it.cells[25] !== undefined) ? it.cells[25] : (it.url || it.link || it.maps || '')),
         String(getHistoryItemQuoteSource(entry)),
-        String(entry.reason || '')
+        String(entry.reason || ''),
+        entry._dupGroupNum ? `nhóm ${entry._dupGroupNum}` : ''
       ];
 
       return fields.some(val => matchField(val));
@@ -1378,8 +1491,9 @@ function renderHistoryRowHtml(entry, index) {
       <td class="history-col-name col-hotel-name font-semibold editable-cell" data-col-id="0" title="${hotelName}">
         <div class="hotel-name-cell" title="${hotelName}">
           <span>🏨</span>
+          ${(entry._dupGroupNum && (currentHistorySource === 'dup' || entry.sourceType === 'dup')) ? `<span class="badge-dup-group badge-dup-group-${((entry._dupGroupNum - 1) % 5) + 1}" title="Thuộc Nhóm ${entry._dupGroupNum} trùng lặp">Nhóm ${entry._dupGroupNum}</span>` : ''}
           ${(it._isDashDup && it._dashGroupNum) ? `<span class="badge-dash-group" style="padding: 1px 6px; font-size: 0.68rem; margin-right: 4px;">[Nhóm ${it._dashGroupNum}]</span>` : ''}
-          <span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1 1 auto; min-width: 0;">${escapeHtml(hotelName)}</span>
+          <span class="hotel-name-text" style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1 1 auto; min-width: 0;">${escapeHtml(hotelName)}</span>
           ${(it._isDashDup && it._dashRoomSuffix) ? `<span class="badge-room-suffix" style="padding: 1px 6px; font-size: 0.68rem; margin-left: 4px;">🏷️ ${escapeHtml(it._dashRoomSuffix)}</span>` : ''}
           ${isCandidate ? `
             <div class="batch-edit-warning-badge" title="Tên sau khi sửa: ${escapeHtml(it._batchEditNewName)}">
@@ -2475,5 +2589,16 @@ async function handleHistoryFileImport(event) {
     showToast('Lỗi khi nạp dữ liệu: ' + (err.message || err), 'error');
   } finally {
     event.target.value = '';
+  }
+}
+
+// Khởi tạo tùy chỉnh độ rộng cột khi DOM sẵn sàng
+if (typeof document !== 'undefined') {
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', () => {
+      initHistoryColumnResize();
+    });
+  } else {
+    initHistoryColumnResize();
   }
 }
