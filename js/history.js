@@ -1032,6 +1032,53 @@ function ensureHistoryEntriesStt(tabKey, entries) {
 }
 
 // ========================================================
+// 3.9. SẮP XẾP NGẦM CÁC DỮ LIỆU TRÙNG CÙNG NHÓM Ở CẠNH NHAU
+// ========================================================
+function groupDuplicateHistoryEntries(list) {
+  if (!list || list.length <= 1) return list || [];
+  const groupOrder = [];
+  const groupMap = new Map();
+  const otherItems = [];
+
+  list.forEach(entry => {
+    const it = entry.item || {};
+    const cells = it.cells || [];
+    let key = entry.dupGroupKey || it.dupGroupKey || '';
+    if (!key) {
+      const phone = String(cells[2] || it.phone || '').replace(/[^\d]/g, '');
+      const email = String(cells[1] || it.email || '').trim().toLowerCase();
+      const name = String(cells[0] || it.hotelName || '').trim().toLowerCase();
+      if (phone && phone.length >= 8) key = 'phone:' + phone;
+      else if (email && email.includes('@')) key = 'email:' + email;
+      else if (name) key = 'name:' + name;
+    }
+
+    if (key) {
+      if (!groupMap.has(key)) {
+        groupMap.set(key, []);
+        groupOrder.push(key);
+      }
+      groupMap.get(key).push(entry);
+    } else {
+      otherItems.push(entry);
+    }
+  });
+
+  const grouped = [];
+  groupOrder.forEach(k => {
+    const members = groupMap.get(k);
+    members.sort((a, b) => {
+      const sttA = (a.item && a.item.originalStt) || 0;
+      const sttB = (b.item && b.item.originalStt) || 0;
+      return sttA - sttB;
+    });
+    grouped.push(...members);
+  });
+  grouped.push(...otherItems);
+  return grouped;
+}
+
+// ========================================================
 // 4. RENDER BẢNG LỊCH SỬ LỌC TRONG POPUP
 // ========================================================
 function renderFilterHistoryTable() {
@@ -1040,8 +1087,8 @@ function renderFilterHistoryTable() {
   const table = document.getElementById('historyTable');
   if (!tbody) return;
 
-  // Thu thập các mục
-  const dupList = filterHistoryList.filter(h => h.sourceType === 'dup');
+  // Thu thập các mục (Tab Trùng lặp tự động xếp các nhóm trùng ở cạnh nhau)
+  const dupList = groupDuplicateHistoryEntries(filterHistoryList.filter(h => h.sourceType === 'dup'));
   const smartList = filterHistoryList.filter(h => h.sourceType === 'smart');
   const formatList = filterHistoryList.filter(h => h.sourceType === 'format');
   const manualTableList = filterHistoryList.filter(h => h.sourceType === 'table');

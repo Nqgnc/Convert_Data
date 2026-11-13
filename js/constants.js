@@ -150,3 +150,8 @@ let PASSIVE_PROTECT_CONFIG = getActivePassiveProtectConfig();
 function refreshPassiveProtectConfig() {
   PASSIVE_PROTECT_CONFIG = getActivePassiveProtectConfig();
 }
+
+function isAllPassiveProtectDisabled() {
+  if (typeof activePassiveProtectColIds === 'undefined' || !activePassiveProtectColIds) return false;
+  return activePassiveProtectColIds.size === 0;
+}

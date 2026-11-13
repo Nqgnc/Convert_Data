@@ -1109,6 +1109,9 @@ function applyPassiveProtectSelection() {
   // 2. Cập nhật các chỉ số thống kê & badge
   if (typeof updateGeneralStats === 'function') updateGeneralStats();
   updatePassiveProtectButtonUI();
+  if (typeof updateDupDeleteDropdownUI === 'function') {
+    updateDupDeleteDropdownUI();
+  }
 
   // 3. Render lại bảng chính
   if (typeof renderTable === 'function') renderTable();

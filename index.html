@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
   <script src="xlsx.full.min.js"></script>
-  <link rel="stylesheet" href="css/style.css?v=20261113_fixed_cols">
+  <link rel="stylesheet" href="css/style.css?v=20261113_smart_dup">
 </head>
 <body>
 
@@ -188,9 +188,32 @@
             <button type="button" class="btn btn-primary" id="btnRunDupCheckDb" onclick="runDuplicateCheckDb()" disabled title="Kho IndexedDB chưa có dữ liệu để kiểm tra trùng" style="opacity: 0.5; cursor: not-allowed;">
               🗄️ Kiểm tra trong DB
             </button>
-            <button type="button" class="btn btn-danger" id="btnOpenDupDeleteModal" onclick="openDupDeleteModal()">
-              🗑️ Xóa dữ liệu
-            </button>
+            <!-- NÚT XÓA DỮ LIỆU CÓ DROPDOWN CHỌN XÓA THƯỜNG / XÓA THÔNG MINH -->
+            <div class="dup-delete-btn-group" id="dupDeleteBtnGroup" style="position: relative; display: inline-flex;">
+              <button type="button" class="btn btn-danger" id="btnOpenDupDeleteDropdown" onclick="toggleDupDeleteDropdown(event)" title="Nhấn để chọn phương thức xóa dữ liệu trùng lặp" style="display: inline-flex; align-items: center; gap: 6px;">
+                <span>🗑️ Xóa dữ liệu</span>
+                <span class="dup-delete-caret">▾</span>
+              </button>
+              <div class="dup-delete-dropdown-menu" id="dupDeleteDropdownMenu" style="display: none;" onclick="event.stopPropagation()">
+                <button type="button" class="dup-delete-item" id="optDupDeleteNormal" onclick="selectDupDeleteMode('normal')">
+                  <div class="dup-delete-item-icon">🗑️</div>
+                  <div class="dup-delete-item-info">
+                    <div class="dup-delete-item-title">Xóa thường</div>
+                    <div class="dup-delete-item-desc">Giữ lại cơ sở gốc đầu tiên, xóa các cơ sở trùng lặp và chuyển vào lịch sử lọc.</div>
+                  </div>
+                </button>
+                <button type="button" class="dup-delete-item" id="optDupDeleteSmart" onclick="selectDupDeleteMode('smart')">
+                  <div class="dup-delete-item-icon">⚡</div>
+                  <div class="dup-delete-item-info">
+                    <div class="dup-delete-item-title" style="display: flex; align-items: center; gap: 6px; justify-content: space-between;">
+                      <span>Xóa thông minh</span>
+                      <span class="badge-smart-shield-req" id="smartShieldReqBadge">Yêu cầu tắt khiên</span>
+                    </div>
+                    <div class="dup-delete-item-desc">Ưu tiên cơ sở có Báo giá/Hợp đồng gần dữ liệu gốc nhất làm gốc mới; xóa các cơ sở trùng còn lại và chuyển vào lịch sử lọc.</div>
+                  </div>
+                </button>
+              </div>
+            </div>
             <button type="button" class="btn btn-subtle" id="btnHistoryDup" onclick="openFilterHistoryModal('dup')" title="Xem lịch sử lọc trùng lặp" style="cursor: pointer;">
               📜 Lịch sử lọc
             </button>
@@ -1070,13 +1093,13 @@
     <div class="modal-dialog" style="max-width: 580px;">
       <div class="modal-header">
         <div class="modal-title">
-          <span>🗑️</span> Chọn Phương Án Xóa Dữ Liệu Trùng Lặp
+          <span id="dupDeleteModalIcon">🗑️</span> <span id="dupDeleteModalTitle">Chọn Phương Án Xóa Dữ Liệu Trùng Lặp</span>
         </div>
         <button class="close-btn" onclick="closeDupDeleteModal()">✕</button>
       </div>
 
       <div class="modal-body" style="padding: 18px 22px; display: flex; flex-direction: column; gap: 14px;">
-        <div style="font-size: 0.86rem; color: var(--text-muted); line-height: 1.5;">
+        <div style="font-size: 0.86rem; color: var(--text-muted); line-height: 1.5;" id="dupDeleteRuleDesc">
           Quy tắc xóa: Hệ thống sẽ <strong>giữ lại cơ sở đầu tiên tìm thấy</strong>, và loại bỏ toàn bộ các dòng bị trùng lặp đứng phía sau theo các tiêu chí đã chọn.
         </div>
 
@@ -1117,9 +1140,9 @@
           </label>
         </div>
 
-        <div style="background: #e0f2fe; border: 1px solid #7dd3fc; border-radius: var(--radius-sm); padding: 9px 12px; font-size: 0.78rem; color: #0369a1; display: flex; align-items: center; gap: 8px;">
+        <div id="dupModalShieldAlert" style="background: #e0f2fe; border: 1px solid #7dd3fc; border-radius: var(--radius-sm); padding: 9px 12px; font-size: 0.78rem; color: #0369a1; display: flex; align-items: center; gap: 8px;">
           <span style="font-size: 1.1rem;">🛡️</span>
-          <span id="dupModalShieldDesc"><strong>Bảo vệ thụ động tối cao:</strong> Các dòng trùng lặp có dữ liệu tại 4 cột (Ngày tương tác, Báo giá Gmail, Gửi Zalo, Báo giá Zalo) sẽ được bảo tồn nguyên vẹn, tuyệt đối không bị xóa!</span>
+          <span id="dupModalShieldDesc"><strong>Bảo vệ thụ động tối cao:</strong> Các dòng trùng lặp có dữ liệu tại các cột khiên bảo vệ sẽ được bảo tồn nguyên vẹn, tuyệt đối không bị xóa!</span>
         </div>
 
         <div style="background: var(--bg-card-subtle); border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 10px 12px; font-size: 0.78rem; color: var(--text-muted);">
@@ -1284,18 +1307,18 @@
 
 
   <!-- SCRIPTS & APPLICATION MODULES -->
-  <script src="js/constants.js"></script>
+  <script src="js/constants.js?v=20261113_smart_dup"></script>
   <script src="js/state.js"></script>
   <script src="js/utils.js"></script>
   <script src="js/bulk-select.js"></script>
   <script src="js/sample-data.js"></script>
   <script src="js/db.js"></script>
-  <script src="js/history.js"></script>
-  <script src="js/filters.js"></script>
-  <script src="js/duplicates.js"></script>
+  <script src="js/history.js?v=20261113_smart_dup"></script>
+  <script src="js/filters.js?v=20261113_smart_dup"></script>
+  <script src="js/duplicates.js?v=20261113_smart_dup"></script>
   <script src="js/parser.js"></script>
   <script src="js/table.js"></script>
   <script src="js/inline-edit.js"></script>
-  <script src="js/app.js"></script>
+  <script src="js/app.js?v=20261113_smart_dup"></script>
 </body>
 </html>

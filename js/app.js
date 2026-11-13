@@ -70,4 +70,9 @@ window.addEventListener('DOMContentLoaded', () => {
   if (typeof updatePassiveProtectButtonUI === 'function') {
     updatePassiveProtectButtonUI();
   }
+
+  // Cập nhật trạng thái lựa chọn Xóa thường / Xóa thông minh
+  if (typeof updateDupDeleteDropdownUI === 'function') {
+    updateDupDeleteDropdownUI();
+  }
 });

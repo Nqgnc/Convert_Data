@@ -971,6 +971,131 @@ tbody tr.is-format-warned td.col-hotel-name {
   flex-wrap: wrap;
 }
 
+/* DROPDOWN CHỌN CÁCH XÓA DỮ LIỆU TRÙNG LẶP (XÓA THƯỜNG / XÓA THÔNG MINH) */
+.dup-delete-btn-group {
+  position: relative;
+  display: inline-flex;
+}
+
+.dup-delete-caret {
+  font-size: 0.72rem;
+  transition: transform 0.2s ease;
+  user-select: none;
+}
+
+.dup-delete-btn-group.open .dup-delete-caret {
+  transform: rotate(180deg);
+}
+
+.dup-delete-dropdown-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  background: var(--bg-card, #ffffff);
+  border: 1px solid var(--border-color, #e2e8f0);
+  border-radius: var(--radius-md, 8px);
+  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.2), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
+  min-width: 330px;
+  max-width: 360px;
+  z-index: 1070;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+[data-theme="dark"] .dup-delete-dropdown-menu {
+  background: #1e293b;
+  border-color: #334155;
+  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.5);
+}
+
+.dup-delete-item {
+  width: 100%;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  cursor: pointer;
+  text-align: left;
+  transition: all 0.15s ease;
+  font-family: inherit;
+}
+
+.dup-delete-item:hover:not(.disabled) {
+  background: var(--bg-card-subtle, #f8fafc);
+  border-color: var(--border-color, #cbd5e1);
+}
+
+[data-theme="dark"] .dup-delete-item:hover:not(.disabled) {
+  background: #334155;
+  border-color: #475569;
+}
+
+.dup-delete-item-icon {
+  font-size: 1.25rem;
+  line-height: 1;
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.dup-delete-item-info {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  flex: 1;
+}
+
+.dup-delete-item-title {
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: var(--text-main);
+}
+
+.dup-delete-item-desc {
+  font-size: 0.74rem;
+  color: var(--text-muted);
+  line-height: 1.4;
+}
+
+.dup-delete-item.disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  filter: grayscale(0.2);
+}
+
+.badge-smart-shield-req {
+  font-size: 0.65rem;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: #fef2f2;
+  color: #dc2626;
+  border: 1px solid #fecaca;
+  white-space: nowrap;
+}
+
+[data-theme="dark"] .badge-smart-shield-req {
+  background: #450a0a;
+  color: #fca5a5;
+  border-color: #7f1d1d;
+}
+
+.badge-smart-shield-ok {
+  background: #ecfdf5 !important;
+  color: #059669 !important;
+  border-color: #a7f3d0 !important;
+}
+
+[data-theme="dark"] .badge-smart-shield-ok {
+  background: #064e3b !important;
+  color: #6ee7b7 !important;
+  border-color: #047857 !important;
+}
+
 .dup-criteria-wrapper {
   display: flex;
   flex-direction: column;
