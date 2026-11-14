@@ -465,3 +465,20 @@ function getMainActiveDataset() {
   }
   return hotelDataset.filter(item => !isItemHiddenByTableFilters(item));
 }
+
+/**
+ * LẤY SỐ THỨ TỰ (STT) CỦA DÒNG GỐC TRÙNG LẶP
+ * - Dòng Trùng: lấy STT gốc từ dupPhoneFirstStt / dupEmailFirstStt / dupNameFirstStt / dupRootStt
+ * - Dòng Gốc (isDupFirst): lấy chính STT ban đầu của dòng (originalStt)
+ * - Mặc định: fallback về originalStt
+ */
+function getDupRootStt(item) {
+  if (!item) return 999999;
+  if (item.dupPhoneFirstStt) return item.dupPhoneFirstStt;
+  if (item.dupEmailFirstStt) return item.dupEmailFirstStt;
+  if (item.dupNameFirstStt) return item.dupNameFirstStt;
+  if (item.dupRootStt) return item.dupRootStt;
+  if (item.isDupFirst) return item.originalStt || 0;
+  return item.originalStt || 999999;
+}
+

@@ -281,6 +281,17 @@ function renderTable() {
         trClasses.push('row-dash-group-start');
       }
     }
+    if (currentFilter === 'duplicate') {
+      const getRoot = (typeof getDupRootStt === 'function')
+        ? getDupRootStt
+        : (item => (item ? (item.dupPhoneFirstStt || item.dupEmailFirstStt || item.dupNameFirstStt || item.dupRootStt || (item.isDupFirst ? item.originalStt : null)) : null));
+      const curRoot = getRoot(row);
+      const prevRow = pageRows[idx - 1];
+      const prevRoot = prevRow ? getRoot(prevRow) : null;
+      if (prevRow && curRoot && prevRoot && curRoot !== prevRoot) {
+        trClasses.push('row-dup-group-start');
+      }
+    }
     if (isFormatWarned) {
       trClasses.push('is-format-warned');
     } else if (isDual) {

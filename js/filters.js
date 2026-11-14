@@ -1804,6 +1804,32 @@ function applyFilters() {
     });
   }
 
+  // Sắp xếp bị động chỉ trong tab Trùng: Gốc và các dòng Trùng của gốc đó nằm cạnh nhau
+  if (currentFilter === 'duplicate') {
+    displayedDataset.sort((a, b) => {
+      const rootA = (typeof getDupRootStt === 'function')
+        ? getDupRootStt(a)
+        : (a.dupPhoneFirstStt || a.dupEmailFirstStt || a.dupNameFirstStt || a.dupRootStt || (a.isDupFirst ? a.originalStt : a.originalStt));
+      const rootB = (typeof getDupRootStt === 'function')
+        ? getDupRootStt(b)
+        : (b.dupPhoneFirstStt || b.dupEmailFirstStt || b.dupNameFirstStt || b.dupRootStt || (b.isDupFirst ? b.originalStt : b.originalStt));
+
+      if (rootA !== rootB) {
+        return rootA - rootB;
+      }
+
+      // Cùng nhóm gốc: Dòng Gốc (isDupFirst) luôn đứng đầu nhóm
+      const isFirstA = !!a.isDupFirst;
+      const isFirstB = !!b.isDupFirst;
+      if (isFirstA !== isFirstB) {
+        return isFirstA ? -1 : 1;
+      }
+
+      // Các dòng trùng đứng sau sắp xếp theo thứ tự xuất hiện gốc (STT thực tế)
+      return (a.originalStt || 0) - (b.originalStt || 0);
+    });
+  }
+
   document.getElementById('smartStatDisplay').textContent = displayedDataset.length.toLocaleString();
   renderTable();
   if (typeof updateFilterHistoryButtons === 'function') updateFilterHistoryButtons();

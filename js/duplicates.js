@@ -81,6 +81,7 @@ function runDuplicateCheckFile() {
     item.isDup = false;
     item.isDupFirst = false;
     item.isDupDb = false;
+    item.dupRootStt = null;
     item.dupNameFirstStt = null;
     item.dupPhoneFirstStt = null;
     item.dupEmailFirstStt = null;
@@ -154,8 +155,10 @@ function runDuplicateCheckFile() {
         if (idx === entry.firstIdx) {
           item.isDupFirst = true;
           item.hasDupNameFollowers = true;
+          item.dupRootStt = item.originalStt || (idx + 1);
         } else {
           item.dupNameFirstStt = entry.firstStt;
+          item.dupRootStt = entry.firstStt;
           isRowDup = true;
           dupNameCount++;
         }
@@ -169,8 +172,10 @@ function runDuplicateCheckFile() {
         if (idx === entry.firstIdx) {
           item.isDupFirst = true;
           item.hasDupPhoneFollowers = true;
+          item.dupRootStt = item.originalStt || (idx + 1);
         } else {
           item.dupPhoneFirstStt = entry.firstStt;
+          item.dupRootStt = entry.firstStt;
           isRowDup = true;
           dupPhoneCount++;
         }
@@ -184,8 +189,10 @@ function runDuplicateCheckFile() {
         if (idx === entry.firstIdx) {
           item.isDupFirst = true;
           item.hasDupEmailFollowers = true;
+          item.dupRootStt = item.originalStt || (idx + 1);
         } else {
           item.dupEmailFirstStt = entry.firstStt;
+          item.dupRootStt = entry.firstStt;
           isRowDup = true;
           dupEmailCount++;
         }
@@ -267,6 +274,7 @@ async function runDuplicateCheckDb() {
       item.isDup = false;
       item.isDupFirst = false; // Không đánh dấu gốc theo yêu cầu
       item.isDupDb = false;
+      item.dupRootStt = null;
       item.dupNameFirstStt = null;
       item.dupPhoneFirstStt = null;
       item.dupEmailFirstStt = null;
@@ -415,6 +423,7 @@ function resetDupCheckState() {
     i.isDup = false;
     i.isDupFirst = false;
     i.isDupDb = false;
+    i.dupRootStt = null;
     i.dupNameFirstStt = null;
     i.dupPhoneFirstStt = null;
     i.dupEmailFirstStt = null;
@@ -993,6 +1002,7 @@ async function executeSmartDuplicateDeletion(target) {
       item.originalStt = idx + 1;
       item.isDup = false;
       item.isDupFirst = false;
+      item.dupRootStt = null;
       item.dupNameFirstStt = null;
       item.dupPhoneFirstStt = null;
       item.dupEmailFirstStt = null;
@@ -1138,6 +1148,7 @@ async function executeNormalDuplicateDeletion(target) {
         item.isDup = false;
       }
       item.isDupFirst = false;
+      item.dupRootStt = null;
       item.dupNameFirstStt = null;
       item.dupPhoneFirstStt = null;
       item.dupEmailFirstStt = null;

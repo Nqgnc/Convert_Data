@@ -2133,6 +2133,25 @@ tbody tr.is-duplicate td.col-hotel-name {
   border-left: 3px solid var(--danger);
 }
 
+/* DÒNG GỐC TRÙNG LẶP (⭐ Gốc) */
+tbody tr.is-duplicate-first td {
+  background-color: #fefce8 !important;
+}
+[data-theme="dark"] tbody tr.is-duplicate-first td {
+  background-color: #272008 !important;
+}
+tbody tr.is-duplicate-first td.col-hotel-name {
+  border-left: 3px solid #eab308;
+}
+
+/* PHÂN TÁCH GIỮA CÁC NHÓM TRÙNG LẶP TRONG TAB TRÙNG */
+tbody tr.row-dup-group-start td {
+  border-top: 2px solid #cbd5e1 !important;
+}
+[data-theme="dark"] tbody tr.row-dup-group-start td {
+  border-top: 2px solid #475569 !important;
+}
+
 .hotel-name-cell {
   font-weight: 700;
   color: var(--primary);
