@@ -1430,13 +1430,177 @@ function onDropdownFilterChange() {
   applyFilters();
 }
 
-function setFilter(filterType) {
-  currentFilter = filterType;
+// ========================================================
+// QUẢN LÝ TRẠNG THÁI CUỘN & CHỌN DỮ LIỆU ĐỘC LẬP THEO TỪNG TAB BẢNG CHÍNH
+// ========================================================
+
+function createDefaultMainTabState() {
+  return {
+    selectedIds: new Set(),
+    scrollTop: 0,
+    scrollLeft: 0,
+    windowScrollY: 0,
+    currentPage: 1
+  };
+}
+
+const mainTableTabStates = {
+  all: createDefaultMainTabState(),
+  'passive-protect': createDefaultMainTabState(),
+  duplicate: createDefaultMainTabState(),
+  'email-x': createDefaultMainTabState(),
+  'zalo-x': createDefaultMainTabState(),
+  'ai-read': createDefaultMainTabState(),
+  selected: createDefaultMainTabState()
+};
+
+function getMainTabState(tabKey) {
+  const k = tabKey || 'all';
+  if (!mainTableTabStates[k]) {
+    mainTableTabStates[k] = createDefaultMainTabState();
+  }
+  return mainTableTabStates[k];
+}
+
+function saveCurrentMainTabState() {
+  const currentTab = currentFilter || 'all';
+  const state = getMainTabState(currentTab);
+
+  if (typeof mainTableBulkManager !== 'undefined' && mainTableBulkManager) {
+    state.selectedIds = new Set(mainTableBulkManager.selectedIds);
+  }
+
+  state.currentPage = currentPage || 1;
+
+  const container = document.getElementById('tableContainer');
+  if (container) {
+    state.scrollTop = container.scrollTop || 0;
+    state.scrollLeft = container.scrollLeft || 0;
+  }
+  if (typeof window !== 'undefined') {
+    state.windowScrollY = window.scrollY || window.pageYOffset || 0;
+  }
+}
+
+function restoreMainTableScrollAndSelection() {
+  const currentTab = currentFilter || 'all';
+  const state = getMainTabState(currentTab);
+
+  if (typeof mainTableBulkManager !== 'undefined' && mainTableBulkManager) {
+    mainTableBulkManager.selectedIds = new Set(state.selectedIds);
+  }
+
+  const container = document.getElementById('tableContainer');
+  if (container) {
+    container.scrollTop = state.scrollTop || 0;
+    container.scrollLeft = state.scrollLeft || 0;
+  }
+  if (typeof window !== 'undefined' && state.windowScrollY) {
+    window.scrollTo({ top: state.windowScrollY, behavior: 'instant' });
+  }
+
+  if (typeof mainTableBulkManager !== 'undefined' && mainTableBulkManager) {
+    mainTableBulkManager.syncUI();
+  }
+}
+
+function restoreMainTabState(targetFilter) {
+  const targetTab = targetFilter || 'all';
+  const state = getMainTabState(targetTab);
+
+  // 1. Phục hồi danh sách chọn cho tab đích
+  if (typeof mainTableBulkManager !== 'undefined' && mainTableBulkManager) {
+    // Nếu tab đích là 'selected' và chưa có ID riêng, nhưng tab trước có chọn:
+    // sao chép các dòng đã chọn sang tab 'selected' để hiển thị ngay
+    if (targetTab === 'selected' && state.selectedIds.size === 0 && mainTableBulkManager.selectedIds.size > 0) {
+      state.selectedIds = new Set(mainTableBulkManager.selectedIds);
+    }
+    mainTableBulkManager.selectedIds = new Set(state.selectedIds);
+  }
+
+  // 2. Phục hồi trang hiện tại của tab
+  currentPage = state.currentPage || 1;
+
+  // 3. Cập nhật currentFilter và class active trên các filter-pill
+  currentFilter = targetTab;
   document.querySelectorAll('.filter-pill').forEach(pill => {
-    pill.classList.toggle('active', pill.dataset.filter === filterType);
+    pill.classList.toggle('active', pill.dataset.filter === targetTab);
   });
-  currentPage = 1;
+
+  // 4. Áp dụng bộ lọc và render lại bảng
   applyFilters();
+
+  // 5. Phục hồi vị trí cuộn trên container và window
+  const container = document.getElementById('tableContainer');
+  if (container) {
+    container.scrollTop = state.scrollTop || 0;
+    container.scrollLeft = state.scrollLeft || 0;
+  }
+  if (typeof window !== 'undefined' && state.windowScrollY) {
+    window.scrollTo({ top: state.windowScrollY, behavior: 'instant' });
+  }
+
+  // Khôi phục thêm một lần qua requestAnimationFrame để đảm bảo sau khi DOM render xong
+  requestAnimationFrame(() => {
+    if (container) {
+      container.scrollTop = state.scrollTop || 0;
+      container.scrollLeft = state.scrollLeft || 0;
+    }
+  });
+
+  // 6. Đồng bộ lại trạng thái chọn hàng loạt trên UI
+  if (typeof mainTableBulkManager !== 'undefined' && mainTableBulkManager) {
+    mainTableBulkManager.syncUI();
+  }
+}
+
+function purgeInvalidIdsFromMainTabStates() {
+  if (typeof hotelDataset === 'undefined' || !Array.isArray(hotelDataset)) return;
+  const validIds = new Set(hotelDataset.map(item => String(item.id)));
+  for (const tabKey of Object.keys(mainTableTabStates)) {
+    const state = mainTableTabStates[tabKey];
+    if (state && state.selectedIds) {
+      for (const id of Array.from(state.selectedIds)) {
+        if (!validIds.has(String(id))) {
+          state.selectedIds.delete(id);
+        }
+      }
+    }
+  }
+}
+
+function setupMainTableScrollListener() {
+  const container = document.getElementById('tableContainer');
+  if (container && !container._hasScrollPersistenceListener) {
+    container._hasScrollPersistenceListener = true;
+    container.addEventListener('scroll', () => {
+      const state = (typeof getMainTabState === 'function') ? getMainTabState(currentFilter) : null;
+      if (state) {
+        state.scrollTop = container.scrollTop;
+        state.scrollLeft = container.scrollLeft;
+      }
+    }, { passive: true });
+  }
+
+  if (typeof window !== 'undefined' && !window._hasMainTableWindowScrollListener) {
+    window._hasMainTableWindowScrollListener = true;
+    window.addEventListener('scroll', () => {
+      const state = (typeof getMainTabState === 'function') ? getMainTabState(currentFilter) : null;
+      if (state) {
+        state.windowScrollY = window.scrollY || window.pageYOffset || 0;
+      }
+    }, { passive: true });
+  }
+}
+
+function setFilter(filterType) {
+  const target = filterType || 'all';
+  if (target !== currentFilter) {
+    saveCurrentMainTabState();
+    restoreMainTabState(target);
+  } else {
+    applyFilters();
+  }
 }
 
 // ========================================================

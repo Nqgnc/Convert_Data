@@ -40,6 +40,14 @@ function initMainTableBulkManager() {
 // ========================================================
 // TAB SWITCH
 function switchTab(tabKey) {
+  // Nếu đang ở tab main mà chuyển sang tab khác (ví dụ: schema): lưu trạng thái cuộn & chọn của bảng chính
+  const mainTabContent = document.getElementById('tab-main');
+  if (mainTabContent && mainTabContent.classList.contains('active') && tabKey !== 'main') {
+    if (typeof saveCurrentMainTabState === 'function') {
+      saveCurrentMainTabState();
+    }
+  }
+
   document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
   document.querySelectorAll('.nav-btn').forEach(btn => btn.classList.remove('active'));
 
@@ -52,6 +60,15 @@ function switchTab(tabKey) {
       btn.classList.add('active');
     }
   });
+
+  // Khi quay lại tab main: khôi phục vị trí cuộn & chọn
+  if (tabKey === 'main') {
+    requestAnimationFrame(() => {
+      if (typeof restoreMainTableScrollAndSelection === 'function') {
+        restoreMainTableScrollAndSelection();
+      }
+    });
+  }
 }
 
 // TOGGLE STICKY COLUMNS
@@ -519,6 +536,11 @@ function renderTable() {
   // Đồng bộ trạng thái chọn hàng loạt & nút Xóa đã chọn trên bảng chính
   if (!mainTableBulkManager) initMainTableBulkManager();
   if (mainTableBulkManager) mainTableBulkManager.syncUI();
+
+  // Thiết lập lắng nghe cuộn trên tableContainer
+  if (typeof setupMainTableScrollListener === 'function') {
+    setupMainTableScrollListener();
+  }
 }
 
 function changePage(delta) {
@@ -719,6 +741,7 @@ function executeDeleteSingleRow() {
   closeConfirmDeleteModal();
 
   // Đánh giá lại toàn bộ và cập nhật giao diện
+  if (typeof purgeInvalidIdsFromMainTabStates === 'function') purgeInvalidIdsFromMainTabStates();
   if (typeof analyzeAndCheckDuplicates === 'function') analyzeAndCheckDuplicates();
   if (typeof evaluatePassiveProtectionOnDataset === 'function') evaluatePassiveProtectionOnDataset();
   if (typeof evaluateSmartFiltersOnDataset === 'function') evaluateSmartFiltersOnDataset();
@@ -775,6 +798,7 @@ function bulkDeleteMainTableRows(selectedIds) {
   }
 
   // Đánh giá lại toàn bộ và cập nhật giao diện
+  if (typeof purgeInvalidIdsFromMainTabStates === 'function') purgeInvalidIdsFromMainTabStates();
   if (typeof analyzeAndCheckDuplicates === 'function') analyzeAndCheckDuplicates();
   if (typeof evaluatePassiveProtectionOnDataset === 'function') evaluatePassiveProtectionOnDataset();
   if (typeof evaluateSmartFiltersOnDataset === 'function') evaluateSmartFiltersOnDataset();
@@ -805,6 +829,11 @@ function clearCurrentData() {
     formatWarnedCount = 0;
     formatTotalChecked = 0;
     if (mainTableBulkManager) mainTableBulkManager.clearSelection();
+    if (typeof mainTableTabStates !== 'undefined') {
+      for (const k of Object.keys(mainTableTabStates)) {
+        if (typeof createDefaultMainTabState === 'function') mainTableTabStates[k] = createDefaultMainTabState();
+      }
+    }
     if (typeof switchActiveWarningType === 'function') switchActiveWarningType('none');
     document.getElementById('fileInput').value = '';
     updateCurrentFileNameDisplay('');

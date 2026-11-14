@@ -191,6 +191,17 @@ function restoreTabState(targetTab) {
     }
   }
 
+  // Khôi phục thêm một lần qua requestAnimationFrame để đảm bảo sau reflow DOM
+  requestAnimationFrame(() => {
+    if (container) {
+      container.scrollTop = state.scrollTop || 0;
+      container.scrollLeft = state.scrollLeft || 0;
+      if (typeof renderHistoryVirtualSlice === 'function') {
+        renderHistoryVirtualSlice(true);
+      }
+    }
+  });
+
   // 9. Đồng bộ giao diện checkbox và các nút bulk
   if (historyBulkManager) {
     historyBulkManager.syncUI();
@@ -931,12 +942,20 @@ function openFilterHistoryModal(source) {
   isHistoryModalOpen = true;
   hasPendingMainTableUpdate = false;
 
-  // Cho bảng chính bên ngoài tạm nghỉ hiển thị và giải phóng layout engine
-  const cardWrapper = document.getElementById('tableCardWrapper');
-  if (cardWrapper) cardWrapper.classList.add('table-paused-background');
+  // 1. Lưu lại chính xác vị trí cuộn & chọn của bảng chính bên ngoài
+  if (typeof saveCurrentMainTabState === 'function') {
+    saveCurrentMainTabState();
+  }
 
   const modal = document.getElementById('filterHistoryModal');
   if (!modal) return;
+
+  // 2. Mở modal trước để container popup được hiển thị và tính toán layout
+  modal.classList.add('open');
+
+  // Cho bảng chính bên ngoài tạm nghỉ hiển thị và giải phóng layout engine
+  const cardWrapper = document.getElementById('tableCardWrapper');
+  if (cardWrapper) cardWrapper.classList.add('table-paused-background');
 
   const targetTab = source || currentHistorySource || 'all';
   restoreTabState(targetTab);
@@ -945,15 +964,27 @@ function openFilterHistoryModal(source) {
   updateHistoryShowSelectedOnlyUI();
   if (typeof initInlineEditing === 'function') initInlineEditing();
   if (typeof initHistoryColumnResize === 'function') initHistoryColumnResize();
-  modal.classList.add('open');
+
+  // 3. Đảm bảo khôi phục vị trí cuộn chính xác sau khi modal đã mở hoàn tất
+  requestAnimationFrame(() => {
+    const container = document.getElementById('historyTableContainer');
+    const state = getHistoryTabState(currentHistorySource);
+    if (container && state) {
+      container.scrollTop = state.scrollTop || 0;
+      container.scrollLeft = state.scrollLeft || 0;
+      if (typeof renderHistoryVirtualSlice === 'function') {
+        renderHistoryVirtualSlice(true);
+      }
+    }
+  });
 }
 
 function closeFilterHistoryModal() {
+  // 1. Lưu lại toàn bộ trạng thái cuộn & chọn của tab hiện tại trước khi đóng modal
+  saveCurrentTabState();
+
   const modal = document.getElementById('filterHistoryModal');
   if (modal) modal.classList.remove('open');
-
-  // Lưu lại toàn bộ trạng thái của tab hiện tại trước khi đóng modal
-  saveCurrentTabState();
 
   closeHistoryReasonDropdown();
   closeHistorySearchColDropdown();
@@ -972,6 +1003,13 @@ function closeFilterHistoryModal() {
     if (typeof populateDropdownFilters === 'function') populateDropdownFilters();
     if (typeof applyFilters === 'function') applyFilters();
   }
+
+  // 2. Khôi phục lại chính xác vị trí cuộn & chọn của bảng chính bên ngoài
+  requestAnimationFrame(() => {
+    if (typeof restoreMainTableScrollAndSelection === 'function') {
+      restoreMainTableScrollAndSelection();
+    }
+  });
 }
 
 function setHistorySourceFilter(source) {
@@ -1613,6 +1651,11 @@ function renderHistoryVirtualSlice(force = false) {
     container._hasVirtualScrollListener = true;
     let isScrollTicking = false;
     container.addEventListener('scroll', () => {
+      const state = (typeof getHistoryTabState === 'function') ? getHistoryTabState(currentHistorySource) : null;
+      if (state) {
+        state.scrollTop = container.scrollTop;
+        state.scrollLeft = container.scrollLeft;
+      }
       if (!isScrollTicking) {
         requestAnimationFrame(() => {
           renderHistoryVirtualSlice();
