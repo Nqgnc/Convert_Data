@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
   <script src="xlsx.full.min.js"></script>
-  <link rel="stylesheet" href="css/style.css?v=20261114_tab_scroll_persist">
+  <link rel="stylesheet" href="css/style.css?v=20261114_active_display_cols">
 </head>
 <body>
 
@@ -472,6 +472,11 @@
               </div>
             </div>
           </div>
+
+          <!-- NÚT HIỂN THỊ CHỦ ĐỘNG (ĐẶT NGAY BÊN CẠNH Ô TÌM KIẾM) -->
+          <button type="button" class="filter-select btn-active-display" id="btnActiveDisplayCols" onclick="openActiveDisplayModal()" title="Bấm để tùy chọn các cột hiển thị trên bảng chính" style="cursor: pointer; display: inline-flex; align-items: center; gap: 6px; font-weight: 600;">
+            <span>👁️</span> Hiển thị chủ động (<span id="activeDisplayColCount" style="color: #0284c7; font-weight: 700;">26</span>)
+          </button>
         </div>
 
         <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
@@ -1303,23 +1308,89 @@
     </div>
   </div>
 
+  <!-- ========================================================
+       MODAL HIỂN THỊ CHỦ ĐỘNG (ACTIVE DISPLAY COLUMNS CONFIG MODAL)
+       ======================================================== -->
+  <div class="modal-backdrop" id="activeDisplayModal" onclick="if (event.target === this) closeActiveDisplayModal()">
+    <div class="modal-dialog" style="max-width: 720px; width: 95%; max-height: 90vh; display: flex; flex-direction: column;">
+      <div class="modal-header" style="border-bottom: 1px solid var(--border-color); padding: 16px 20px;">
+        <div class="modal-title" style="display: flex; align-items: center; gap: 10px; color: #0284c7; font-size: 1.1rem; font-weight: 700;">
+          <span style="font-size: 1.35rem;">👁️</span>
+          <div>
+            <div>Hiển Thị Chủ Động (Tùy Chọn Cột)</div>
+            <div style="font-size: 0.76rem; font-weight: 500; color: var(--text-muted); margin-top: 2px;">
+              Tùy chọn danh sách các cột dữ liệu hiển thị trên bảng chính theo nhu cầu người dùng
+            </div>
+          </div>
+        </div>
+        <button class="close-btn" onclick="closeActiveDisplayModal()">✕</button>
+      </div>
+
+      <div class="modal-body" style="padding: 18px 20px; overflow-y: auto; flex: 1 1 auto; display: flex; flex-direction: column; gap: 14px;">
+        <!-- BANNER GIẢI THÍCH -->
+        <div style="background: rgba(2, 132, 199, 0.08); border: 1px solid rgba(2, 132, 199, 0.25); border-radius: var(--radius-sm); padding: 12px 14px; font-size: 0.82rem; color: var(--text-main); line-height: 1.5; display: flex; gap: 10px;">
+          <span style="font-size: 1.2rem; line-height: 1;">💡</span>
+          <div>
+            <strong>Cơ chế hiển thị:</strong> Toàn bộ bảng chính sẽ chỉ hiển thị các cột được tích chọn dưới đây. Khi <strong>sao chép dữ liệu (Copy Dữ Liệu / Copy Json)</strong>, hệ thống <strong>vẫn sao chép đầy đủ 26 cột chuẩn</strong> của các dòng hiển thị.<br>
+            <span style="font-size: 0.78rem; color: var(--text-muted); margin-top: 2px; display: inline-block;">📌 <em>Cột 1 (Tên khách sạn) là cột định danh và ghim cố định nên luôn luôn được hiển thị.</em></span>
+          </div>
+        </div>
+
+        <!-- THANH CÔNG CỤ TÌM KIẾM & THAO TÁC NHANH -->
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; background: var(--bg-card-subtle); padding: 10px 14px; border-radius: var(--radius-sm); border: 1px solid var(--border-color);">
+          <div style="position: relative; flex: 1 1 220px; min-width: 180px;">
+            <input type="text" id="activeDisplayColSearchInput" placeholder="🔍 Tìm kiếm cột..." oninput="filterActiveDisplayColList(this.value)" style="width: 100%; padding: 6px 12px; font-size: 0.82rem; border-radius: var(--radius-sm); border: 1px solid var(--border-color); background: var(--bg-card); color: var(--text-main);">
+          </div>
+          <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+            <button type="button" class="btn btn-subtle" style="padding: 5px 10px; font-size: 0.78rem; font-weight: 600;" onclick="resetDefaultActiveDisplayCols()" title="Hiển thị lại đầy đủ 26 cột chuẩn">
+              🔄 Mặc định (26 cột)
+            </button>
+            <button type="button" class="btn btn-subtle" style="padding: 5px 10px; font-size: 0.78rem;" onclick="setAllActiveDisplayCols(true)">
+              ☑️ Chọn tất cả
+            </button>
+            <button type="button" class="btn btn-subtle" style="padding: 5px 10px; font-size: 0.78rem;" onclick="setAllActiveDisplayCols(false)">
+              ⏹️ Bỏ chọn các cột khác
+            </button>
+          </div>
+        </div>
+
+        <!-- DANH SÁCH 26 CỘT PHÂN THEO NHÓM -->
+        <div id="activeDisplayColContainer" style="display: flex; flex-direction: column; gap: 14px;">
+          <!-- RENDER DYNAMIC VIA JS -->
+        </div>
+      </div>
+
+      <div class="modal-footer" style="padding: 14px 20px; border-top: 1px solid var(--border-color); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+        <div style="font-size: 0.86rem; color: var(--text-muted);">
+          Đang chọn: <strong id="activeDisplayModalSelectedCount" style="color: #0284c7; font-size: 1.05rem;">26</strong> / 26 cột
+        </div>
+        <div style="display: flex; gap: 10px;">
+          <button type="button" class="btn btn-subtle" onclick="closeActiveDisplayModal()">Hủy bỏ</button>
+          <button type="button" class="btn btn-primary" onclick="applyActiveDisplaySelection()" style="padding: 7px 18px; font-size: 0.86rem; font-weight: 700; display: inline-flex; align-items: center; gap: 6px;">
+            <span>💾</span> Áp dụng
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- TOAST CONTAINER -->
   <div class="toast-container" id="toastContainer"></div>
 
 
   <!-- SCRIPTS & APPLICATION MODULES -->
-  <script src="js/constants.js?v=20261114_tab_scroll_persist"></script>
-  <script src="js/state.js"></script>
-  <script src="js/utils.js?v=20261114_tab_scroll_persist"></script>
+  <script src="js/constants.js?v=20261114_active_display_cols"></script>
+  <script src="js/state.js?v=20261114_active_display_cols"></script>
+  <script src="js/utils.js?v=20261114_active_display_cols"></script>
   <script src="js/bulk-select.js"></script>
   <script src="js/sample-data.js"></script>
   <script src="js/db.js"></script>
-  <script src="js/history.js?v=20261114_tab_scroll_persist"></script>
-  <script src="js/filters.js?v=20261114_tab_scroll_persist"></script>
-  <script src="js/duplicates.js?v=20261114_tab_scroll_persist"></script>
-  <script src="js/parser.js"></script>
-  <script src="js/table.js?v=20261114_tab_scroll_persist"></script>
+  <script src="js/history.js?v=20261114_active_display_cols"></script>
+  <script src="js/filters.js?v=20261114_active_display_cols"></script>
+  <script src="js/duplicates.js?v=20261114_active_display_cols"></script>
+  <script src="js/parser.js?v=20261114_active_display_cols"></script>
+  <script src="js/table.js?v=20261114_active_display_cols"></script>
   <script src="js/inline-edit.js"></script>
-  <script src="js/app.js?v=20261114_tab_scroll_persist"></script>
+  <script src="js/app.js?v=20261114_active_display_cols"></script>
 </body>
 </html>

@@ -245,6 +245,9 @@ function renderTable() {
   `;
 
   for (let i = 1; i < 26; i++) {
+    if (typeof activeDisplayColIds !== 'undefined' && activeDisplayColIds && !activeDisplayColIds.has(i)) {
+      continue;
+    }
     const col = SCHEMA_26[i];
     let badgeClass = 'b-base';
     if (col.group === 'email') badgeClass = 'b-email';
@@ -416,6 +419,9 @@ function renderTable() {
     `;
 
     for (let colId = 1; colId < 26; colId++) {
+      if (typeof activeDisplayColIds !== 'undefined' && activeDisplayColIds && !activeDisplayColIds.has(colId)) {
+        continue;
+      }
       const colDef = SCHEMA_26[colId];
       const val = row.cells[colId] || '';
       // Các cột cấm chỉnh sửa trên Bảng chính:
@@ -540,6 +546,11 @@ function renderTable() {
   // Thiết lập lắng nghe cuộn trên tableContainer
   if (typeof setupMainTableScrollListener === 'function') {
     setupMainTableScrollListener();
+  }
+
+  // Đồng bộ số lượng cột hiển thị chủ động trên nút bộ lọc
+  if (typeof updateActiveDisplayButtonUI === 'function') {
+    updateActiveDisplayButtonUI();
   }
 }
 

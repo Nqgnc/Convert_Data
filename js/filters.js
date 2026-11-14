@@ -1130,6 +1130,209 @@ function applyPassiveProtectSelection() {
   }
 }
 
+// ========================================================
+// QUẢN LÝ HIỂN THỊ CHỦ ĐỘNG (ACTIVE DISPLAY COLUMNS CONFIG)
+// ========================================================
+
+let tempActiveDisplayColIds = (typeof activeDisplayColIds !== 'undefined' && activeDisplayColIds)
+  ? new Set(activeDisplayColIds)
+  : new Set(Array.from({ length: 26 }, (_, i) => i));
+
+function updateActiveDisplayButtonUI() {
+  const btn = document.getElementById('btnActiveDisplayCols');
+  const countEl = document.getElementById('activeDisplayColCount');
+  const count = (typeof activeDisplayColIds !== 'undefined' && activeDisplayColIds) ? activeDisplayColIds.size : 26;
+  if (countEl) countEl.textContent = count;
+  if (btn) {
+    if (count < 26) {
+      btn.classList.add('is-filtered');
+      btn.title = `Đang hiển thị tùy chọn ${count}/26 cột dữ liệu trên bảng chính (Bấm để tùy chỉnh)`;
+    } else {
+      btn.classList.remove('is-filtered');
+      btn.title = `Bấm để tùy chọn các cột hiển thị trên bảng chính (Hiện đang hiển thị đầy đủ 26 cột)`;
+    }
+  }
+}
+
+function openActiveDisplayModal() {
+  tempActiveDisplayColIds = (typeof activeDisplayColIds !== 'undefined' && activeDisplayColIds)
+    ? new Set(activeDisplayColIds)
+    : new Set(Array.from({ length: 26 }, (_, i) => i));
+  // Luôn đảm bảo cột 0 (Tên khách sạn) được chọn
+  tempActiveDisplayColIds.add(0);
+
+  const searchInput = document.getElementById('activeDisplayColSearchInput');
+  if (searchInput) searchInput.value = '';
+
+  renderActiveDisplayColList('');
+
+  const modal = document.getElementById('activeDisplayModal');
+  if (modal) modal.classList.add('open');
+}
+
+function closeActiveDisplayModal() {
+  const modal = document.getElementById('activeDisplayModal');
+  if (modal) modal.classList.remove('open');
+}
+
+function renderActiveDisplayColList(searchQuery = '') {
+  const container = document.getElementById('activeDisplayColContainer');
+  if (!container) return;
+
+  const q = String(searchQuery || '').trim().toLowerCase();
+
+  const groups = [
+    { key: 'base', title: '🏨 Nhóm Thông Tin Cơ Bản (Cột 1 - 7)', icon: '🏨' },
+    { key: 'email', title: '📧 Nhóm Tiến Trình Email (Cột 8 - 15)', icon: '📧' },
+    { key: 'zalo', title: '💬 Nhóm Tiến Trình Zalo (Cột 16 - 23)', icon: '💬' },
+    { key: 'extra', title: '🌐 Nhóm Khác & Địa Chỉ (Cột 24 - 26)', icon: '🌐' }
+  ];
+
+  let totalVisible = 0;
+  let html = '';
+
+  groups.forEach(grp => {
+    const colsInGroup = SCHEMA_26.filter(col => {
+      if (col.group !== grp.key) return false;
+      if (!q) return true;
+      const searchTarget = `${col.id + 1} ${col.name} ${col.badge} ${col.key}`.toLowerCase();
+      return searchTarget.includes(q);
+    });
+
+    if (colsInGroup.length === 0) return;
+    totalVisible += colsInGroup.length;
+
+    html += `
+      <div class="protect-group-box">
+        <div class="protect-group-title">
+          <span>${grp.icon}</span> ${grp.title}
+        </div>
+        <div class="protect-grid">
+    `;
+
+    colsInGroup.forEach(col => {
+      const isLocked = (col.id === 0); // Cột 0 (Tên khách sạn) luôn cố định
+      const isChecked = isLocked ? true : tempActiveDisplayColIds.has(col.id);
+      const activeClass = isChecked ? ' active' : '';
+      const lockedClass = isLocked ? ' is-locked' : '';
+
+      html += `
+        <label class="active-col-card${activeClass}${lockedClass}" id="activeColCard_${col.id}" ${isLocked ? 'onclick="onLockedColClick(event)"' : ''}>
+          <input type="checkbox" class="active-col-cb" data-col-id="${col.id}" ${isChecked ? 'checked' : ''} ${isLocked ? 'disabled title="Cột định danh & ghim cố định - Luôn luôn được hiển thị"' : `onchange="toggleActiveDisplayCol(${col.id}, this.checked)"`}>
+          <div class="protect-col-info">
+            <div class="protect-col-name" title="Cột ${col.id + 1}: ${escapeHtml(col.name)}">
+              Cột ${col.id + 1}: ${escapeHtml(col.name)}
+            </div>
+            <div class="protect-col-meta">
+              <span class="th-badge b-${col.group}" style="font-size: 0.65rem; padding: 1px 4px;">${col.badge}</span>
+              ${isLocked ? '<span class="badge-col-locked" title="Cột định danh & ghim cố định - Luôn luôn hiển thị">📌 Cố định</span>' : ''}
+            </div>
+          </div>
+        </label>
+      `;
+    });
+
+    html += `
+        </div>
+      </div>
+    `;
+  });
+
+  if (totalVisible === 0) {
+    html = `<div style="text-align: center; color: var(--text-muted); padding: 30px;">Không tìm thấy cột nào khớp với từ khóa "<strong>${escapeHtml(q)}</strong>"</div>`;
+  }
+
+  container.innerHTML = html;
+
+  const countBadge = document.getElementById('activeDisplayModalSelectedCount');
+  if (countBadge) countBadge.textContent = tempActiveDisplayColIds.size;
+}
+
+function onLockedColClick(event) {
+  event.preventDefault();
+  if (typeof showToast === 'function') {
+    showToast('Cột Tên khách sạn là cột định danh và ghim cố định nên luôn luôn được hiển thị!', 'info');
+  }
+}
+
+function toggleActiveDisplayCol(colId, isChecked) {
+  if (colId === 0) return; // Không cho phép bỏ chọn Cột 0 (Tên khách sạn)
+
+  if (isChecked) {
+    tempActiveDisplayColIds.add(colId);
+  } else {
+    tempActiveDisplayColIds.delete(colId);
+  }
+
+  // Đảm bảo luôn giữ cột 0
+  tempActiveDisplayColIds.add(0);
+
+  const card = document.getElementById(`activeColCard_${colId}`);
+  if (card) {
+    if (isChecked) card.classList.add('active');
+    else card.classList.remove('active');
+  }
+
+  const countBadge = document.getElementById('activeDisplayModalSelectedCount');
+  if (countBadge) countBadge.textContent = tempActiveDisplayColIds.size;
+}
+
+function setAllActiveDisplayCols(selectAll) {
+  if (selectAll) {
+    SCHEMA_26.forEach(c => tempActiveDisplayColIds.add(c.id));
+  } else {
+    tempActiveDisplayColIds.clear();
+    tempActiveDisplayColIds.add(0); // Luôn giữ cột 0
+  }
+
+  const q = document.getElementById('activeDisplayColSearchInput')?.value || '';
+  renderActiveDisplayColList(q);
+}
+
+function resetDefaultActiveDisplayCols() {
+  tempActiveDisplayColIds = new Set(Array.from({ length: 26 }, (_, i) => i));
+  const q = document.getElementById('activeDisplayColSearchInput')?.value || '';
+  renderActiveDisplayColList(q);
+  if (typeof showToast === 'function') {
+    showToast('Đã chọn hiển thị đầy đủ 26 cột chuẩn. Bấm Áp Dụng để xác nhận!', 'info');
+  }
+}
+
+function filterActiveDisplayColList(query) {
+  renderActiveDisplayColList(query);
+}
+
+function applyActiveDisplaySelection() {
+  // Đảm bảo luôn có cột 0 (Tên khách sạn)
+  tempActiveDisplayColIds.add(0);
+  activeDisplayColIds = new Set(tempActiveDisplayColIds);
+
+  try {
+    localStorage.setItem('active_display_col_ids', JSON.stringify(Array.from(activeDisplayColIds)));
+  } catch (e) {
+    console.warn('Lỗi khi lưu active_display_col_ids vào localStorage:', e);
+  }
+
+  // Cập nhật giao diện nút bên ngoài
+  updateActiveDisplayButtonUI();
+
+  // Render lại bảng chính theo cấu hình cột mới
+  if (typeof renderTable === 'function') {
+    renderTable();
+  }
+
+  closeActiveDisplayModal();
+
+  const count = activeDisplayColIds.size;
+  if (typeof showToast === 'function') {
+    if (count === 26) {
+      showToast('Đã hiển thị đầy đủ 26 cột trên bảng chính!', 'success');
+    } else {
+      showToast(`Đã áp dụng hiển thị ${count}/26 cột trên bảng chính. Dữ liệu sao chép (Copy Dữ Liệu / Copy Json) vẫn bảo tồn đầy đủ 26 cột!`, 'success');
+    }
+  }
+}
+
 function evaluateSmartFiltersOnDataset() {
   evaluatePassiveProtectionOnDataset();
 

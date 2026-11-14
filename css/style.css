@@ -2838,6 +2838,81 @@ textarea.form-control {
 }
 
 /* ========================================================
+   MODAL & NÚT HIỂN THỊ CHỦ ĐỘNG (ACTIVE DISPLAY COLUMNS)
+   ======================================================== */
+.btn-active-display {
+  transition: all 0.2s ease;
+}
+.btn-active-display:hover {
+  border-color: #0284c7 !important;
+  color: #0284c7 !important;
+}
+.btn-active-display.is-filtered {
+  border-color: #0284c7 !important;
+  background: rgba(2, 132, 199, 0.08) !important;
+  color: #0284c7 !important;
+}
+.active-col-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-color);
+  background: var(--bg-card-subtle);
+  cursor: pointer;
+  user-select: none;
+  transition: all 0.15s ease;
+}
+.active-col-card:hover:not(.is-locked) {
+  border-color: #0284c7;
+  background: rgba(2, 132, 199, 0.05);
+}
+.active-col-card.active {
+  border-color: #0284c7;
+  background: rgba(2, 132, 199, 0.1);
+  box-shadow: 0 0 0 1px #0284c7;
+}
+[data-theme="dark"] .active-col-card.active {
+  background: rgba(2, 132, 199, 0.18);
+  border-color: #38bdf8;
+  box-shadow: 0 0 0 1px #38bdf8;
+}
+.active-col-card.is-locked {
+  cursor: not-allowed;
+  opacity: 0.92;
+  border-color: #94a3b8;
+  background: rgba(148, 163, 184, 0.1);
+}
+[data-theme="dark"] .active-col-card.is-locked {
+  border-color: #475569;
+  background: rgba(71, 85, 105, 0.2);
+}
+.active-col-card input[type="checkbox"] {
+  accent-color: #0284c7;
+  cursor: pointer;
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+.active-col-card.is-locked input[type="checkbox"] {
+  cursor: not-allowed;
+  opacity: 0.8;
+}
+.badge-col-locked {
+  background: rgba(100, 116, 139, 0.15);
+  color: #475569;
+  padding: 1px 6px;
+  border-radius: 3px;
+  font-size: 0.65rem;
+  font-weight: 700;
+}
+[data-theme="dark"] .badge-col-locked {
+  background: rgba(148, 163, 184, 0.2);
+  color: #94a3b8;
+}
+
+/* ========================================================
    FILTER HISTORY MODAL & TABLE STYLES (LỊCH SỬ LỌC)
    ======================================================== */
 .history-modal-dialog {

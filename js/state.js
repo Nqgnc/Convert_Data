@@ -92,3 +92,21 @@ let dashDupsChecked = false;
 let dashDupsGroups = [];
 let historyDashDupsChecked = false;
 let historyDashDupsGroups = [];
+
+// ========================================================
+// ACTIVE DISPLAY COLUMNS STATE (HIỂN THỊ CHỦ ĐỘNG TRÊN BẢNG CHÍNH)
+// Mặc định hiển thị đầy đủ 26 cột (0 đến 25)
+// ========================================================
+const DEFAULT_ACTIVE_DISPLAY_COL_IDS = Array.from({ length: 26 }, (_, i) => i);
+let activeDisplayColIds = new Set(DEFAULT_ACTIVE_DISPLAY_COL_IDS);
+try {
+  const savedDisplayCols = localStorage.getItem('active_display_col_ids');
+  if (savedDisplayCols) {
+    const parsed = JSON.parse(savedDisplayCols);
+    if (Array.isArray(parsed) && parsed.length > 0) {
+      activeDisplayColIds = new Set(parsed);
+      // Cột 0 (Tên khách sạn) là cột định danh & ghim cố định nên luôn luôn được hiển thị
+      activeDisplayColIds.add(0);
+    }
+  }
+} catch (e) {}
