@@ -1199,17 +1199,21 @@ function updateActiveDisplayModalTabUI() {
   }
 
   // Cập nhật tab button Mục tiêu
-  if (tabTargetBtn && targetStatusBadge) {
+  if (tabTargetBtn) {
     if (tempIsTargetDataFilterEnabled) {
       tabTargetBtn.classList.remove('is-disabled');
       tabTargetBtn.setAttribute('title', 'Nhấp để chuyển sang tab Hiển thị dữ liệu mục tiêu');
-      targetStatusBadge.textContent = 'BẬT';
-      targetStatusBadge.classList.add('is-on');
+      if (targetStatusBadge) {
+        targetStatusBadge.textContent = 'BẬT';
+        targetStatusBadge.classList.add('is-on');
+      }
     } else {
       tabTargetBtn.classList.add('is-disabled');
       tabTargetBtn.setAttribute('title', 'Tab bị vô hiệu hóa vì nút "Hiện dữ liệu mục tiêu" đang TẮT');
-      targetStatusBadge.textContent = 'TẮT';
-      targetStatusBadge.classList.remove('is-on');
+      if (targetStatusBadge) {
+        targetStatusBadge.textContent = 'TẮT';
+        targetStatusBadge.classList.remove('is-on');
+      }
     }
   }
 

@@ -2912,30 +2912,38 @@ textarea.form-control {
   color: #94a3b8;
 }
 
-/* TABS CHUYỂN ĐỔI TRONG POPUP HIỂN THỊ CHỦ ĐỘNG */
+/* TABS CHUYỂN ĐỔI TRONG POPUP HIỂN THỊ CHỦ ĐỘNG (FULL CHIỀU RỘNG 50% - 50%) */
 .active-display-tab-header {
-  padding: 10px 20px 0 20px;
-  border-bottom: 1px solid var(--border-color);
+  padding: 0;
+  margin: 0;
+  border-bottom: 2px solid var(--border-color);
   display: flex;
-  gap: 8px;
+  width: 100%;
   background: var(--bg-card-subtle);
+  box-sizing: border-box;
 }
 .active-display-tab-btn {
-  padding: 8px 16px;
-  font-size: 0.84rem;
+  flex: 1 1 50%;
+  width: 50%;
+  padding: 13px 18px;
+  font-size: 0.88rem;
   font-weight: 700;
-  border: 1px solid transparent;
-  border-bottom: none;
-  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+  border: none;
+  border-bottom: 3px solid transparent;
+  border-radius: 0;
   background: transparent;
   color: var(--text-muted);
   cursor: pointer;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  transition: all 0.15s ease;
+  justify-content: center;
+  gap: 8px;
+  transition: all 0.2s ease;
   position: relative;
-  bottom: -1px;
+  box-sizing: border-box;
+}
+.active-display-tab-btn:first-child {
+  border-right: 1px solid var(--border-color);
 }
 .active-display-tab-btn:hover:not(.is-disabled) {
   color: #0284c7;
@@ -2944,26 +2952,90 @@ textarea.form-control {
 .active-display-tab-btn.active {
   color: #0284c7;
   background: var(--bg-card);
-  border-color: var(--border-color);
-  border-bottom: 2px solid #0284c7;
+  border-bottom: 3px solid #0284c7;
 }
 .active-display-tab-btn.is-disabled {
-  opacity: 0.45;
+  opacity: 0.42;
   cursor: not-allowed;
-  filter: grayscale(0.8);
+  filter: grayscale(0.85);
+  background: rgba(0, 0, 0, 0.02);
 }
-.tab-target-badge {
-  font-size: 0.65rem;
-  font-weight: 800;
-  padding: 1px 6px;
-  border-radius: 10px;
-  background: #94a3b8;
-  color: #ffffff;
-  margin-left: 4px;
+[data-theme="dark"] .active-display-tab-btn.is-disabled {
+  background: rgba(255, 255, 255, 0.02);
+}
+
+/* THANH CÔNG CỤ TÌM KIẾM & NÚT THAO TÁC CỐ ĐỊNH TRONG POPUP HIỂN THỊ CHỦ ĐỘNG */
+.active-display-toolbar {
+  background: var(--bg-card-subtle);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  padding: 10px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  box-sizing: border-box;
+}
+.active-display-search-box {
+  width: 100%;
+}
+.active-display-search-box input {
+  width: 100%;
+  padding: 7px 12px;
+  font-size: 0.82rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-color);
+  background: var(--bg-card);
+  color: var(--text-main);
+  box-sizing: border-box;
+}
+.active-display-actions-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: nowrap;
+  width: 100%;
+  box-sizing: border-box;
+}
+.active-display-btn-group-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.btn-toolbar-fixed {
+  padding: 6px 12px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  white-space: nowrap;
+  height: 34px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  flex-shrink: 0;
+}
+.btn-target-toggle-fixed {
+  width: 215px;
+  min-width: 215px;
+  max-width: 215px;
+  height: 34px;
+  padding: 6px 10px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  flex-shrink: 0;
   transition: all 0.2s ease;
 }
-.tab-target-badge.is-on {
-  background: #10b981;
+.btn-target-toggle-fixed .target-status-fixed {
+  display: inline-block;
+  width: 34px;
+  text-align: center;
+  font-weight: 800;
 }
 
 /* NÚT BẬT/TẮT HIỆN DỮ LIỆU MỤC TIÊU */

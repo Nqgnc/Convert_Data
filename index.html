@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
   <script src="xlsx.full.min.js"></script>
-  <link rel="stylesheet" href="css/style.css?v=20261115_active_display_target">
+  <link rel="stylesheet" href="css/style.css?v=20261115_tab_layout_fixed">
 </head>
 <body>
 
@@ -1312,7 +1312,7 @@
        MODAL HIỂN THỊ CHỦ ĐỘNG (ACTIVE DISPLAY COLUMNS & TARGET DATA MODAL)
        ======================================================== -->
   <div class="modal-backdrop" id="activeDisplayModal" onclick="if (event.target === this) closeActiveDisplayModal()">
-    <div class="modal-dialog" style="max-width: 760px; width: 95%; max-height: 90vh; display: flex; flex-direction: column;">
+    <div class="modal-dialog" style="max-width: 820px; width: 96%; max-height: 90vh; display: flex; flex-direction: column;">
       <div class="modal-header" style="border-bottom: 1px solid var(--border-color); padding: 16px 20px;">
         <div class="modal-title" style="display: flex; align-items: center; gap: 10px; color: #0284c7; font-size: 1.1rem; font-weight: 700;">
           <span style="font-size: 1.35rem;">👁️</span>
@@ -1326,14 +1326,13 @@
         <button class="close-btn" onclick="closeActiveDisplayModal()">✕</button>
       </div>
 
-      <!-- 2 TABS CHUYỂN ĐỔI PHÍA ĐẦU POPUP DƯỚI TIÊU ĐỀ -->
+      <!-- 2 TABS CHUYỂN ĐỔI: 50% - 50% CĂN CHỈNH BẰNG NHAU & FULL CHIỀU RỘNG POPUP -->
       <div class="active-display-tab-header">
         <button type="button" class="active-display-tab-btn active" id="tabBtnActiveCols" onclick="switchActiveDisplayTab('cols')">
           <span>📋</span> Hiển thị chủ động theo cột
         </button>
         <button type="button" class="active-display-tab-btn is-disabled" id="tabBtnActiveTarget" onclick="switchActiveDisplayTab('target')" title="Nhấp để chuyển sang tab Hiển thị dữ liệu mục tiêu">
           <span>🎯</span> Hiển thị dữ liệu mục tiêu
-          <span class="tab-target-badge" id="tabTargetStatusBadge">TẮT</span>
         </button>
       </div>
 
@@ -1349,24 +1348,26 @@
             </div>
           </div>
 
-          <!-- THANH CÔNG CỤ TAB 1 (KÈM NÚT HIỆN DỮ LIỆU MỤC TIÊU Ở BÊN PHẢI NÚT BỎ CHỌN CÁC CỘT KHÁC) -->
-          <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; background: var(--bg-card-subtle); padding: 10px 14px; border-radius: var(--radius-sm); border: 1px solid var(--border-color);">
-            <div style="position: relative; flex: 1 1 200px; min-width: 170px;">
-              <input type="text" id="activeDisplayColSearchInput" placeholder="🔍 Tìm kiếm cột..." oninput="filterActiveDisplayColList(this.value)" style="width: 100%; padding: 6px 12px; font-size: 0.82rem; border-radius: var(--radius-sm); border: 1px solid var(--border-color); background: var(--bg-card); color: var(--text-main);">
+          <!-- THANH CÔNG CỤ TAB 1: TÌM KIẾM HÀNG TRÊN, CÁC NÚT KÍCH THƯỚC CỐ ĐỊNH HÀNG DƯỚI (KHÔNG BỊ TỤT DÒNG) -->
+          <div class="active-display-toolbar">
+            <div class="active-display-search-box">
+              <input type="text" id="activeDisplayColSearchInput" placeholder="🔍 Tìm kiếm cột..." oninput="filterActiveDisplayColList(this.value)">
             </div>
-            <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-              <button type="button" class="btn btn-subtle" style="padding: 5px 10px; font-size: 0.78rem; font-weight: 600;" onclick="resetDefaultActiveDisplayCols()" title="Hiển thị lại đầy đủ 26 cột chuẩn">
-                🔄 Mặc định (26 cột)
-              </button>
-              <button type="button" class="btn btn-subtle" style="padding: 5px 10px; font-size: 0.78rem;" onclick="setAllActiveDisplayCols(true)">
-                ☑️ Chọn tất cả
-              </button>
-              <button type="button" class="btn btn-subtle" style="padding: 5px 10px; font-size: 0.78rem;" onclick="setAllActiveDisplayCols(false)">
-                ⏹️ Bỏ chọn các cột khác
-              </button>
-              <!-- NÚT BẬT/TẮT HIỆN DỮ LIỆU MỤC TIÊU NẰM BÊN PHẢI NÚT BỎ CHỌN CÁC CỘT KHÁC -->
-              <button type="button" class="btn btn-subtle btn-toggle-target" id="btnToggleTargetData" onclick="toggleTargetDataFilterMode()" title="Bấm để BẬT/TẮT khả năng lọc dữ liệu mục tiêu">
-                <span>🎯 Hiện dữ liệu mục tiêu:</span> <strong id="targetDataToggleText">TẮT</strong>
+            <div class="active-display-actions-row">
+              <div class="active-display-btn-group-left">
+                <button type="button" class="btn btn-subtle btn-toolbar-fixed" onclick="resetDefaultActiveDisplayCols()" title="Hiển thị lại đầy đủ 26 cột chuẩn">
+                  🔄 Mặc định (26 cột)
+                </button>
+                <button type="button" class="btn btn-subtle btn-toolbar-fixed" onclick="setAllActiveDisplayCols(true)">
+                  ☑️ Chọn tất cả
+                </button>
+                <button type="button" class="btn btn-subtle btn-toolbar-fixed" onclick="setAllActiveDisplayCols(false)">
+                  ⏹️ Bỏ chọn các cột khác
+                </button>
+              </div>
+              <!-- NÚT BẬT/TẮT HIỆN DỮ LIỆU MỤC TIÊU VỚI KÍCH THƯỚC CỐ ĐỊNH, KHÔNG BỊ DI CHUYỂN HAY TỤT DÒNG -->
+              <button type="button" class="btn btn-subtle btn-toggle-target btn-target-toggle-fixed" id="btnToggleTargetData" onclick="toggleTargetDataFilterMode()" title="Bấm để BẬT/TẮT khả năng lọc dữ liệu mục tiêu">
+                <span>🎯 Hiện dữ liệu mục tiêu:</span> <strong id="targetDataToggleText" class="target-status-fixed">TẮT</strong>
               </button>
             </div>
           </div>
@@ -1389,17 +1390,19 @@
           </div>
 
           <!-- THANH CÔNG CỤ TAB 2 -->
-          <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; background: var(--bg-card-subtle); padding: 10px 14px; border-radius: var(--radius-sm); border: 1px solid var(--border-color);">
-            <div style="position: relative; flex: 1 1 200px; min-width: 170px;">
-              <input type="text" id="activeTargetColSearchInput" placeholder="🔍 Tìm kiếm cột mục tiêu..." oninput="filterActiveTargetColList(this.value)" style="width: 100%; padding: 6px 12px; font-size: 0.82rem; border-radius: var(--radius-sm); border: 1px solid var(--border-color); background: var(--bg-card); color: var(--text-main);">
+          <div class="active-display-toolbar">
+            <div class="active-display-search-box">
+              <input type="text" id="activeTargetColSearchInput" placeholder="🔍 Tìm kiếm cột mục tiêu..." oninput="filterActiveTargetColList(this.value)">
             </div>
-            <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-              <button type="button" class="btn btn-subtle" style="padding: 5px 10px; font-size: 0.78rem; font-weight: 600;" onclick="setAllActiveTargetCols(true)">
-                ☑️ Chọn tất cả khả dụng
-              </button>
-              <button type="button" class="btn btn-subtle" style="padding: 5px 10px; font-size: 0.78rem;" onclick="setAllActiveTargetCols(false)">
-                ⏹️ Bỏ chọn tất cả
-              </button>
+            <div class="active-display-actions-row" style="justify-content: flex-start;">
+              <div class="active-display-btn-group-left">
+                <button type="button" class="btn btn-subtle btn-toolbar-fixed" onclick="setAllActiveTargetCols(true)">
+                  ☑️ Chọn tất cả khả dụng
+                </button>
+                <button type="button" class="btn btn-subtle btn-toolbar-fixed" onclick="setAllActiveTargetCols(false)">
+                  ⏹️ Bỏ chọn tất cả
+                </button>
+              </div>
             </div>
           </div>
 
@@ -1430,18 +1433,18 @@
 
 
   <!-- SCRIPTS & APPLICATION MODULES -->
-  <script src="js/constants.js?v=20261115_active_display_target"></script>
-  <script src="js/state.js?v=20261115_active_display_target"></script>
-  <script src="js/utils.js?v=20261115_active_display_target"></script>
+  <script src="js/constants.js?v=20261115_tab_layout_fixed"></script>
+  <script src="js/state.js?v=20261115_tab_layout_fixed"></script>
+  <script src="js/utils.js?v=20261115_tab_layout_fixed"></script>
   <script src="js/bulk-select.js"></script>
   <script src="js/sample-data.js"></script>
   <script src="js/db.js"></script>
-  <script src="js/history.js?v=20261115_active_display_target"></script>
-  <script src="js/filters.js?v=20261115_active_display_target"></script>
-  <script src="js/duplicates.js?v=20261115_active_display_target"></script>
-  <script src="js/parser.js?v=20261115_active_display_target"></script>
-  <script src="js/table.js?v=20261115_active_display_target"></script>
+  <script src="js/history.js?v=20261115_tab_layout_fixed"></script>
+  <script src="js/filters.js?v=20261115_tab_layout_fixed"></script>
+  <script src="js/duplicates.js?v=20261115_tab_layout_fixed"></script>
+  <script src="js/parser.js?v=20261115_tab_layout_fixed"></script>
+  <script src="js/table.js?v=20261115_tab_layout_fixed"></script>
   <script src="js/inline-edit.js"></script>
-  <script src="js/app.js?v=20261115_active_display_target"></script>
+  <script src="js/app.js?v=20261115_tab_layout_fixed"></script>
 </body>
 </html>
