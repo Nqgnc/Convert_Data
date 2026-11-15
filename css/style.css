@@ -2912,6 +2912,106 @@ textarea.form-control {
   color: #94a3b8;
 }
 
+/* TABS CHUYỂN ĐỔI TRONG POPUP HIỂN THỊ CHỦ ĐỘNG */
+.active-display-tab-header {
+  padding: 10px 20px 0 20px;
+  border-bottom: 1px solid var(--border-color);
+  display: flex;
+  gap: 8px;
+  background: var(--bg-card-subtle);
+}
+.active-display-tab-btn {
+  padding: 8px 16px;
+  font-size: 0.84rem;
+  font-weight: 700;
+  border: 1px solid transparent;
+  border-bottom: none;
+  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: all 0.15s ease;
+  position: relative;
+  bottom: -1px;
+}
+.active-display-tab-btn:hover:not(.is-disabled) {
+  color: #0284c7;
+  background: rgba(2, 132, 199, 0.05);
+}
+.active-display-tab-btn.active {
+  color: #0284c7;
+  background: var(--bg-card);
+  border-color: var(--border-color);
+  border-bottom: 2px solid #0284c7;
+}
+.active-display-tab-btn.is-disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  filter: grayscale(0.8);
+}
+.tab-target-badge {
+  font-size: 0.65rem;
+  font-weight: 800;
+  padding: 1px 6px;
+  border-radius: 10px;
+  background: #94a3b8;
+  color: #ffffff;
+  margin-left: 4px;
+  transition: all 0.2s ease;
+}
+.tab-target-badge.is-on {
+  background: #10b981;
+}
+
+/* NÚT BẬT/TẮT HIỆN DỮ LIỆU MỤC TIÊU */
+.btn-toggle-target {
+  transition: all 0.2s ease;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 600;
+}
+.btn-toggle-target:hover {
+  border-color: #10b981 !important;
+  color: #10b981 !important;
+}
+.btn-toggle-target.is-on {
+  border-color: #10b981 !important;
+  background: rgba(16, 185, 129, 0.12) !important;
+  color: #059669 !important;
+}
+[data-theme="dark"] .btn-toggle-target.is-on {
+  background: rgba(16, 185, 129, 0.2) !important;
+  color: #34d399 !important;
+}
+
+/* CỘT MỤC TIÊU BỊ LÀM MỜ DO CHƯA CHỌN HIỂN THỊ Ở TAB 1 */
+.active-col-card.is-disabled-target {
+  opacity: 0.4;
+  cursor: not-allowed !important;
+  background: rgba(0, 0, 0, 0.02) !important;
+  border: 1px dashed var(--border-color) !important;
+}
+[data-theme="dark"] .active-col-card.is-disabled-target {
+  background: rgba(255, 255, 255, 0.02) !important;
+  border-color: #334155 !important;
+}
+.badge-col-unavailable {
+  background: rgba(148, 163, 184, 0.15);
+  color: #64748b;
+  padding: 1px 6px;
+  border-radius: 3px;
+  font-size: 0.65rem;
+  font-weight: 600;
+}
+[data-theme="dark"] .badge-col-unavailable {
+  background: rgba(148, 163, 184, 0.2);
+  color: #94a3b8;
+}
+
 /* ========================================================
    FILTER HISTORY MODAL & TABLE STYLES (LỊCH SỬ LỌC)
    ======================================================== */

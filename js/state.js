@@ -110,3 +110,23 @@ try {
     }
   }
 } catch (e) {}
+
+// TARGET DATA FILTER STATE (HIỂN THỊ DỮ LIỆU MỤC TIÊU)
+let isTargetDataFilterEnabled = false;
+try {
+  const savedTargetToggle = localStorage.getItem('is_target_data_filter_enabled');
+  if (savedTargetToggle !== null) {
+    isTargetDataFilterEnabled = savedTargetToggle === 'true';
+  }
+} catch (e) {}
+
+let activeTargetColIds = new Set();
+try {
+  const savedTargetCols = localStorage.getItem('active_target_col_ids');
+  if (savedTargetCols) {
+    const parsed = JSON.parse(savedTargetCols);
+    if (Array.isArray(parsed)) {
+      activeTargetColIds = new Set(parsed);
+    }
+  }
+} catch (e) {}

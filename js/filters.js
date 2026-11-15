@@ -1131,22 +1131,45 @@ function applyPassiveProtectSelection() {
 }
 
 // ========================================================
-// QUẢN LÝ HIỂN THỊ CHỦ ĐỘNG (ACTIVE DISPLAY COLUMNS CONFIG)
+// QUẢN LÝ HIỂN THỊ CHỦ ĐỘNG (ACTIVE DISPLAY COLUMNS & TARGET DATA)
 // ========================================================
+
+let tempActiveDisplayTab = 'cols'; // 'cols' | 'target'
 
 let tempActiveDisplayColIds = (typeof activeDisplayColIds !== 'undefined' && activeDisplayColIds)
   ? new Set(activeDisplayColIds)
   : new Set(Array.from({ length: 26 }, (_, i) => i));
 
+let tempIsTargetDataFilterEnabled = (typeof isTargetDataFilterEnabled !== 'undefined')
+  ? !!isTargetDataFilterEnabled
+  : false;
+
+let tempActiveTargetColIds = (typeof activeTargetColIds !== 'undefined' && activeTargetColIds)
+  ? new Set(activeTargetColIds)
+  : new Set();
+
 function updateActiveDisplayButtonUI() {
   const btn = document.getElementById('btnActiveDisplayCols');
   const countEl = document.getElementById('activeDisplayColCount');
-  const count = (typeof activeDisplayColIds !== 'undefined' && activeDisplayColIds) ? activeDisplayColIds.size : 26;
-  if (countEl) countEl.textContent = count;
+  if (!countEl) return;
+  const colCount = (typeof activeDisplayColIds !== 'undefined' && activeDisplayColIds) ? activeDisplayColIds.size : 26;
+  const isTargetOn = (typeof isTargetDataFilterEnabled !== 'undefined' && isTargetDataFilterEnabled && typeof activeTargetColIds !== 'undefined' && activeTargetColIds.size > 0);
+  const targetCount = isTargetOn ? activeTargetColIds.size : 0;
+
+  if (isTargetOn) {
+    countEl.innerHTML = `${colCount} <span style="font-size: 0.72rem; margin-left: 2px; color: #10b981; font-weight: 800;">| 🎯 ${targetCount}</span>`;
+  } else {
+    countEl.textContent = colCount;
+  }
+
   if (btn) {
-    if (count < 26) {
+    if (isTargetOn || colCount < 26) {
       btn.classList.add('is-filtered');
-      btn.title = `Đang hiển thị tùy chọn ${count}/26 cột dữ liệu trên bảng chính (Bấm để tùy chỉnh)`;
+      if (isTargetOn) {
+        btn.title = `Đang hiển thị ${colCount}/26 cột & lọc theo ${targetCount} cột mục tiêu (Bấm để tùy chỉnh)`;
+      } else {
+        btn.title = `Đang hiển thị tùy chọn ${colCount}/26 cột dữ liệu trên bảng chính (Bấm để tùy chỉnh)`;
+      }
     } else {
       btn.classList.remove('is-filtered');
       btn.title = `Bấm để tùy chọn các cột hiển thị trên bảng chính (Hiện đang hiển thị đầy đủ 26 cột)`;
@@ -1154,17 +1177,131 @@ function updateActiveDisplayButtonUI() {
   }
 }
 
+function updateActiveDisplayModalTabUI() {
+  const tabColsBtn = document.getElementById('tabBtnActiveCols');
+  const tabTargetBtn = document.getElementById('tabBtnActiveTarget');
+  const targetStatusBadge = document.getElementById('tabTargetStatusBadge');
+  const toggleBtn = document.getElementById('btnToggleTargetData');
+  const toggleText = document.getElementById('targetDataToggleText');
+  const targetFooterSummary = document.getElementById('activeTargetFooterSummary');
+
+  // Cập nhật nút toggle ở Tab 1
+  if (toggleBtn && toggleText) {
+    if (tempIsTargetDataFilterEnabled) {
+      toggleBtn.classList.add('is-on');
+      toggleText.textContent = 'BẬT';
+      toggleText.style.color = '#10b981';
+    } else {
+      toggleBtn.classList.remove('is-on');
+      toggleText.textContent = 'TẮT';
+      toggleText.style.color = 'var(--text-muted)';
+    }
+  }
+
+  // Cập nhật tab button Mục tiêu
+  if (tabTargetBtn && targetStatusBadge) {
+    if (tempIsTargetDataFilterEnabled) {
+      tabTargetBtn.classList.remove('is-disabled');
+      tabTargetBtn.setAttribute('title', 'Nhấp để chuyển sang tab Hiển thị dữ liệu mục tiêu');
+      targetStatusBadge.textContent = 'BẬT';
+      targetStatusBadge.classList.add('is-on');
+    } else {
+      tabTargetBtn.classList.add('is-disabled');
+      tabTargetBtn.setAttribute('title', 'Tab bị vô hiệu hóa vì nút "Hiện dữ liệu mục tiêu" đang TẮT');
+      targetStatusBadge.textContent = 'TẮT';
+      targetStatusBadge.classList.remove('is-on');
+    }
+  }
+
+  // Cập nhật tóm tắt ở footer
+  if (targetFooterSummary) {
+    if (tempIsTargetDataFilterEnabled) {
+      targetFooterSummary.innerHTML = `<strong style="color: #10b981;">BẬT</strong> (${tempActiveTargetColIds.size} cột)`;
+    } else {
+      targetFooterSummary.innerHTML = `<span style="color: var(--text-muted); font-weight: 600;">TẮT</span>`;
+    }
+  }
+
+  // Cập nhật trạng thái tab đang active
+  if (tabColsBtn) tabColsBtn.classList.toggle('active', tempActiveDisplayTab === 'cols');
+  if (tabTargetBtn) tabTargetBtn.classList.toggle('active', tempActiveDisplayTab === 'target');
+
+  const paneCols = document.getElementById('paneActiveCols');
+  const paneTarget = document.getElementById('paneActiveTarget');
+  if (paneCols) paneCols.style.display = (tempActiveDisplayTab === 'cols') ? 'flex' : 'none';
+  if (paneTarget) paneTarget.style.display = (tempActiveDisplayTab === 'target') ? 'flex' : 'none';
+}
+
+function switchActiveDisplayTab(tabKey) {
+  if (tabKey === 'target') {
+    if (!tempIsTargetDataFilterEnabled) {
+      if (typeof showToast === 'function') {
+        showToast('Vui lòng bật nút "Hiện dữ liệu mục tiêu" ở tab Hiển thị theo cột để sử dụng tính năng này!', 'info');
+      }
+      return;
+    }
+  }
+
+  tempActiveDisplayTab = tabKey;
+  updateActiveDisplayModalTabUI();
+
+  if (tabKey === 'target') {
+    const qTarget = document.getElementById('activeTargetColSearchInput')?.value || '';
+    renderActiveTargetColList(qTarget);
+  } else {
+    const qCols = document.getElementById('activeDisplayColSearchInput')?.value || '';
+    renderActiveDisplayColList(qCols);
+  }
+}
+
+function toggleTargetDataFilterMode() {
+  tempIsTargetDataFilterEnabled = !tempIsTargetDataFilterEnabled;
+
+  if (!tempIsTargetDataFilterEnabled && tempActiveDisplayTab === 'target') {
+    tempActiveDisplayTab = 'cols';
+  }
+
+  updateActiveDisplayModalTabUI();
+
+  if (typeof showToast === 'function') {
+    if (tempIsTargetDataFilterEnabled) {
+      showToast('Đã BẬT "Hiện dữ liệu mục tiêu"! Bạn có thể nhấp vào tab "Hiển thị dữ liệu mục tiêu" để chọn các cột lọc.', 'info');
+    } else {
+      showToast('Đã TẮT "Hiện dữ liệu mục tiêu". Tab mục tiêu đã được làm mờ.', 'info');
+    }
+  }
+}
+
 function openActiveDisplayModal() {
+  tempActiveDisplayTab = 'cols';
   tempActiveDisplayColIds = (typeof activeDisplayColIds !== 'undefined' && activeDisplayColIds)
     ? new Set(activeDisplayColIds)
     : new Set(Array.from({ length: 26 }, (_, i) => i));
   // Luôn đảm bảo cột 0 (Tên khách sạn) được chọn
   tempActiveDisplayColIds.add(0);
 
-  const searchInput = document.getElementById('activeDisplayColSearchInput');
-  if (searchInput) searchInput.value = '';
+  tempIsTargetDataFilterEnabled = (typeof isTargetDataFilterEnabled !== 'undefined')
+    ? !!isTargetDataFilterEnabled
+    : false;
 
+  tempActiveTargetColIds = new Set();
+  if (typeof activeTargetColIds !== 'undefined' && activeTargetColIds) {
+    activeTargetColIds.forEach(id => {
+      // Chỉ giữ những cột mục tiêu đang có trong tempActiveDisplayColIds
+      if (tempActiveDisplayColIds.has(id)) {
+        tempActiveTargetColIds.add(id);
+      }
+    });
+  }
+
+  const searchColsInput = document.getElementById('activeDisplayColSearchInput');
+  if (searchColsInput) searchColsInput.value = '';
+  const searchTargetInput = document.getElementById('activeTargetColSearchInput');
+  if (searchTargetInput) searchTargetInput.value = '';
+
+  updateActiveDisplayModalTabUI();
   renderActiveDisplayColList('');
+  renderActiveTargetColList('');
 
   const modal = document.getElementById('activeDisplayModal');
   if (modal) modal.classList.add('open');
@@ -1248,10 +1385,107 @@ function renderActiveDisplayColList(searchQuery = '') {
   if (countBadge) countBadge.textContent = tempActiveDisplayColIds.size;
 }
 
+function renderActiveTargetColList(searchQuery = '') {
+  const container = document.getElementById('activeTargetColContainer');
+  if (!container) return;
+
+  const q = String(searchQuery || '').trim().toLowerCase();
+
+  const groups = [
+    { key: 'base', title: '🏨 Nhóm Thông Tin Cơ Bản (Cột 1 - 7)', icon: '🏨' },
+    { key: 'email', title: '📧 Nhóm Tiến Trình Email (Cột 8 - 15)', icon: '📧' },
+    { key: 'zalo', title: '💬 Nhóm Tiến Trình Zalo (Cột 16 - 23)', icon: '💬' },
+    { key: 'extra', title: '🌐 Nhóm Khác & Địa Chỉ (Cột 24 - 26)', icon: '🌐' }
+  ];
+
+  let totalVisible = 0;
+  let html = '';
+
+  groups.forEach(grp => {
+    const colsInGroup = SCHEMA_26.filter(col => {
+      if (col.group !== grp.key) return false;
+      if (!q) return true;
+      const searchTarget = `${col.id + 1} ${col.name} ${col.badge} ${col.key}`.toLowerCase();
+      return searchTarget.includes(q);
+    });
+
+    if (colsInGroup.length === 0) return;
+    totalVisible += colsInGroup.length;
+
+    html += `
+      <div class="protect-group-box">
+        <div class="protect-group-title">
+          <span>${grp.icon}</span> ${grp.title}
+        </div>
+        <div class="protect-grid">
+    `;
+
+    colsInGroup.forEach(col => {
+      const isAvailableInTab1 = tempActiveDisplayColIds.has(col.id);
+      const isTargetChecked = isAvailableInTab1 && tempActiveTargetColIds.has(col.id);
+      const activeClass = isTargetChecked ? ' active' : '';
+      const disabledClass = !isAvailableInTab1 ? ' is-disabled-target' : '';
+
+      if (!isAvailableInTab1) {
+        html += `
+          <label class="active-col-card${disabledClass}" id="activeTargetCard_${col.id}" onclick="onUnavailableTargetColClick(event, ${col.id})" title="Cột này chưa được chọn hiển thị ở Tab 1">
+            <input type="checkbox" class="target-col-cb" data-col-id="${col.id}" disabled style="cursor: not-allowed; opacity: 0.35;">
+            <div class="protect-col-info">
+              <div class="protect-col-name" style="color: var(--text-muted);" title="Cột ${col.id + 1}: ${escapeHtml(col.name)}">
+                Cột ${col.id + 1}: ${escapeHtml(col.name)}
+              </div>
+              <div class="protect-col-meta">
+                <span class="badge-col-unavailable">🔒 Chưa bật ở Tab 1</span>
+              </div>
+            </div>
+          </label>
+        `;
+      } else {
+        html += `
+          <label class="active-col-card${activeClass}" id="activeTargetCard_${col.id}">
+            <input type="checkbox" class="target-col-cb" data-col-id="${col.id}" ${isTargetChecked ? 'checked' : ''} onchange="toggleActiveTargetCol(${col.id}, this.checked)">
+            <div class="protect-col-info">
+              <div class="protect-col-name" title="Cột ${col.id + 1}: ${escapeHtml(col.name)}">
+                Cột ${col.id + 1}: ${escapeHtml(col.name)}
+              </div>
+              <div class="protect-col-meta">
+                <span class="th-badge b-${col.group}" style="font-size: 0.65rem; padding: 1px 4px;">${col.badge}</span>
+                ${isTargetChecked ? '<span style="color: #10b981; font-weight: 700; font-size: 0.65rem;">🎯 Mục tiêu</span>' : ''}
+              </div>
+            </div>
+          </label>
+        `;
+      }
+    });
+
+    html += `
+        </div>
+      </div>
+    `;
+  });
+
+  if (totalVisible === 0) {
+    html = `<div style="text-align: center; color: var(--text-muted); padding: 30px;">Không tìm thấy cột nào khớp với từ khóa "<strong>${escapeHtml(q)}</strong>"</div>`;
+  }
+
+  container.innerHTML = html;
+
+  updateActiveDisplayModalTabUI();
+}
+
 function onLockedColClick(event) {
   event.preventDefault();
   if (typeof showToast === 'function') {
     showToast('Cột Tên khách sạn là cột định danh và ghim cố định nên luôn luôn được hiển thị!', 'info');
+  }
+}
+
+function onUnavailableTargetColClick(event, colId) {
+  event.preventDefault();
+  const col = SCHEMA_26[colId];
+  const name = col ? col.name : `Cột ${colId + 1}`;
+  if (typeof showToast === 'function') {
+    showToast(`Cột "${name}" chưa được chọn hiển thị ở Tab 1. Hãy sang Tab "Hiển thị chủ động theo cột" để tích chọn trước!`, 'info');
   }
 }
 
@@ -1262,6 +1496,8 @@ function toggleActiveDisplayCol(colId, isChecked) {
     tempActiveDisplayColIds.add(colId);
   } else {
     tempActiveDisplayColIds.delete(colId);
+    // Tự động bỏ chọn ở Tab Mục tiêu nếu cột này từng được chọn
+    tempActiveTargetColIds.delete(colId);
   }
 
   // Đảm bảo luôn giữ cột 0
@@ -1275,6 +1511,31 @@ function toggleActiveDisplayCol(colId, isChecked) {
 
   const countBadge = document.getElementById('activeDisplayModalSelectedCount');
   if (countBadge) countBadge.textContent = tempActiveDisplayColIds.size;
+
+  updateActiveDisplayModalTabUI();
+}
+
+function toggleActiveTargetCol(colId, isChecked) {
+  if (!tempActiveDisplayColIds.has(colId)) {
+    if (typeof showToast === 'function') {
+      showToast('Cột này chưa được chọn hiển thị ở Tab 1. Vui lòng bật ở Tab 1 trước!', 'info');
+    }
+    return;
+  }
+
+  if (isChecked) {
+    tempActiveTargetColIds.add(colId);
+  } else {
+    tempActiveTargetColIds.delete(colId);
+  }
+
+  const card = document.getElementById(`activeTargetCard_${colId}`);
+  if (card) {
+    if (isChecked) card.classList.add('active');
+    else card.classList.remove('active');
+  }
+
+  updateActiveDisplayModalTabUI();
 }
 
 function setAllActiveDisplayCols(selectAll) {
@@ -1283,23 +1544,46 @@ function setAllActiveDisplayCols(selectAll) {
   } else {
     tempActiveDisplayColIds.clear();
     tempActiveDisplayColIds.add(0); // Luôn giữ cột 0
+    // Các cột khác bị bỏ chọn thì Tab 2 cũng bị loại trừ
+    for (const id of Array.from(tempActiveTargetColIds)) {
+      if (id !== 0) tempActiveTargetColIds.delete(id);
+    }
   }
 
   const q = document.getElementById('activeDisplayColSearchInput')?.value || '';
   renderActiveDisplayColList(q);
+  updateActiveDisplayModalTabUI();
 }
 
 function resetDefaultActiveDisplayCols() {
   tempActiveDisplayColIds = new Set(Array.from({ length: 26 }, (_, i) => i));
   const q = document.getElementById('activeDisplayColSearchInput')?.value || '';
   renderActiveDisplayColList(q);
+  updateActiveDisplayModalTabUI();
   if (typeof showToast === 'function') {
     showToast('Đã chọn hiển thị đầy đủ 26 cột chuẩn. Bấm Áp Dụng để xác nhận!', 'info');
   }
 }
 
+function setAllActiveTargetCols(selectAll) {
+  if (selectAll) {
+    // Chỉ chọn các cột đang được tích chọn ở Tab 1
+    tempActiveDisplayColIds.forEach(id => tempActiveTargetColIds.add(id));
+  } else {
+    tempActiveTargetColIds.clear();
+  }
+
+  const q = document.getElementById('activeTargetColSearchInput')?.value || '';
+  renderActiveTargetColList(q);
+  updateActiveDisplayModalTabUI();
+}
+
 function filterActiveDisplayColList(query) {
   renderActiveDisplayColList(query);
+}
+
+function filterActiveTargetColList(query) {
+  renderActiveTargetColList(query);
 }
 
 function applyActiveDisplaySelection() {
@@ -1307,28 +1591,49 @@ function applyActiveDisplaySelection() {
   tempActiveDisplayColIds.add(0);
   activeDisplayColIds = new Set(tempActiveDisplayColIds);
 
+  isTargetDataFilterEnabled = tempIsTargetDataFilterEnabled;
+
+  // Lọc chỉ giữ những target col có trong activeDisplayColIds
+  activeTargetColIds = new Set();
+  tempActiveTargetColIds.forEach(id => {
+    if (activeDisplayColIds.has(id)) {
+      activeTargetColIds.add(id);
+    }
+  });
+
   try {
     localStorage.setItem('active_display_col_ids', JSON.stringify(Array.from(activeDisplayColIds)));
+    localStorage.setItem('is_target_data_filter_enabled', String(isTargetDataFilterEnabled));
+    localStorage.setItem('active_target_col_ids', JSON.stringify(Array.from(activeTargetColIds)));
   } catch (e) {
-    console.warn('Lỗi khi lưu active_display_col_ids vào localStorage:', e);
+    console.warn('Lỗi khi lưu cấu hình hiển thị chủ động vào localStorage:', e);
   }
 
   // Cập nhật giao diện nút bên ngoài
   updateActiveDisplayButtonUI();
 
-  // Render lại bảng chính theo cấu hình cột mới
+  // Áp dụng bộ lọc và render lại bảng chính
+  if (typeof applyFilters === 'function') {
+    applyFilters();
+  }
   if (typeof renderTable === 'function') {
     renderTable();
   }
 
   closeActiveDisplayModal();
 
-  const count = activeDisplayColIds.size;
+  const colCount = activeDisplayColIds.size;
+  const targetCount = activeTargetColIds.size;
+
   if (typeof showToast === 'function') {
-    if (count === 26) {
+    if (isTargetDataFilterEnabled && targetCount > 0) {
+      showToast(`Đã áp dụng: Hiển thị ${colCount} cột & lọc dữ liệu theo ${targetCount} cột mục tiêu! (Bảo tồn 26 cột khi copy)`, 'success');
+    } else if (isTargetDataFilterEnabled && targetCount === 0) {
+      showToast(`Đã áp dụng hiển thị ${colCount} cột. (Chưa chọn cột mục tiêu nào ở Tab 2)`, 'info');
+    } else if (colCount === 26) {
       showToast('Đã hiển thị đầy đủ 26 cột trên bảng chính!', 'success');
     } else {
-      showToast(`Đã áp dụng hiển thị ${count}/26 cột trên bảng chính. Dữ liệu sao chép (Copy Dữ Liệu / Copy Json) vẫn bảo tồn đầy đủ 26 cột!`, 'success');
+      showToast(`Đã áp dụng hiển thị ${colCount}/26 cột trên bảng chính. Dữ liệu sao chép (Copy Dữ Liệu / Copy Json) vẫn bảo tồn đầy đủ 26 cột!`, 'success');
     }
   }
 }
@@ -2144,6 +2449,25 @@ function applyFilters() {
     // 5. BỘ LỌC NHÂN VIÊN & LOẠI HÌNH (Staff & Category filter)
     if (filterStaffVal && item.cells[6] !== filterStaffVal) return false;
     if (filterCategoryVal && item.cells[3] !== filterCategoryVal) return false;
+
+    // 5.1 BỘ LỌC DỮ LIỆU MỤC TIÊU (HIỂN THỊ DỮ LIỆU MỤC TIÊU)
+    // Chỉ hiển thị lên các cơ sở có dữ liệu hợp lệ tại ít nhất một trong các cột mục tiêu đã chọn
+    if (typeof isTargetDataFilterEnabled !== 'undefined' && isTargetDataFilterEnabled && typeof activeTargetColIds !== 'undefined' && activeTargetColIds && activeTargetColIds.size > 0) {
+      let hasTargetData = false;
+      for (const colId of activeTargetColIds) {
+        // Cột mục tiêu phải đang nằm trong các cột được chọn hiển thị ở Tab 1
+        if (typeof activeDisplayColIds !== 'undefined' && activeDisplayColIds && !activeDisplayColIds.has(colId)) continue;
+        const cellVal = item.cells[colId];
+        if (cellVal !== undefined && cellVal !== null) {
+          const s = String(cellVal).trim();
+          if (s !== '' && s !== '-') {
+            hasTargetData = true;
+            break;
+          }
+        }
+      }
+      if (!hasTargetData) return false;
+    }
 
     // 6. NGUYÊN TẮC BẢO VỆ: Nếu bật chế độ ghim bảo vệ, dòng có khiên được giữ lại trước bộ lọc từ khóa thông minh
     const isProtected = !!(item.isPassiveProtected || item.isSmartProtected);
