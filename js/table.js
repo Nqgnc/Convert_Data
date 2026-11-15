@@ -386,11 +386,6 @@ function renderTable() {
     let dashGroupTag = '';
     if (row._isDashDup && row._dashGroupNum) {
       dashGroupTag = `<span class="badge-dash-group" title="Cơ sở thuộc nhóm trùng tên #${row._dashGroupNum}">[Nhóm ${row._dashGroupNum}]</span>`;
-      if (row._dashRoomSuffix) {
-        dashGroupTag += `<span class="badge-room-suffix" title="Hạng phòng nhận diện được">🏷️ ${escapeHtml(row._dashRoomSuffix)}</span>`;
-      } else {
-        dashGroupTag += `<span class="badge-room-suffix badge-room-base" title="Cơ sở gốc">⭐ Gốc</span>`;
-      }
     }
 
     let rowHtml = `
@@ -409,9 +404,9 @@ function renderTable() {
 
         <td class="col-hotel-name editable-cell" data-col-id="0">
           <div class="hotel-name-cell" title="${escapeHtml(hotelName)}">
-            <span>🏨</span>
+            <span class="hotel-icon-span">🏨</span>
             ${dashGroupTag}
-            <span style="overflow: hidden; text-overflow: ellipsis;">${escapeHtml(hotelName)}</span>
+            <span class="hotel-name-text" style="overflow: hidden; text-overflow: ellipsis;">${escapeHtml(hotelName)}</span>
             ${nameDupTag}
             ${statusBadge}
           </div>

@@ -1253,6 +1253,31 @@ function groupDuplicateHistoryEntries(list) {
 }
 
 // ========================================================
+// 3.9. KIỂM TRA ĐIỀU KIỆN KÍCH HOẠT DẤU GẠCH (-) (TAB TẤT CẢ VÀ TAB FORMAT)
+// ========================================================
+function isHistoryDashReasonActive() {
+  if (currentHistorySource !== 'all' && currentHistorySource !== 'format') {
+    return false;
+  }
+  if (selectedHistoryReasons && selectedHistoryReasons.size > 0) {
+    if (selectedHistoryReasons.size === 1 && selectedHistoryReasons.has('Tên chứa dấu (-)')) {
+      return true;
+    }
+    if (currentHistorySource === 'format' && selectedHistoryReasons.has('Tên chứa dấu (-)')) {
+      const otherKeys = Array.from(selectedHistoryReasons).filter(k => k !== 'Tên chứa dấu (-)');
+      if (otherKeys.length === 0) return true;
+    }
+    return false;
+  }
+  // Khi chưa lọc (selectedHistoryReasons là null)
+  const keys = Object.keys(lastComputedReasonCounts || {});
+  if (keys.length === 1 && keys[0] === 'Tên chứa dấu (-)') {
+    return true;
+  }
+  return false;
+}
+
+// ========================================================
 // 4. RENDER BẢNG LỊCH SỬ LỌC TRONG POPUP
 // ========================================================
 function renderFilterHistoryTable() {
@@ -1337,9 +1362,8 @@ function renderFilterHistoryTable() {
     });
   }
 
-  // ĐỒNG BỘ NÚT KIỂM TRA TRÙNG LẶP TRONG BẢNG NGUYÊN NHÂN DẤU GẠCH (-)
-  const isOnlyDashReason = (selectedHistoryReasons && selectedHistoryReasons.size === 1 && selectedHistoryReasons.has('Tên chứa dấu (-)')) ||
-                           (currentHistorySource === 'format' && selectedHistoryReasons && selectedHistoryReasons.has('Tên chứa dấu (-)') && !selectedHistoryReasons.has('Sai loại hình'));
+  // ĐỒNG BỘ NÚT KIỂM TRA TRÙNG LẶP VÀ CHỈNH SỬA HÀNG LOẠT TRONG BẢNG NGUYÊN NHÂN DẤU GẠCH (-) (CẢ TAB TẤT CẢ VÀ TAB FORMAT)
+  const isOnlyDashReason = isHistoryDashReasonActive();
   
   const btnHistDashCheck = document.getElementById('btnHistoryCheckDashDups');
   const btnHistDashRestore = document.getElementById('btnHistoryRestoreDashBeforeCheck');
@@ -1353,7 +1377,7 @@ function renderFilterHistoryTable() {
   if (btnHistBatchEditDash) {
     btnHistBatchEditDash.style.display = isOnlyDashReason ? 'inline-flex' : 'none';
   }
-  // Giữ nguyên batch edit state cho tab format khi chuyển tab
+  // Giữ nguyên batch edit state cho cả tab format và all khi chuyển tab
 
   if (isOnlyDashReason && historyDashDupsChecked) {
     activeItems = activeItems.filter(entry => entry.item._isDashDup);
@@ -1531,7 +1555,7 @@ function renderHistoryRowHtml(entry, index) {
   else if (entry.reason && (entry.reason.includes('Sai loại hình') || entry.reason.includes('sai loại hình'))) reasonBadgeClass = 'badge-reason-format';
 
   const isChecked = historyBulkManager ? historyBulkManager.isSelected(entry.id) : false;
-  const isCandidate = (currentHistorySource === 'format') && !!(it._batchEditCandidate && it._batchEditNewName);
+  const isCandidate = (currentHistorySource === 'format' || currentHistorySource === 'all') && !!(it._batchEditCandidate && it._batchEditNewName);
   const rowClasses = [
     isChecked ? 'is-row-selected' : '',
     isCandidate ? 'row-batch-edit-candidate' : ''
@@ -1552,11 +1576,10 @@ function renderHistoryRowHtml(entry, index) {
       </td>
       <td class="history-col-name col-hotel-name font-semibold editable-cell" data-col-id="0" title="${hotelName}">
         <div class="hotel-name-cell" title="${hotelName}">
-          <span>🏨</span>
-          ${(entry._dupGroupNum && (currentHistorySource === 'dup' || entry.sourceType === 'dup')) ? `<span class="badge-dup-group badge-dup-group-${((entry._dupGroupNum - 1) % 5) + 1}" title="Thuộc Nhóm ${entry._dupGroupNum} trùng lặp">Nhóm ${entry._dupGroupNum}</span>` : ''}
-          ${(it._isDashDup && it._dashGroupNum) ? `<span class="badge-dash-group" style="padding: 1px 6px; font-size: 0.68rem; margin-right: 4px;">[Nhóm ${it._dashGroupNum}]</span>` : ''}
-          <span class="hotel-name-text" style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1 1 auto; min-width: 0;">${escapeHtml(hotelName)}</span>
-          ${(it._isDashDup && it._dashRoomSuffix) ? `<span class="badge-room-suffix" style="padding: 1px 6px; font-size: 0.68rem; margin-left: 4px;">🏷️ ${escapeHtml(it._dashRoomSuffix)}</span>` : ''}
+          <span class="hotel-icon-span">🏨</span>
+          ${(entry._dupGroupNum && (currentHistorySource === 'dup' || entry.sourceType === 'dup')) ? `<span class="badge-dup-group badge-dup-group-${((entry._dupGroupNum - 1) % 5) + 1}" title="Thuộc Nhóm ${entry._dupGroupNum} trùng lặp">[Nhóm ${entry._dupGroupNum}]</span>` : ''}
+          ${(it._isDashDup && it._dashGroupNum) ? `<span class="badge-dash-group" title="Thuộc Nhóm ${it._dashGroupNum} trùng tên">[Nhóm ${it._dashGroupNum}]</span>` : ''}
+          <span class="hotel-name-text" title="${hotelName}">${escapeHtml(hotelName)}</span>
           ${isCandidate ? `
             <div class="batch-edit-warning-badge" title="Tên sau khi sửa: ${escapeHtml(it._batchEditNewName)}">
               <span>⚠️ Sửa thành:</span>
@@ -2259,7 +2282,7 @@ function updateConfirmBatchEditBtn() {
   const btn = document.getElementById('btnHistoryConfirmBatchEdit');
   if (!btn) return;
 
-  if (currentHistorySource !== 'format' || !isBatchEditDashActive) {
+  if ((currentHistorySource !== 'format' && currentHistorySource !== 'all') || !isBatchEditDashActive) {
     btn.style.display = 'none';
     return;
   }
