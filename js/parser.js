@@ -224,8 +224,13 @@ function parseJsonTo26Columns(jsonContent, fileName) {
   updateDupUIStats();
   if (typeof updateFormatUIStats === 'function') updateFormatUIStats();
 
-  showToast(`Đã tải thành công ${hotelDataset.length} khách sạn từ tệp JSON!`, 'success');
-  switchTab('main');
+  const isRestaurant = (typeof currentWorkspace !== 'undefined' && currentWorkspace === 'restaurant');
+  const itemType = isRestaurant ? 'nhà hàng' : 'khách sạn';
+  showToast(`Đã tải thành công ${hotelDataset.length} ${itemType} từ tệp JSON!`, 'success');
+  switchTab(isRestaurant ? 'restaurant' : 'main');
+  if (typeof saveWorkspaceState === 'function') {
+    saveWorkspaceState(currentWorkspace);
+  }
 }
 
 // PARSE 2D ARRAY INTO EXACT 26 COLUMNS
@@ -303,7 +308,9 @@ function parseSheetTo26Columns(workbook, fileName) {
   if (typeof resetHistoryTabSttCounters === 'function') resetHistoryTabSttCounters();
   dupCheckPerformed = false;
   dupStats = { total: 0, name: 0, phone: 0, email: 0 };
-  updateCurrentFileNameDisplay(fileName || 'Tệp_Khách_Sạn.xlsx');
+  const isRestaurant = (typeof currentWorkspace !== 'undefined' && currentWorkspace === 'restaurant');
+  const itemType = isRestaurant ? 'nhà hàng' : 'khách sạn';
+  updateCurrentFileNameDisplay(fileName || (isRestaurant ? 'Tệp_Nhà_Hàng.xlsx' : 'Tệp_Khách_Sạn.xlsx'));
   evaluatePassiveProtectionOnDataset();
   updateGeneralStats();
   evaluateSmartFiltersOnDataset();
@@ -312,8 +319,11 @@ function parseSheetTo26Columns(workbook, fileName) {
   updateDupUIStats();
   if (typeof updateFormatUIStats === 'function') updateFormatUIStats();
 
-  showToast(`Đã tải thành công ${hotelDataset.length} khách sạn với đủ 26 cột!`, 'success');
-  switchTab('main');
+  showToast(`Đã tải thành công ${hotelDataset.length} ${itemType} với đủ 26 cột!`, 'success');
+  switchTab(isRestaurant ? 'restaurant' : 'main');
+  if (typeof saveWorkspaceState === 'function') {
+    saveWorkspaceState(currentWorkspace);
+  }
 }
 
 function mapHeadersTo26(headers) {
@@ -553,10 +563,14 @@ function exportExcel() {
     }
   });
 
-  const workbook = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(workbook, worksheet, 'KhachSan_26Cot');
+  const isRestaurant = (typeof currentWorkspace !== 'undefined' && currentWorkspace === 'restaurant');
+  const sheetName = isRestaurant ? 'NhaHang_26Cot' : 'KhachSan_26Cot';
+  const filePrefix = isRestaurant ? 'NhaHang_Data26Cot' : 'KhachSan_Data26Cot';
 
-  const fileName = `KhachSan_Data26Cot_${new Date().toISOString().slice(0, 10)}.xlsx`;
+  const workbook = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(workbook, worksheet, sheetName);
+
+  const fileName = `${filePrefix}_${new Date().toISOString().slice(0, 10)}.xlsx`;
   XLSX.writeFile(workbook, fileName);
   showToast(`Đã xuất thành công: ${fileName}`, 'success');
 }
@@ -590,7 +604,9 @@ function loadSampleIntoTable() {
   dupCheckPerformed = false;
   dupStats = { total: 0, name: 0, phone: 0, email: 0 };
 
-  updateCurrentFileNameDisplay('Mau_26_Cot_KhachSan_Chuan.xlsx');
+  const isRestaurant = (typeof currentWorkspace !== 'undefined' && currentWorkspace === 'restaurant');
+  const itemType = isRestaurant ? 'nhà hàng' : 'khách sạn';
+  updateCurrentFileNameDisplay(isRestaurant ? 'Mau_26_Cot_NhaHang_Chuan.xlsx' : 'Mau_26_Cot_KhachSan_Chuan.xlsx');
   evaluatePassiveProtectionOnDataset();
   updateGeneralStats();
   evaluateSmartFiltersOnDataset();
@@ -598,7 +614,10 @@ function loadSampleIntoTable() {
   applyFilters();
   updateDupUIStats();
   if (typeof updateFormatUIStats === 'function') updateFormatUIStats();
-  showToast('Đã nạp 11 khách sạn mẫu với đầy đủ 4 cấp độ ưu tiên! Bạn có thể bấm "⚡ Sắp xếp ưu tiên" ở góc dưới bên phải để kiểm tra.', 'success');
+  showToast(`Đã nạp 11 ${itemType} mẫu với đầy đủ 4 cấp độ ưu tiên! Bạn có thể bấm "⚡ Sắp xếp ưu tiên" ở góc dưới bên phải để kiểm tra.`, 'success');
+  if (typeof saveWorkspaceState === 'function') {
+    saveWorkspaceState(currentWorkspace);
+  }
 }
 
 
@@ -741,8 +760,13 @@ async function loadMergedIntoMain() {
   applyFilters();
   updateDupUIStats();
   if (typeof updateFormatUIStats === 'function') updateFormatUIStats();
-  switchTab('main');
-  showToast(`Đã nạp ${hotelDataset.length} khách sạn đã ghép vào Trang Chủ!`, 'success');
+  const isRestaurant = (typeof currentWorkspace !== 'undefined' && currentWorkspace === 'restaurant');
+  const itemType = isRestaurant ? 'nhà hàng' : 'khách sạn';
+  switchTab(isRestaurant ? 'restaurant' : 'main');
+  showToast(`Đã nạp ${hotelDataset.length} ${itemType} đã ghép vào ${isRestaurant ? 'Nhà Hàng' : 'Trang Chủ'}!`, 'success');
+  if (typeof saveWorkspaceState === 'function') {
+    saveWorkspaceState(currentWorkspace);
+  }
 }
 
 // JSON CONVERSION LOGIC

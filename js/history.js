@@ -950,6 +950,14 @@ function openFilterHistoryModal(source) {
   const modal = document.getElementById('filterHistoryModal');
   if (!modal) return;
 
+  const isRestaurant = (typeof currentWorkspace !== 'undefined' && currentWorkspace === 'restaurant');
+  const titleElem = document.getElementById('historyModalTitleText');
+  if (titleElem) {
+    titleElem.textContent = isRestaurant
+      ? 'Lịch Sử Lọc & Dữ Liệu Đã Loại Bỏ (Nhà Hàng)'
+      : 'Lịch Sử Lọc & Dữ Liệu Đã Loại Bỏ (Khách Sạn)';
+  }
+
   // 2. Mở modal trước để container popup được hiển thị và tính toán layout
   modal.classList.add('open');
 
@@ -1576,7 +1584,7 @@ function renderHistoryRowHtml(entry, index) {
       </td>
       <td class="history-col-name col-hotel-name font-semibold editable-cell" data-col-id="0" title="${hotelName}">
         <div class="hotel-name-cell" title="${hotelName}">
-          <span class="hotel-icon-span">🏨</span>
+          <span class="hotel-icon-span">${(typeof currentWorkspace !== 'undefined' && currentWorkspace === 'restaurant') ? '🍽️' : '🏨'}</span>
           ${(entry._dupGroupNum && (currentHistorySource === 'dup' || entry.sourceType === 'dup')) ? `<span class="badge-dup-group badge-dup-group-${((entry._dupGroupNum - 1) % 5) + 1}" title="Thuộc Nhóm ${entry._dupGroupNum} trùng lặp">[Nhóm ${entry._dupGroupNum}]</span>` : ''}
           ${(it._isDashDup && it._dashGroupNum) ? `<span class="badge-dash-group" title="Thuộc Nhóm ${it._dashGroupNum} trùng tên">[Nhóm ${it._dashGroupNum}]</span>` : ''}
           <span class="hotel-name-text" title="${hotelName}">${escapeHtml(hotelName)}</span>

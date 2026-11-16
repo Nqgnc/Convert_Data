@@ -8,25 +8,28 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
   <script src="xlsx.full.min.js"></script>
-  <link rel="stylesheet" href="css/style.css?v=20261115_history_dash_sync">
+  <link rel="stylesheet" href="css/style.css?v=20261116_restaurant_tab">
 </head>
 <body>
 
   <!-- TOP HEADER -->
   <header class="header">
     <div class="brand">
-      <div class="brand-icon">🏨</div>
+      <div class="brand-icon" id="headerBrandIcon">🏨</div>
       <div>
-        <div class="brand-title">Data Processor &amp; Manager</div>
-        <div style="font-size: 0.75rem; color: var(--text-muted); font-weight: 600;">Hệ thống lọc &amp; chuẩn hóa dữ liệu 26 cột</div>
+        <div class="brand-title" id="headerBrandTitle">Data Processor &amp; Manager</div>
+        <div style="font-size: 0.75rem; color: var(--text-muted); font-weight: 600;" id="headerBrandSub">Hệ thống lọc &amp; chuẩn hóa dữ liệu 26 cột</div>
       </div>
     </div>
 
     <div class="nav-actions">
-      <button class="nav-btn active" onclick="switchTab('main')">
+      <button class="nav-btn active" id="navBtnMain" onclick="switchTab('main')">
         <span>🏠</span> Trang chủ
       </button>
-      <button class="nav-btn" onclick="switchTab('schema')">
+      <button class="nav-btn" id="navBtnRestaurant" onclick="switchTab('restaurant')">
+        <span>🍽️</span> Nhà hàng
+      </button>
+      <button class="nav-btn" id="navBtnSchema" onclick="switchTab('schema')">
         <span>📋</span> Quy chuẩn 26 Cột
       </button>
       <button class="theme-toggle-btn" id="themeBtn" title="Chuyển chế độ Sáng / Tối" onclick="toggleTheme()">
@@ -44,12 +47,12 @@
       <!-- HERO DROPZONE -->
       <div class="dropzone-card" id="dropzone" onclick="document.getElementById('fileInput').click()">
         <input type="file" id="fileInput" accept=".xlsx, .xls, .csv, .json" style="display: none" onchange="handleFileSelect(event)">
-        <div class="dropzone-icons">
+        <div class="dropzone-icons" id="dropzoneIcons">
           <span>📊</span>
-          <span>🏨</span>
+          <span id="dropzoneCenterIcon">🏨</span>
           <span>⚡</span>
         </div>
-        <div class="dropzone-title">Kéo thả tệp Excel (.xlsx, .xls), CSV (.csv) hoặc JSON (.json) vào đây</div>
+        <div class="dropzone-title" id="dropzoneTitle">Kéo thả tệp Excel (.xlsx, .xls), CSV (.csv) hoặc JSON (.json) vào đây</div>
         <div style="display: flex; justify-content: center;">
           <button class="btn btn-primary" onclick="event.stopPropagation(); document.getElementById('fileInput').click()">
             📂 Chọn tệp từ máy tính
@@ -97,10 +100,10 @@
       <div class="stats-grid" id="statsGrid" style="display: none;">
         <div class="stat-card">
           <div>
-            <div class="stat-title">Tổng Khách Sạn</div>
+            <div class="stat-title" id="statTotalItemsTitle">Tổng Khách Sạn</div>
             <div class="stat-value" id="statTotal">0</div>
           </div>
-          <div class="stat-icon">🏨</div>
+          <div class="stat-icon" id="statTotalItemsIcon">🏨</div>
         </div>
         <div class="stat-card">
           <div>
@@ -1433,18 +1436,18 @@
 
 
   <!-- SCRIPTS & APPLICATION MODULES -->
-  <script src="js/constants.js?v=20261115_history_dash_sync"></script>
-  <script src="js/state.js?v=20261115_history_dash_sync"></script>
-  <script src="js/utils.js?v=20261115_history_dash_sync"></script>
+  <script src="js/constants.js?v=20261116_restaurant_tab"></script>
+  <script src="js/state.js?v=20261116_restaurant_tab"></script>
+  <script src="js/utils.js?v=20261116_restaurant_tab"></script>
   <script src="js/bulk-select.js"></script>
   <script src="js/sample-data.js"></script>
   <script src="js/db.js"></script>
-  <script src="js/history.js?v=20261115_history_dash_sync"></script>
-  <script src="js/filters.js?v=20261115_history_dash_sync"></script>
-  <script src="js/duplicates.js?v=20261115_history_dash_sync"></script>
-  <script src="js/parser.js?v=20261115_history_dash_sync"></script>
-  <script src="js/table.js?v=20261115_history_dash_sync"></script>
+  <script src="js/history.js?v=20261116_restaurant_tab"></script>
+  <script src="js/filters.js?v=20261116_restaurant_tab"></script>
+  <script src="js/duplicates.js?v=20261116_restaurant_tab"></script>
+  <script src="js/parser.js?v=20261116_restaurant_tab"></script>
+  <script src="js/table.js?v=20261116_restaurant_tab"></script>
   <script src="js/inline-edit.js"></script>
-  <script src="js/app.js?v=20261115_history_dash_sync"></script>
+  <script src="js/app.js?v=20261116_restaurant_tab"></script>
 </body>
 </html>

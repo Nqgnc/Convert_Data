@@ -36,16 +36,354 @@ function initMainTableBulkManager() {
 }
 
 // ========================================================
-// ĐIỀU HƯỚNG TAB & GHIM CỘT ĐẦU TIÊN (STICKY MODE)
+// ĐIỀU HƯỚNG TAB & QUẢN LÝ KHÔNG GIAN LÀM VIỆC (WORKSPACE)
 // ========================================================
-// TAB SWITCH
-function switchTab(tabKey) {
-  // Nếu đang ở tab main mà chuyển sang tab khác (ví dụ: schema): lưu trạng thái cuộn & chọn của bảng chính
-  const mainTabContent = document.getElementById('tab-main');
-  if (mainTabContent && mainTabContent.classList.contains('active') && tabKey !== 'main') {
-    if (typeof saveCurrentMainTabState === 'function') {
-      saveCurrentMainTabState();
+function saveWorkspaceState(wsKey) {
+  if (typeof workspaces === 'undefined' || !workspaces || !workspaces[wsKey]) return;
+  const ws = workspaces[wsKey];
+
+  // 1. Dữ liệu bảng & Snapshot
+  ws.dataset = hotelDataset;
+  ws.displayedDataset = displayedDataset;
+  ws.currentFileName = currentFileName;
+  ws.originalDatasetSnapshot = originalDatasetSnapshot;
+  ws.originalDbSnapshot = originalDbSnapshot;
+
+  // 2. Bộ lọc & Tìm kiếm
+  ws.currentFilter = currentFilter;
+  ws.searchQuery = document.getElementById('searchInput')?.value || searchQuery;
+  ws.currentMainSearchColumn = currentMainSearchColumn;
+  ws.filterStaffVal = document.getElementById('filterStaff')?.value || filterStaffVal;
+  ws.filterCategoryVal = document.getElementById('filterCategory')?.value || filterCategoryVal;
+  ws.selectedProvinces = new Set(selectedProvinces);
+  ws.currentPage = currentPage;
+  ws.isStickyEnabled = isStickyEnabled;
+  ws.isProtectedPinned = isProtectedPinned;
+
+  // 3. Smart Filter & Warning
+  ws.smartFilterMode = smartFilterMode;
+  ws.smartTitleKeywords = [...smartTitleKeywords];
+  ws.smartCategoryKeywords = [...smartCategoryKeywords];
+  ws.smartProtectKeywords = [...smartProtectKeywords];
+  ws.activeWarningType = activeWarningType;
+  ws.formatCheckPerformed = formatCheckPerformed;
+  ws.formatWarnedCount = formatWarnedCount;
+  ws.formatTotalChecked = formatTotalChecked;
+  ws.formatActiveReasonFilter = formatActiveReasonFilter;
+  ws.dashDupsChecked = dashDupsChecked;
+  ws.dashDupsGroups = [...dashDupsGroups];
+
+  // 4. Duplicate Check
+  ws.dupCheckPerformed = dupCheckPerformed;
+  ws.dupCheckMode = dupCheckMode;
+  ws.dupStats = { ...dupStats };
+
+  // 5. Filter History
+  ws.filterHistoryList = filterHistoryList;
+  ws.historyDashDupsChecked = historyDashDupsChecked;
+  ws.historyDashDupsGroups = [...historyDashDupsGroups];
+  if (typeof historyTabStates !== 'undefined') {
+    ws.historyTabStates = {};
+    for (const k of Object.keys(historyTabStates)) {
+      const s = historyTabStates[k];
+      ws.historyTabStates[k] = {
+        selectedIds: new Set(s.selectedIds || []),
+        selectedHistoryReasons: s.selectedHistoryReasons ? new Set(s.selectedHistoryReasons) : null,
+        selectedHistoryProvinces: s.selectedHistoryProvinces ? new Set(s.selectedHistoryProvinces) : null,
+        searchQuery: s.searchQuery || '',
+        searchColumn: s.searchColumn || 'all',
+        scrollTop: s.scrollTop || 0,
+        scrollLeft: s.scrollLeft || 0,
+        historyDashDupsChecked: !!s.historyDashDupsChecked,
+        isBatchEditDashActive: !!s.isBatchEditDashActive,
+        batchEditKeywords: s.batchEditKeywords || '',
+        showSelectedOnly: !!s.showSelectedOnly
+      };
     }
+  }
+  if (typeof historyTabMaxStt !== 'undefined') {
+    ws.historyTabMaxStt = { ...historyTabMaxStt };
+  }
+
+  // 6. Active Display & Target Data
+  ws.activeDisplayColIds = new Set(activeDisplayColIds);
+  ws.isTargetDataFilterEnabled = isTargetDataFilterEnabled;
+  ws.activeTargetColIds = new Set(activeTargetColIds);
+
+  // 7. Bulk Selection & Scroll positions
+  if (mainTableBulkManager) {
+    ws.selectedIds = new Set(mainTableBulkManager.selectedIds);
+  }
+  if (typeof mainTableTabStates !== 'undefined') {
+    ws.mainTableTabStates = {};
+    for (const k of Object.keys(mainTableTabStates)) {
+      const s = mainTableTabStates[k];
+      ws.mainTableTabStates[k] = {
+        selectedIds: new Set(s.selectedIds || []),
+        scrollTop: s.scrollTop || 0,
+        scrollLeft: s.scrollLeft || 0,
+        windowScrollY: s.windowScrollY || 0,
+        currentPage: s.currentPage || 1
+      };
+    }
+  }
+  const container = document.getElementById('tableContainer');
+  if (container) {
+    ws.scrollTop = container.scrollTop;
+    ws.scrollLeft = container.scrollLeft;
+  }
+}
+
+function restoreWorkspaceState(wsKey) {
+  if (typeof workspaces === 'undefined' || !workspaces || !workspaces[wsKey]) return;
+  const ws = workspaces[wsKey];
+
+  // 1. Phục hồi Dữ liệu bảng & Snapshot
+  hotelDataset = ws.dataset || [];
+  displayedDataset = ws.displayedDataset || [];
+  currentFileName = ws.currentFileName || '';
+  originalDatasetSnapshot = ws.originalDatasetSnapshot || null;
+  originalDbSnapshot = ws.originalDbSnapshot || null;
+
+  // 2. Phục hồi Bộ lọc & Tìm kiếm
+  currentFilter = ws.currentFilter || 'all';
+  searchQuery = ws.searchQuery || '';
+  const searchInput = document.getElementById('searchInput');
+  if (searchInput) searchInput.value = searchQuery;
+
+  currentMainSearchColumn = ws.currentMainSearchColumn || 'all';
+  if (typeof updateMainSearchColUI === 'function') updateMainSearchColUI();
+
+  filterStaffVal = ws.filterStaffVal || '';
+  filterCategoryVal = ws.filterCategoryVal || '';
+  selectedProvinces = new Set(ws.selectedProvinces || []);
+  currentPage = ws.currentPage || 1;
+  isStickyEnabled = (ws.isStickyEnabled !== undefined) ? ws.isStickyEnabled : true;
+  isProtectedPinned = !!ws.isProtectedPinned;
+
+  // 3. Phục hồi Smart Filter & Warning
+  smartFilterMode = ws.smartFilterMode || 'exclude';
+  smartTitleKeywords = [...(ws.smartTitleKeywords || [])];
+  smartCategoryKeywords = [...(ws.smartCategoryKeywords || [])];
+  smartProtectKeywords = [...(ws.smartProtectKeywords || [])];
+  activeWarningType = ws.activeWarningType || 'none';
+  formatCheckPerformed = !!ws.formatCheckPerformed;
+  formatWarnedCount = ws.formatWarnedCount || 0;
+  formatTotalChecked = ws.formatTotalChecked || 0;
+  formatActiveReasonFilter = ws.formatActiveReasonFilter || null;
+  dashDupsChecked = !!ws.dashDupsChecked;
+  dashDupsGroups = [...(ws.dashDupsGroups || [])];
+
+  // 4. Phục hồi Duplicate Check
+  dupCheckPerformed = !!ws.dupCheckPerformed;
+  dupCheckMode = ws.dupCheckMode || 'file';
+  dupStats = { ...(ws.dupStats || { total: 0, name: 0, phone: 0, email: 0 }) };
+
+  // 5. Phục hồi Filter History
+  filterHistoryList = ws.filterHistoryList || [];
+  historyDashDupsChecked = !!ws.historyDashDupsChecked;
+  historyDashDupsGroups = [...(ws.historyDashDupsGroups || [])];
+  if (ws.historyTabStates && typeof historyTabStates !== 'undefined') {
+    for (const k of Object.keys(ws.historyTabStates)) {
+      const src = ws.historyTabStates[k];
+      historyTabStates[k] = {
+        selectedIds: new Set(src.selectedIds || []),
+        selectedHistoryReasons: src.selectedHistoryReasons ? new Set(src.selectedHistoryReasons) : null,
+        selectedHistoryProvinces: src.selectedHistoryProvinces ? new Set(src.selectedHistoryProvinces) : null,
+        searchQuery: src.searchQuery || '',
+        searchColumn: src.searchColumn || 'all',
+        scrollTop: src.scrollTop || 0,
+        scrollLeft: src.scrollLeft || 0,
+        historyDashDupsChecked: !!src.historyDashDupsChecked,
+        isBatchEditDashActive: !!src.isBatchEditDashActive,
+        batchEditKeywords: src.batchEditKeywords || '',
+        showSelectedOnly: !!src.showSelectedOnly
+      };
+    }
+  }
+  if (ws.historyTabMaxStt && typeof historyTabMaxStt !== 'undefined') {
+    historyTabMaxStt = { ...ws.historyTabMaxStt };
+  }
+
+  // 6. Phục hồi Active Display & Target Data
+  activeDisplayColIds = new Set(ws.activeDisplayColIds || DEFAULT_ACTIVE_DISPLAY_COL_IDS);
+  isTargetDataFilterEnabled = !!ws.isTargetDataFilterEnabled;
+  activeTargetColIds = new Set(ws.activeTargetColIds || []);
+
+  // 7. Phục hồi Bulk Selection & Sub-tab scroll states
+  if (mainTableBulkManager) {
+    mainTableBulkManager.selectedIds = new Set(ws.selectedIds || []);
+  }
+  if (ws.mainTableTabStates && typeof mainTableTabStates !== 'undefined') {
+    for (const k of Object.keys(ws.mainTableTabStates)) {
+      const src = ws.mainTableTabStates[k];
+      mainTableTabStates[k] = {
+        selectedIds: new Set(src.selectedIds || []),
+        scrollTop: src.scrollTop || 0,
+        scrollLeft: src.scrollLeft || 0,
+        windowScrollY: src.windowScrollY || 0,
+        currentPage: src.currentPage || 1
+      };
+    }
+  }
+
+  // 8. CẬP NHẬT GIAO DIỆN THEO WORKSPACE
+  updateWorkspaceThemeUI(wsKey);
+  if (typeof updateCurrentFileNameDisplay === 'function') {
+    updateCurrentFileNameDisplay(currentFileName);
+  }
+  if (typeof populateDropdownFilters === 'function') {
+    populateDropdownFilters();
+  }
+  if (typeof evaluatePassiveProtectionOnDataset === 'function') {
+    evaluatePassiveProtectionOnDataset();
+  }
+  if (typeof updateGeneralStats === 'function') {
+    updateGeneralStats();
+  }
+  if (typeof updateDupUIStats === 'function') {
+    updateDupUIStats();
+  }
+  if (typeof updateFormatUIStats === 'function') {
+    updateFormatUIStats();
+  }
+  if (typeof updateActiveDisplayModalTabUI === 'function') {
+    updateActiveDisplayModalTabUI();
+  }
+  if (typeof applyFilters === 'function') {
+    applyFilters();
+  }
+
+  // Khôi phục vị trí cuộn & chọn của bảng
+  requestAnimationFrame(() => {
+    const container = document.getElementById('tableContainer');
+    if (container) {
+      container.scrollTop = ws.scrollTop || 0;
+      container.scrollLeft = ws.scrollLeft || 0;
+    }
+    if (typeof restoreMainTableScrollAndSelection === 'function') {
+      restoreMainTableScrollAndSelection();
+    }
+  });
+}
+
+function updateWorkspaceThemeUI(wsKey) {
+  const isRestaurant = (wsKey === 'restaurant');
+
+  // Icon & Tiêu đề Brand trên Header
+  const brandIcon = document.getElementById('headerBrandIcon');
+  const brandSub = document.getElementById('headerBrandSub');
+  if (brandIcon) {
+    brandIcon.textContent = isRestaurant ? '🍽️' : '🏨';
+  }
+  if (brandSub) {
+    brandSub.textContent = isRestaurant
+      ? 'Hệ thống lọc & chuẩn hóa dữ liệu Nhà hàng (26 cột)'
+      : 'Hệ thống lọc & chuẩn hóa dữ liệu Khách sạn (26 cột)';
+  }
+
+  // Dropzone text & icon
+  const dropzoneCenterIcon = document.getElementById('dropzoneCenterIcon');
+  const dropzoneTitle = document.getElementById('dropzoneTitle');
+  if (dropzoneCenterIcon) {
+    dropzoneCenterIcon.textContent = isRestaurant ? '🍽️' : '🏨';
+  }
+  if (dropzoneTitle) {
+    dropzoneTitle.textContent = isRestaurant
+      ? 'Kéo thả tệp dữ liệu Nhà hàng (.xlsx, .xls), CSV (.csv) hoặc JSON (.json) vào đây'
+      : 'Kéo thả tệp Excel (.xlsx, .xls), CSV (.csv) hoặc JSON (.json) vào đây';
+  }
+
+  // Tiêu đề thống kê
+  const statTitle = document.getElementById('statTotalItemsTitle');
+  const statIcon = document.getElementById('statTotalItemsIcon');
+  if (statTitle) {
+    statTitle.textContent = isRestaurant ? 'Tổng Nhà Hàng' : 'Tổng Khách Sạn';
+  }
+  if (statIcon) {
+    statIcon.textContent = isRestaurant ? '🍽️' : '🏨';
+  }
+
+  // Placeholder tìm kiếm
+  const searchInput = document.getElementById('searchInput');
+  if (searchInput) {
+    searchInput.placeholder = isRestaurant
+      ? 'Tìm theo Tên nhà hàng, Phone, Email, NV gọi...'
+      : 'Tìm theo Tên khách sạn, Phone, Email, NV gọi...';
+  }
+
+  // File input reset
+  const fileInput = document.getElementById('fileInput');
+  if (fileInput) fileInput.value = '';
+}
+
+function switchWorkspace(wsKey) {
+  if (wsKey !== 'hotel' && wsKey !== 'restaurant') return;
+  if (wsKey === currentWorkspace) {
+    const schemaTab = document.getElementById('tab-schema');
+    if (schemaTab && schemaTab.classList.contains('active')) {
+      document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+      document.querySelectorAll('.nav-btn').forEach(btn => btn.classList.remove('active'));
+
+      const mainTabContent = document.getElementById('tab-main');
+      if (mainTabContent) mainTabContent.classList.add('active');
+
+      const activeBtnId = (wsKey === 'restaurant') ? 'navBtnRestaurant' : 'navBtnMain';
+      const activeBtn = document.getElementById(activeBtnId);
+      if (activeBtn) activeBtn.classList.add('active');
+
+      requestAnimationFrame(() => {
+        if (typeof restoreMainTableScrollAndSelection === 'function') {
+          restoreMainTableScrollAndSelection();
+        }
+      });
+    }
+    return;
+  }
+
+  saveWorkspaceState(currentWorkspace);
+  currentWorkspace = wsKey;
+  restoreWorkspaceState(wsKey);
+
+  document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(btn => btn.classList.remove('active'));
+
+  const mainTabContent = document.getElementById('tab-main');
+  if (mainTabContent) mainTabContent.classList.add('active');
+
+  const activeBtnId = (wsKey === 'restaurant') ? 'navBtnRestaurant' : 'navBtnMain';
+  const activeBtn = document.getElementById(activeBtnId);
+  if (activeBtn) activeBtn.classList.add('active');
+
+  if (typeof showToast === 'function') {
+    showToast(`Đã chuyển sang không gian: ${wsKey === 'restaurant' ? '🍽️ Nhà hàng' : '🏠 Trang chủ (Khách sạn)'}`, 'info');
+  }
+}
+
+function switchTab(tabKey) {
+  if (tabKey === 'schema') {
+    if (typeof saveWorkspaceState === 'function') {
+      saveWorkspaceState(currentWorkspace);
+    }
+    document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+    document.querySelectorAll('.nav-btn').forEach(btn => btn.classList.remove('active'));
+
+    const schemaTab = document.getElementById('tab-schema');
+    if (schemaTab) schemaTab.classList.add('active');
+
+    const navSchema = document.getElementById('navBtnSchema');
+    if (navSchema) navSchema.classList.add('active');
+    return;
+  }
+
+  if (tabKey === 'restaurant') {
+    switchWorkspace('restaurant');
+    return;
+  }
+
+  if (tabKey === 'main' || tabKey === 'hotel') {
+    switchWorkspace('hotel');
+    return;
   }
 
   document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
@@ -53,22 +391,6 @@ function switchTab(tabKey) {
 
   const target = document.getElementById(`tab-${tabKey}`);
   if (target) target.classList.add('active');
-
-  const buttons = document.querySelectorAll('.nav-btn');
-  buttons.forEach(btn => {
-    if (btn.getAttribute('onclick')?.includes(`'${tabKey}'`)) {
-      btn.classList.add('active');
-    }
-  });
-
-  // Khi quay lại tab main: khôi phục vị trí cuộn & chọn
-  if (tabKey === 'main') {
-    requestAnimationFrame(() => {
-      if (typeof restoreMainTableScrollAndSelection === 'function') {
-        restoreMainTableScrollAndSelection();
-      }
-    });
-  }
 }
 
 // TOGGLE STICKY COLUMNS
@@ -404,7 +726,7 @@ function renderTable() {
 
         <td class="col-hotel-name editable-cell" data-col-id="0">
           <div class="hotel-name-cell" title="${escapeHtml(hotelName)}">
-            <span class="hotel-icon-span">🏨</span>
+            <span class="hotel-icon-span">${(typeof currentWorkspace !== 'undefined' && currentWorkspace === 'restaurant') ? '🍽️' : '🏨'}</span>
             ${dashGroupTag}
             <span class="hotel-name-text" style="overflow: hidden; text-overflow: ellipsis;">${escapeHtml(hotelName)}</span>
             ${nameDupTag}
@@ -845,6 +1167,9 @@ function clearCurrentData() {
     updateCurrentFileNameDisplay('');
     const resetBtn = document.getElementById('btnResetSort');
     if (resetBtn) resetBtn.style.display = 'none';
+    if (typeof workspaces !== 'undefined' && workspaces[currentWorkspace]) {
+      workspaces[currentWorkspace] = createDefaultWorkspaceState(currentWorkspace);
+    }
     updateGeneralStats();
     evaluateSmartFiltersOnDataset();
     if (typeof updateFormatUIStats === 'function') updateFormatUIStats();

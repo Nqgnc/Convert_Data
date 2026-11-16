@@ -130,3 +130,71 @@ try {
     }
   }
 } catch (e) {}
+
+// ========================================================
+// WORKSPACE MANAGEMENT (ĐA KHÔNG GIAN LÀM VIỆC: KHÁCH SẠN & NHÀ HÀNG)
+// ========================================================
+function createDefaultWorkspaceState(type = 'hotel') {
+  return {
+    type: type,
+    dataset: [],
+    displayedDataset: [],
+    currentFileName: '',
+    originalDatasetSnapshot: null,
+    originalDbSnapshot: null,
+
+    // Filters
+    currentFilter: 'all',
+    searchQuery: '',
+    currentMainSearchColumn: 'all',
+    filterStaffVal: '',
+    filterCategoryVal: '',
+    selectedProvinces: new Set(),
+    currentPage: 1,
+    isStickyEnabled: true,
+    isProtectedPinned: false,
+
+    // Smart Filter & Warnings
+    smartFilterMode: 'exclude',
+    smartTitleKeywords: [],
+    smartCategoryKeywords: [],
+    smartProtectKeywords: [],
+    activeWarningType: 'none',
+    formatCheckPerformed: false,
+    formatWarnedCount: 0,
+    formatTotalChecked: 0,
+    formatActiveReasonFilter: null,
+    dashDupsChecked: false,
+    dashDupsGroups: [],
+
+    // Duplicate Check
+    dupCheckPerformed: false,
+    dupCheckMode: 'file',
+    dupStats: { total: 0, name: 0, phone: 0, email: 0, mode: 'file' },
+
+    // History
+    filterHistoryList: [],
+    historyDashDupsChecked: false,
+    historyDashDupsGroups: [],
+    historyTabStates: null,
+    historyTabMaxStt: { all: 0, dup: 0, smart: 0, format: 0, table: 0 },
+
+    // Active Display & Target Data
+    activeDisplayColIds: new Set(DEFAULT_ACTIVE_DISPLAY_COL_IDS),
+    isTargetDataFilterEnabled: false,
+    activeTargetColIds: new Set(),
+
+    // Selections & Sub-tab scroll
+    selectedIds: new Set(),
+    mainTableTabStates: null,
+    scrollTop: 0,
+    scrollLeft: 0
+  };
+}
+
+let currentWorkspace = 'hotel'; // 'hotel' | 'restaurant'
+const workspaces = {
+  hotel: createDefaultWorkspaceState('hotel'),
+  restaurant: createDefaultWorkspaceState('restaurant')
+};
+
