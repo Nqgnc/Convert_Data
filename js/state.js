@@ -134,7 +134,12 @@ try {
 // ========================================================
 // WORKSPACE MANAGEMENT (ĐA KHÔNG GIAN LÀM VIỆC: KHÁCH SẠN & NHÀ HÀNG)
 // ========================================================
+const DEFAULT_ACTIVE_DISPLAY_COL_IDS_RESTAURANT = Array.from({ length: 28 }, (_, i) => i);
+
 function createDefaultWorkspaceState(type = 'hotel') {
+  const isRes = (type === 'restaurant');
+  const defaultDisplayCols = isRes ? DEFAULT_ACTIVE_DISPLAY_COL_IDS_RESTAURANT : DEFAULT_ACTIVE_DISPLAY_COL_IDS;
+
   return {
     type: type,
     dataset: [],
@@ -180,7 +185,7 @@ function createDefaultWorkspaceState(type = 'hotel') {
     historyTabMaxStt: { all: 0, dup: 0, smart: 0, format: 0, table: 0 },
 
     // Active Display & Target Data
-    activeDisplayColIds: new Set(DEFAULT_ACTIVE_DISPLAY_COL_IDS),
+    activeDisplayColIds: new Set(defaultDisplayCols),
     isTargetDataFilterEnabled: false,
     activeTargetColIds: new Set(),
 

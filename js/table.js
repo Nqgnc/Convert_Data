@@ -206,7 +206,10 @@ function restoreWorkspaceState(wsKey) {
   }
 
   // 6. Phục hồi Active Display & Target Data
-  activeDisplayColIds = new Set(ws.activeDisplayColIds || DEFAULT_ACTIVE_DISPLAY_COL_IDS);
+  const defaultColIds = (wsKey === 'restaurant' && typeof DEFAULT_ACTIVE_DISPLAY_COL_IDS_RESTAURANT !== 'undefined')
+    ? DEFAULT_ACTIVE_DISPLAY_COL_IDS_RESTAURANT
+    : DEFAULT_ACTIVE_DISPLAY_COL_IDS;
+  activeDisplayColIds = new Set(ws.activeDisplayColIds || defaultColIds);
   isTargetDataFilterEnabled = !!ws.isTargetDataFilterEnabled;
   activeTargetColIds = new Set(ws.activeTargetColIds || []);
 
@@ -270,6 +273,11 @@ function restoreWorkspaceState(wsKey) {
 function updateWorkspaceThemeUI(wsKey) {
   const isRestaurant = (wsKey === 'restaurant');
 
+  // Cập nhật thuộc tính data-workspace trên body để kích hoạt tông màu Đỏ ngói
+  if (typeof document !== 'undefined' && document.body) {
+    document.body.setAttribute('data-workspace', wsKey);
+  }
+
   // Icon & Tiêu đề Brand trên Header
   const brandIcon = document.getElementById('headerBrandIcon');
   const brandSub = document.getElementById('headerBrandSub');
@@ -278,7 +286,7 @@ function updateWorkspaceThemeUI(wsKey) {
   }
   if (brandSub) {
     brandSub.textContent = isRestaurant
-      ? 'Hệ thống lọc & chuẩn hóa dữ liệu Nhà hàng (26 cột)'
+      ? 'Hệ thống lọc & chuẩn hóa dữ liệu Nhà hàng (28 cột)'
       : 'Hệ thống lọc & chuẩn hóa dữ liệu Khách sạn (26 cột)';
   }
 
@@ -315,6 +323,11 @@ function updateWorkspaceThemeUI(wsKey) {
   // File input reset
   const fileInput = document.getElementById('fileInput');
   if (fileInput) fileInput.value = '';
+
+  // Cập nhật giao diện nút Hiển thị chủ động (28 cột ở Nhà hàng, 26 cột ở Khách sạn)
+  if (typeof updateActiveDisplayButtonUI === 'function') {
+    updateActiveDisplayButtonUI();
+  }
 }
 
 function switchWorkspace(wsKey) {
@@ -554,6 +567,9 @@ function renderTable() {
   table.style.display = 'table';
   paginationBar.style.display = 'flex';
 
+  const activeSchema = (typeof getActiveSchema === 'function') ? getActiveSchema() : SCHEMA_26;
+  const col0Name = activeSchema[0].name;
+
   let headerHtml = `
     <tr>
       <th class="col-checkbox" style="width: 44px; min-width: 44px; text-align: center;">
@@ -562,15 +578,15 @@ function renderTable() {
       <th class="col-stt" style="width: 60px; min-width: 60px; text-align: center;">STT</th>
       <th class="col-hotel-name" style="width: 250px; min-width: 250px;">
         <span class="th-badge b-base">Cơ bản</span><br>
-        Tên khách sạn
+        ${col0Name}
       </th>
   `;
 
-  for (let i = 1; i < 26; i++) {
+  for (let i = 1; i < activeSchema.length; i++) {
     if (typeof activeDisplayColIds !== 'undefined' && activeDisplayColIds && !activeDisplayColIds.has(i)) {
       continue;
     }
-    const col = SCHEMA_26[i];
+    const col = activeSchema[i];
     let badgeClass = 'b-base';
     if (col.group === 'email') badgeClass = 'b-email';
     else if (col.group === 'zalo') badgeClass = 'b-zalo';
@@ -735,19 +751,23 @@ function renderTable() {
         </td>
     `;
 
-    for (let colId = 1; colId < 26; colId++) {
+    const isRestaurant = (typeof currentWorkspace !== 'undefined' && currentWorkspace === 'restaurant');
+    const urlColId = isRestaurant ? 27 : 25;
+
+    for (let colId = 1; colId < activeSchema.length; colId++) {
       if (typeof activeDisplayColIds !== 'undefined' && activeDisplayColIds && !activeDisplayColIds.has(colId)) {
         continue;
       }
-      const colDef = SCHEMA_26[colId];
+      const colDef = activeSchema[colId];
+      if (!colDef) continue;
       const val = row.cells[colId] || '';
       // Các cột cấm chỉnh sửa trên Bảng chính:
       // 11: Ngày nhận báo giá, hợp đồng (email)
       // 12: Ngày up TT NCC (email)
       // 19: Ngày nhận báo giá, hợp đồng (zalo)
       // 20: Ngày up TT NCC (zalo)
-      // 25: Url
-      const isNonEditable = [11, 12, 19, 20, 25].includes(colId);
+      // urlColId: Url
+      const isNonEditable = [11, 12, 19, 20, urlColId].includes(colId);
       const editableClass = isNonEditable ? '' : ' editable-cell';
 
       if (!val) {
@@ -791,8 +811,13 @@ function renderTable() {
         rowHtml += `<td class="${editableClass}" data-col-id="${colId}"><span class="cell-ai-read" title="${tooltip}">🤖 ${escapeHtml(displayVal)}</span></td>`;
       } else if (colDef.type === 'ai-c') {
         rowHtml += `<td class="${editableClass}" data-col-id="${colId}"><span class="cell-ai-chk">✨ ${escapeHtml(val)}</span></td>`;
-      } else if (colDef.type === 'url' && val.startsWith('http')) {
-        rowHtml += `<td class="col-maps" data-col-id="${colId}"><a class="cell-link" href="${escapeHtml(val)}" target="_blank" rel="noreferrer">📍 Mở Maps</a></td>`;
+      } else if (colDef.type === 'url') {
+        const linkHref = val.startsWith('http') ? val : `https://${val}`;
+        rowHtml += `<td class="col-maps" data-col-id="${colId}" style="text-align: center;"><a class="cell-link" href="${escapeHtml(linkHref)}" target="_blank" rel="noreferrer">📍 Mở Maps</a></td>`;
+      } else if (colDef.key === 'ward') {
+        rowHtml += `<td class="${editableClass}" data-col-id="${colId}"><span class="badge-cat-tag" style="background: var(--primary-light); color: var(--primary); font-weight: 600;" title="${escapeHtml(val)}">🏘️ ${escapeHtml(val)}</span></td>`;
+      } else if (colDef.key === 'province') {
+        rowHtml += `<td class="${editableClass}" data-col-id="${colId}"><span class="badge-cat-tag" style="background: var(--bg-card-subtle); color: var(--text-main); font-weight: 600; border: 1px solid var(--border-color);" title="${escapeHtml(val)}">📍 ${escapeHtml(val)}</span></td>`;
       } else {
         rowHtml += `<td class="${editableClass}" data-col-id="${colId}"><div class="cell-text-truncated" title="${escapeHtml(val)}">${escapeHtml(val)}</div></td>`;
       }

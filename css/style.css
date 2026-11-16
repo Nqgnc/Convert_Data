@@ -5058,6 +5058,88 @@ body.is-resizing-column * {
   border: 1px solid rgba(255, 255, 255, 0.15);
 }
 
+/* ========================================================
+   WORKSPACE THEME: NHÀ HÀNG (MÀU ĐỎ NGÓI - TERRACOTTA / BRICK RED)
+   ======================================================== */
+body[data-workspace="restaurant"] {
+  --bg-main: #fdf8f6;
+  --bg-card: #ffffff;
+  --bg-card-subtle: #faf2ee;
+  --border-color: #f0dfd8;
+  --border-subtle: #f7ede8;
+  --border-blue: #fed7aa;
+  --border-dashed: #ea580c;
+  --primary: #c2410c;
+  --primary-hover: #9a3412;
+  --primary-light: #fff7ed;
+  --primary-gradient: linear-gradient(135deg, #c2410c 0%, #ea580c 100%);
+  --accent: #ea580c;
+  --shadow-md: 0 4px 12px -2px rgba(194, 65, 12, 0.12), 0 2px 6px -1px rgba(0, 0, 0, 0.04);
+  --shadow-lg: 0 10px 25px -5px rgba(194, 65, 12, 0.18), 0 8px 10px -6px rgba(0, 0, 0, 0.04);
+}
+
+[data-theme="dark"] body[data-workspace="restaurant"],
+body[data-workspace="restaurant"][data-theme="dark"] {
+  --bg-main: #140d0b;
+  --bg-card: #1c1311;
+  --bg-card-subtle: #281b18;
+  --border-color: #382522;
+  --border-subtle: #2c1d1a;
+  --border-blue: #9a3412;
+  --border-dashed: #ea580c;
+  --text-main: #fcf8f7;
+  --text-muted: #a89490;
+  --text-light: #786460;
+  --primary: #ea580c;
+  --primary-hover: #f97316;
+  --primary-light: rgba(234, 88, 12, 0.18);
+  --primary-gradient: linear-gradient(135deg, #ea580c 0%, #f97316 100%);
+  --accent: #f97316;
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.4);
+  --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.5);
+  --shadow-lg: 0 10px 25px rgba(0, 0, 0, 0.7);
+}
+
+body[data-workspace="restaurant"] .nav-btn.active,
+body[data-workspace="restaurant"] .btn-primary,
+body[data-workspace="restaurant"] .btn-sort-priority,
+body[data-workspace="restaurant"] .btn-filter.active,
+body[data-workspace="restaurant"] .smart-mode-btn.active {
+  box-shadow: 0 4px 14px rgba(194, 65, 12, 0.28);
+}
+
+body[data-workspace="restaurant"] .nav-btn.active:hover,
+body[data-workspace="restaurant"] .btn-primary:hover {
+  box-shadow: 0 6px 18px rgba(194, 65, 12, 0.38);
+}
+
+body[data-workspace="restaurant"] .active-display-tab-btn.active {
+  border-bottom-color: #c2410c;
+  color: #c2410c;
+}
+
+[data-theme="dark"] body[data-workspace="restaurant"] .active-display-tab-btn.active {
+  border-bottom-color: #ea580c;
+  color: #ea580c;
+}
+
+body[data-workspace="restaurant"] .active-col-card.active,
+body[data-workspace="restaurant"] .protect-col-card.active {
+  border-color: #ea580c;
+  background: var(--primary-light);
+}
+
+body[data-workspace="restaurant"] .badge-col-locked {
+  background: rgba(194, 65, 12, 0.12);
+  color: #c2410c;
+}
+
+[data-theme="dark"] body[data-workspace="restaurant"] .badge-col-locked {
+  background: rgba(234, 88, 12, 0.22);
+  color: #f97316;
+}
+
+
 
 
 

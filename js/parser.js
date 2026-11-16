@@ -94,10 +94,12 @@ function parseJsonTo26Columns(jsonContent, fileName) {
       if (!isNaN(parsedNum)) sttVal = parsedNum;
     }
 
-    const cells = new Array(26).fill('');
+    const isRes = (typeof currentWorkspace !== 'undefined' && currentWorkspace === 'restaurant');
+    const totalCols = isRes ? 28 : 26;
+    const cells = new Array(totalCols).fill('');
 
-    // Col 0: Tên khách sạn
-    cells[0] = String(item['Tên khách sạn'] || item['title'] || item['hotel_name'] || '').trim();
+    // Col 0: Tên khách sạn / Tên nhà hàng
+    cells[0] = String(item['Tên nhà hàng'] || item['Tên khách sạn'] || item['title'] || item['hotel_name'] || item['restaurant_name'] || '').trim();
 
     // Col 1: Email:
     cells[1] = String(item['Email'] || item['email'] || item['Email:'] || item['email_addr'] || '').trim();
@@ -182,12 +184,33 @@ function parseJsonTo26Columns(jsonContent, fileName) {
     // Col 24: Address
     cells[24] = String(item['Address'] || item['address'] || '').trim();
 
-    // Col 25: url (and fallback to source if url is empty)
+    // Col 25/27: url (and fallback to source if url is empty)
     let urlVal = item['url'] || item['Url'] || item['URL'] || '';
     if (!urlVal && (item['source'] || item['Source'])) {
       urlVal = item['source'] || item['Source'];
     }
-    cells[25] = String(urlVal || item['link'] || '').trim();
+
+    if (isRes) {
+      let wardVal = String(item['Phường xã'] || item['Phường/Xã'] || item['phuong_xa'] || item['ward'] || '').trim();
+      let provVal = String(item['Tỉnh thành'] || item['Tỉnh/Thành'] || item['tinh_thanh'] || item['province'] || '').trim();
+
+      if (cells[24]) {
+        const ext = (typeof extractWardAndProvinceFromAddress === 'function')
+          ? extractWardAndProvinceFromAddress(cells[24])
+          : { ward: '', province: '' };
+        if (!wardVal) wardVal = ext.ward;
+        if (!provVal) provVal = ext.province;
+      } else {
+        wardVal = '';
+        provVal = '';
+      }
+
+      cells[25] = wardVal;
+      cells[26] = provVal;
+      cells[27] = String(urlVal || item['link'] || '').trim();
+    } else {
+      cells[25] = String(urlVal || item['link'] || '').trim();
+    }
 
     // Ignored non-standard fields: totalScore, website, facebook, instagram are omitted
 
@@ -253,6 +276,8 @@ function parseSheetTo26Columns(workbook, fileName) {
     }
   }
 
+  const isRestaurant = (typeof currentWorkspace !== 'undefined' && currentWorkspace === 'restaurant');
+  const activeSchema = isRestaurant ? SCHEMA_28_RESTAURANT : SCHEMA_26;
   const fileHeaders = rows[headerRowIndex] || [];
   const dataRows = rows.slice(headerRowIndex + 1);
   const colMap = mapHeadersTo26(fileHeaders);
@@ -261,13 +286,14 @@ function parseSheetTo26Columns(workbook, fileName) {
   dataRows.forEach((row, rowIndex) => {
     if (!row || row.every(c => String(c).trim() === '')) return;
 
-    const cells = new Array(26).fill('');
+    const cells = new Array(activeSchema.length).fill('');
 
-    for (let colId = 0; colId < 26; colId++) {
+    for (let colId = 0; colId < activeSchema.length; colId++) {
       const sourceIdx = colMap[colId];
       let val = sourceIdx !== undefined && sourceIdx < row.length ? row[sourceIdx] : '';
 
-      const colDef = SCHEMA_26[colId];
+      const colDef = activeSchema[colId];
+      if (!colDef) continue;
       if (colDef.type === 'phone') {
         val = formatPhoneNumber(val);
       } else if (colDef.type === 'date') {
@@ -281,6 +307,25 @@ function parseSheetTo26Columns(workbook, fileName) {
       }
 
       cells[colId] = val;
+    }
+
+    // Với tab Nhà hàng (28 cột): Tự động trích xuất Phường xã (cells[25]) và Tỉnh thành (cells[26]) từ cột Address (cells[24])
+    if (isRestaurant) {
+      if (!cells[27] && colMap[25] !== undefined && colMap[25] < row.length && colMap[27] === undefined) {
+        cells[27] = String(row[colMap[25]] || '').trim();
+      }
+
+      const rawAddr = cells[24] || '';
+      if (rawAddr) {
+        const ext = (typeof extractWardAndProvinceFromAddress === 'function')
+          ? extractWardAndProvinceFromAddress(rawAddr)
+          : { ward: '', province: '' };
+        if (!cells[25]) cells[25] = ext.ward;
+        if (!cells[26]) cells[26] = ext.province;
+      } else {
+        cells[25] = '';
+        cells[26] = '';
+      }
     }
 
     parsedItems.push({
@@ -308,7 +353,6 @@ function parseSheetTo26Columns(workbook, fileName) {
   if (typeof resetHistoryTabSttCounters === 'function') resetHistoryTabSttCounters();
   dupCheckPerformed = false;
   dupStats = { total: 0, name: 0, phone: 0, email: 0 };
-  const isRestaurant = (typeof currentWorkspace !== 'undefined' && currentWorkspace === 'restaurant');
   const itemType = isRestaurant ? 'nhà hàng' : 'khách sạn';
   updateCurrentFileNameDisplay(fileName || (isRestaurant ? 'Tệp_Nhà_Hàng.xlsx' : 'Tệp_Khách_Sạn.xlsx'));
   evaluatePassiveProtectionOnDataset();
@@ -319,7 +363,7 @@ function parseSheetTo26Columns(workbook, fileName) {
   updateDupUIStats();
   if (typeof updateFormatUIStats === 'function') updateFormatUIStats();
 
-  showToast(`Đã tải thành công ${hotelDataset.length} ${itemType} với đủ 26 cột!`, 'success');
+  showToast(`Đã tải thành công ${hotelDataset.length} ${itemType} với đủ ${isRestaurant ? 28 : 26} cột!`, 'success');
   switchTab(isRestaurant ? 'restaurant' : 'main');
   if (typeof saveWorkspaceState === 'function') {
     saveWorkspaceState(currentWorkspace);
@@ -327,6 +371,8 @@ function parseSheetTo26Columns(workbook, fileName) {
 }
 
 function mapHeadersTo26(headers) {
+  const isRestaurant = (typeof currentWorkspace !== 'undefined' && currentWorkspace === 'restaurant');
+  const activeSchema = isRestaurant ? SCHEMA_28_RESTAURANT : SCHEMA_26;
   const map = {};
   const usedIndices = new Set();
   const cleanHeaders = headers.map(h => String(h || '').trim().toLowerCase());
@@ -344,18 +390,33 @@ function mapHeadersTo26(headers) {
     return -1;
   }
 
-  if (headers.length >= 26) {
+  // Nếu file có đủ 28 cột khớp với schema 28
+  if (isRestaurant && headers.length >= 28) {
+    for (let i = 0; i < 28; i++) {
+      map[i] = i;
+    }
+    return map;
+  }
+
+  // Nếu là hotel và có >= 26 cột
+  if (!isRestaurant && headers.length >= 26) {
     for (let i = 0; i < 26; i++) {
       map[i] = i;
     }
     return map;
   }
 
-  SCHEMA_26.forEach(col => {
-    const found = findIndex([col.name, col.key]);
+  activeSchema.forEach(col => {
+    let patterns = [col.name, col.key];
+    if (col.key === 'ward') patterns.push('phường', 'xã', 'phuong', 'ward');
+    if (col.key === 'province') patterns.push('tỉnh', 'thành phố', 'province', 'city');
+    if (col.key === 'url') patterns.push('url', 'link', 'maps', 'map', 'source');
+    if (col.key === 'restaurant_name') patterns.push('nhà hàng', 'quán', 'restaurant', 'khách sạn', 'hotel');
+
+    const found = findIndex(patterns);
     if (found !== -1) {
       map[col.id] = found;
-    } else if (col.id < headers.length) {
+    } else if (!isRestaurant && col.id < headers.length) {
       map[col.id] = col.id;
     }
   });
@@ -398,6 +459,7 @@ function copyTableToJson() {
     return;
   }
 
+  const isRestaurant = (typeof currentWorkspace !== 'undefined' && currentWorkspace === 'restaurant');
   showToast(`Đang chuẩn bị JSON cho ${displayedDataset.length} hàng dữ liệu...`, 'info');
 
   const jsonList = displayedDataset.map((item, idx) => {
@@ -406,11 +468,44 @@ function copyTableToJson() {
 
     // Phone always formatted with '0...
     const phoneVal = formatPhoneNumber(cells[2] || '');
-
-    // Address and URL / Source
-    const urlVal = cells[25] || '';
     const sourceVal = item.rawSource !== undefined ? item.rawSource : '';
 
+    if (isRestaurant) {
+      const urlVal = cells[27] || '';
+      return {
+        "STT": stt,
+        "Tên nhà hàng": cells[0] || "",
+        "Email": cells[1] || "",
+        "Phone": phoneVal,
+        "CategoryName": cells[3] || "",
+        "Ghi chú": cells[4] || "",
+        "Ngày tương tác": cells[5] || "",
+        "Tên nv gọi": cells[6] || "",
+        "Emai": cells[7] || "",
+        "Gửi email": cells[8] || "",
+        "Nhắc L1": cells[9] || "",
+        "Nhắc lần 2": cells[10] || "",
+        "Ngày nhận Báo giá, Hợp đồng": cells[11] || "",
+        "Ngày up TT NCC": cells[12] || "",
+        "Đọc AI": cells[13] || "",
+        "Kiểm tra Dữ liệu AI": cells[14] || "",
+        "Zalo": cells[15] || "",
+        "Gửi zalo": cells[16] || "",
+        "Nhắc lần 1": cells[17] || "",
+        "Ngày nhận Báo giá, Hợp đồng (Zalo)": cells[19] || "",
+        "Ngày up TT NCC (Zalo)": cells[20] || "",
+        "Đọc AI (Zalo)": cells[21] || "",
+        "Kiểm tra Dữ liệu AI (Zalo)": cells[22] || "",
+        "Khác": cells[23] || "",
+        "Address": cells[24] || "",
+        "Phường xã": cells[25] || "",
+        "Tỉnh thành": cells[26] || "",
+        "url": urlVal,
+        "source": sourceVal
+      };
+    }
+
+    const urlVal = cells[25] || '';
     return {
       "STT": stt,
       "Tên khách sạn": cells[0] || "",
@@ -458,7 +553,7 @@ function copyTableToJson() {
 
 
 // ========================================================
-// SAO CHÉP TOÀN BỘ DỮ LIỆU BẢNG CHÍNH VÀO CLIPBOARD (26 CỘT, KHÔNG TIÊU ĐỀ)
+// SAO CHÉP TOÀN BỘ DỮ LIỆU BẢNG CHÍNH VÀO CLIPBOARD (26/28 CỘT, KHÔNG TIÊU ĐỀ)
 // ========================================================
 function copyTableData() {
   if (typeof commitActiveInlineEditor === 'function') commitActiveInlineEditor();
@@ -467,6 +562,9 @@ function copyTableData() {
     return;
   }
 
+  const isRestaurant = (typeof currentWorkspace !== 'undefined' && currentWorkspace === 'restaurant');
+  const numCols = isRestaurant ? 28 : 26;
+
   showToast(`Đang sao chép ${displayedDataset.length} hàng dữ liệu vào Clipboard...`, 'info');
 
   const rows = [];
@@ -474,14 +572,13 @@ function copyTableData() {
     const item = displayedDataset[i];
     const cells = item.cells || [];
     const rowValues = [];
-    for (let c = 0; c < 26; c++) {
+    for (let c = 0; c < numCols; c++) {
       let val = cells[c];
       if (c === 2) {
         val = formatPhoneNumber(val || '');
       } else {
         val = (val !== undefined && val !== null) ? String(val) : '';
       }
-      // Khử ký tự tab và xuống dòng trong nội dung ô để tránh lệch cột và lệch dòng khi dán vào bảng tính
       val = val.replace(/\t/g, ' ').replace(/\r?\n/g, ' ').trim();
       rowValues.push(val);
     }
@@ -492,16 +589,16 @@ function copyTableData() {
 
   if (navigator.clipboard && navigator.clipboard.writeText) {
     navigator.clipboard.writeText(tsvText).then(() => {
-      showToast(`Đã sao chép thành công ${displayedDataset.length} hàng dữ liệu (26 cột) vào Clipboard!`, 'success');
+      showToast(`Đã sao chép thành công ${displayedDataset.length} hàng dữ liệu (${numCols} cột) vào Clipboard!`, 'success');
     }).catch(() => {
-      copyDataUsingTextarea(tsvText, displayedDataset.length);
+      copyDataUsingTextarea(tsvText, displayedDataset.length, numCols);
     });
   } else {
-    copyDataUsingTextarea(tsvText, displayedDataset.length);
+    copyDataUsingTextarea(tsvText, displayedDataset.length, numCols);
   }
 }
 
-function copyDataUsingTextarea(text, count) {
+function copyDataUsingTextarea(text, count, numCols = 26) {
   try {
     const textarea = document.createElement('textarea');
     textarea.value = text;
@@ -514,7 +611,7 @@ function copyDataUsingTextarea(text, count) {
     const successful = document.execCommand('copy');
     document.body.removeChild(textarea);
     if (successful) {
-      showToast(`Đã sao chép thành công ${count} hàng dữ liệu (26 cột) vào Clipboard!`, 'success');
+      showToast(`Đã sao chép thành công ${count} hàng dữ liệu (${numCols} cột) vào Clipboard!`, 'success');
     } else {
       showToast('Không thể tự động sao chép! Trình duyệt chặn quyền truy cập Clipboard.', 'error');
     }
@@ -524,7 +621,7 @@ function copyDataUsingTextarea(text, count) {
 }
 
 // ========================================================
-// XUẤT TỆP EXCEL (.XLSX) 26 CỘT CHUẨN
+// XUẤT TỆP EXCEL (.XLSX) 26 HOẶC 28 CỘT CHUẨN
 // ========================================================
 function exportExcel() {
   if (typeof commitActiveInlineEditor === 'function') commitActiveInlineEditor();
@@ -533,24 +630,30 @@ function exportExcel() {
     return;
   }
 
-  showToast('Đang tạo tệp Excel 26 cột...', 'info');
+  const isRestaurant = (typeof currentWorkspace !== 'undefined' && currentWorkspace === 'restaurant');
+  const activeSchema = isRestaurant ? SCHEMA_28_RESTAURANT : SCHEMA_26;
+  const activeHeaders = isRestaurant ? EXPORT_HEADERS_RESTAURANT : EXPORT_HEADERS;
+  const colCount = activeSchema.length;
 
-  const excelRows = [EXPORT_HEADERS];
+  showToast(`Đang tạo tệp Excel ${colCount} cột...`, 'info');
+
+  const excelRows = [activeHeaders];
 
   displayedDataset.forEach(item => {
-    const rowData = item.cells.map((val, idx) => {
-      const colDef = SCHEMA_26[idx];
-      if (colDef.type === 'phone') {
-        return formatPhoneNumber(val);
+    const rowData = [];
+    for (let idx = 0; idx < colCount; idx++) {
+      const val = item.cells ? item.cells[idx] : '';
+      const colDef = activeSchema[idx];
+      if (colDef && colDef.type === 'phone') {
+        rowData.push(formatPhoneNumber(val));
+      } else if (colDef && colDef.type === 'date') {
+        rowData.push(normalizeDateString(val));
+      } else if (colDef && colDef.type === 'ai-r') {
+        rowData.push(normalizeAiReadValue(val));
+      } else {
+        rowData.push(val || '');
       }
-      if (colDef.type === 'date') {
-        return normalizeDateString(val);
-      }
-      if (colDef.type === 'ai-r') {
-        return normalizeAiReadValue(val);
-      }
-      return val || '';
-    });
+    }
     excelRows.push(rowData);
   });
 
@@ -563,9 +666,8 @@ function exportExcel() {
     }
   });
 
-  const isRestaurant = (typeof currentWorkspace !== 'undefined' && currentWorkspace === 'restaurant');
-  const sheetName = isRestaurant ? 'NhaHang_26Cot' : 'KhachSan_26Cot';
-  const filePrefix = isRestaurant ? 'NhaHang_Data26Cot' : 'KhachSan_Data26Cot';
+  const sheetName = isRestaurant ? 'NhaHang_28Cot' : 'KhachSan_26Cot';
+  const filePrefix = isRestaurant ? 'NhaHang_Data28Cot' : 'KhachSan_Data26Cot';
 
   const workbook = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(workbook, worksheet, sheetName);

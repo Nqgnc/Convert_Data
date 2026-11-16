@@ -1346,8 +1346,8 @@
           <div style="background: rgba(2, 132, 199, 0.08); border: 1px solid rgba(2, 132, 199, 0.25); border-radius: var(--radius-sm); padding: 12px 14px; font-size: 0.82rem; color: var(--text-main); line-height: 1.5; display: flex; gap: 10px;">
             <span style="font-size: 1.2rem; line-height: 1;">💡</span>
             <div>
-              <strong>Cơ chế hiển thị cột:</strong> Toàn bộ bảng chính sẽ chỉ hiển thị các cột được tích chọn dưới đây. Khi <strong>sao chép dữ liệu (Copy Dữ Liệu / Copy Json)</strong>, hệ thống <strong>vẫn sao chép đầy đủ 26 cột chuẩn</strong> của các dòng hiển thị.<br>
-              <span style="font-size: 0.78rem; color: var(--text-muted); margin-top: 2px; display: inline-block;">📌 <em>Cột 1 (Tên khách sạn) là cột định danh và ghim cố định nên luôn luôn được hiển thị.</em></span>
+              <strong>Cơ chế hiển thị cột:</strong> Toàn bộ bảng chính sẽ chỉ hiển thị các cột được tích chọn dưới đây. Khi <strong>sao chép dữ liệu (Copy Dữ Liệu / Copy Json)</strong>, hệ thống <strong>vẫn sao chép đầy đủ các cột chuẩn</strong> của các dòng hiển thị.<br>
+              <span style="font-size: 0.78rem; color: var(--text-muted); margin-top: 2px; display: inline-block;">📌 <em>Cột 1 (Tên cơ sở / Tên khách sạn / Tên nhà hàng) là cột định danh và ghim cố định nên luôn luôn được hiển thị.</em></span>
             </div>
           </div>
 
@@ -1358,8 +1358,8 @@
             </div>
             <div class="active-display-actions-row">
               <div class="active-display-btn-group-left">
-                <button type="button" class="btn btn-subtle btn-toolbar-fixed" onclick="resetDefaultActiveDisplayCols()" title="Hiển thị lại đầy đủ 26 cột chuẩn">
-                  🔄 Mặc định (26 cột)
+                <button type="button" class="btn btn-subtle btn-toolbar-fixed" onclick="resetDefaultActiveDisplayCols()" title="Hiển thị lại đầy đủ các cột chuẩn">
+                  🔄 Mặc định (<span id="txtDefaultActiveColNum">26</span> cột)
                 </button>
                 <button type="button" class="btn btn-subtle btn-toolbar-fixed" onclick="setAllActiveDisplayCols(true)">
                   ☑️ Chọn tất cả
@@ -1418,7 +1418,7 @@
 
       <div class="modal-footer" style="padding: 14px 20px; border-top: 1px solid var(--border-color); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
         <div style="font-size: 0.86rem; color: var(--text-muted); display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
-          <div>Hiển thị: <strong id="activeDisplayModalSelectedCount" style="color: #0284c7; font-size: 1.05rem;">26</strong> / 26 cột</div>
+          <div>Hiển thị: <strong id="activeDisplayModalSelectedCount" style="color: #0284c7; font-size: 1.05rem;">26</strong> / <span id="activeDisplayModalTotalCount">26</span> cột</div>
           <div id="activeTargetModalStatusWrap">| Mục tiêu: <span id="activeTargetFooterSummary"><span style="color: var(--text-muted); font-weight: 600;">TẮT</span></span></div>
         </div>
         <div style="display: flex; gap: 10px;">
@@ -1436,18 +1436,19 @@
 
 
   <!-- SCRIPTS & APPLICATION MODULES -->
-  <script src="js/constants.js?v=20261116_restaurant_tab"></script>
-  <script src="js/state.js?v=20261116_restaurant_tab"></script>
-  <script src="js/utils.js?v=20261116_restaurant_tab"></script>
+  <script src="js/data-wards.js?v=20261116_restaurant_28col"></script>
+  <script src="js/constants.js?v=20261116_restaurant_28col"></script>
+  <script src="js/state.js?v=20261116_restaurant_28col"></script>
+  <script src="js/utils.js?v=20261116_restaurant_28col"></script>
   <script src="js/bulk-select.js"></script>
   <script src="js/sample-data.js"></script>
   <script src="js/db.js"></script>
-  <script src="js/history.js?v=20261116_restaurant_tab"></script>
-  <script src="js/filters.js?v=20261116_restaurant_tab"></script>
-  <script src="js/duplicates.js?v=20261116_restaurant_tab"></script>
-  <script src="js/parser.js?v=20261116_restaurant_tab"></script>
-  <script src="js/table.js?v=20261116_restaurant_tab"></script>
-  <script src="js/inline-edit.js"></script>
-  <script src="js/app.js?v=20261116_restaurant_tab"></script>
+  <script src="js/history.js?v=20261116_restaurant_28col"></script>
+  <script src="js/filters.js?v=20261116_restaurant_28col"></script>
+  <script src="js/duplicates.js?v=20261116_restaurant_28col"></script>
+  <script src="js/parser.js?v=20261116_restaurant_28col"></script>
+  <script src="js/table.js?v=20261116_restaurant_28col"></script>
+  <script src="js/inline-edit.js?v=20261116_restaurant_28col"></script>
+  <script src="js/app.js?v=20261116_restaurant_28col"></script>
 </body>
 </html>

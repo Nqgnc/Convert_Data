@@ -102,7 +102,57 @@ const SCHEMA_26 = [
   { id: 25, key: 'url',          name: 'Url',                        group: 'extra', badge: 'Maps',    type: 'url',   width: '110px' }
 ];
 
+// CẤU TRÚC 28 CỘT CHUẨN DÀNH RIÊNG CHO TAB NHÀ HÀNG (THÊM 2 CỘT: PHƯỜNG XÃ & TỈNH THÀNH)
+const SCHEMA_28_RESTAURANT = [
+  { id: 0,  key: 'restaurant_name', name: 'Tên nhà hàng',               group: 'base',  badge: 'Cơ bản',  type: 'text',  width: '250px' },
+  { id: 1,  key: 'email_addr',      name: 'Email:',                     group: 'base',  badge: 'Cơ bản',  type: 'email', width: '200px' },
+  { id: 2,  key: 'phone',           name: 'Phone',                      group: 'base',  badge: 'Cơ bản',  type: 'phone', width: '130px' },
+  { id: 3,  key: 'category',        name: 'CategoryName',               group: 'base',  badge: 'Cơ bản',  type: 'cat',   width: '160px' },
+  { id: 4,  key: 'notes',           name: 'Ghi chú',                    group: 'base',  badge: 'Cơ bản',  type: 'text',  width: '200px' },
+  { id: 5,  key: 'contact_date',    name: 'Ngày tương tác',              group: 'base',  badge: 'Cơ bản',  type: 'date',  width: '130px' },
+  { id: 6,  key: 'staff_name',      name: 'Tên nv gọi',                 group: 'base',  badge: 'Cơ bản',  type: 'staff', width: '150px' },
+
+  { id: 7,  key: 'mail_mark',       name: 'Email',                      group: 'email', badge: 'Email',   type: 'mark',  width: '80px' },
+  { id: 8,  key: 'mail_send',       name: 'Gửi email',                  group: 'email', badge: 'Email',   type: 'date',  width: '120px' },
+  { id: 9,  key: 'mail_rem1',       name: 'Nhắc L1',                    group: 'email', badge: 'Email',   type: 'date',  width: '120px' },
+  { id: 10, key: 'mail_rem2',       name: 'Nhắc lần 2',                 group: 'email', badge: 'Email',   type: 'date',  width: '120px' },
+  { id: 11, key: 'mail_quote',      name: 'Ngày nhận Báo giá, Hợp đồng', group: 'email', badge: 'Email',   type: 'date',  width: '160px' },
+  { id: 12, key: 'mail_up_ncc',     name: 'Ngày up TT NCC',             group: 'email', badge: 'Email',   type: 'date',  width: '130px' },
+  { id: 13, key: 'mail_ai_read',    name: 'Đọc AI',                     group: 'email', badge: 'Email',   type: 'ai-r',  width: '100px' },
+  { id: 14, key: 'mail_ai_chk',     name: 'Kiểm tra dữ liệu AI',        group: 'email', badge: 'Email',   type: 'ai-c',  width: '120px' },
+
+  { id: 15, key: 'zalo_mark',       name: 'Zalo',                       group: 'zalo',  badge: 'Zalo',    type: 'mark',  width: '80px' },
+  { id: 16, key: 'zalo_send',       name: 'Gửi Zalo',                   group: 'zalo',  badge: 'Zalo',    type: 'date',  width: '120px' },
+  { id: 17, key: 'zalo_rem1',       name: 'Nhắc L1',                    group: 'zalo',  badge: 'Zalo',    type: 'date',  width: '120px' },
+  { id: 18, key: 'zalo_rem2',       name: 'Nhắc lần 2',                 group: 'zalo',  badge: 'Zalo',    type: 'date',  width: '120px' },
+  { id: 19, key: 'zalo_quote',      name: 'Ngày nhận Báo giá, Hợp đồng', group: 'zalo',  badge: 'Zalo',    type: 'date',  width: '160px' },
+  { id: 20, key: 'zalo_up_ncc',     name: 'Ngày up TT NCC',             group: 'zalo',  badge: 'Zalo',    type: 'date',  width: '130px' },
+  { id: 21, key: 'zalo_ai_read',    name: 'Đọc AI',                     group: 'zalo',  badge: 'Zalo',    type: 'ai-r',  width: '100px' },
+  { id: 22, key: 'zalo_ai_chk',     name: 'Kiểm tra dữ liệu AI',        group: 'zalo',  badge: 'Zalo',    type: 'ai-c',  width: '120px' },
+
+  { id: 23, key: 'other',           name: 'Khác',                       group: 'extra', badge: 'Khác',    type: 'text',  width: '180px' },
+  { id: 24, key: 'address',         name: 'Address',                    group: 'extra', badge: 'Địa chỉ', type: 'text',  width: '240px' },
+  { id: 25, key: 'ward',            name: 'Phường xã',                  group: 'extra', badge: 'Địa chỉ', type: 'text',  width: '180px' },
+  { id: 26, key: 'province',        name: 'Tỉnh thành',                 group: 'extra', badge: 'Địa chỉ', type: 'text',  width: '160px' },
+  { id: 27, key: 'url',             name: 'Url',                        group: 'extra', badge: 'Maps',    type: 'url',   width: '110px' }
+];
+
 const EXPORT_HEADERS = SCHEMA_26.map(col => col.name);
+const EXPORT_HEADERS_RESTAURANT = SCHEMA_28_RESTAURANT.map(col => col.name);
+
+function getActiveSchema() {
+  if (typeof currentWorkspace !== 'undefined' && currentWorkspace === 'restaurant') {
+    return SCHEMA_28_RESTAURANT;
+  }
+  return SCHEMA_26;
+}
+
+function getActiveExportHeaders() {
+  if (typeof currentWorkspace !== 'undefined' && currentWorkspace === 'restaurant') {
+    return EXPORT_HEADERS_RESTAURANT;
+  }
+  return EXPORT_HEADERS;
+}
 
 
 // CẤU HÌNH PHÂN TRANG
