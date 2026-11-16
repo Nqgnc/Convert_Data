@@ -375,14 +375,21 @@ function extractWardAndProvinceFromAddress(addressStr) {
   const rawProvince = extractProvinceFromAddress(addressStr);
   if (rawProvince) {
     const rawClean = normalizeProvinceName(rawProvince);
-    // So khớp với PROVINCES_63
+    // So khớp với PROVINCES_63: Ưu tiên 1 - Khớp chính xác tên tỉnh hoặc bí danh
     if (typeof PROVINCES_63 !== 'undefined') {
-      const matched = PROVINCES_63.find(p => {
+      let matched = PROVINCES_63.find(p => {
         const pClean = normalizeProvinceName(p.name);
-        if (pClean === rawClean || rawClean.includes(pClean) || pClean.includes(rawClean)) return true;
-        if (p.aliases && p.aliases.some(a => normalizeProvinceName(a) === rawClean || rawClean.includes(normalizeProvinceName(a)))) return true;
+        if (pClean === rawClean) return true;
+        if (p.aliases && p.aliases.some(a => normalizeProvinceName(a) === rawClean)) return true;
         return false;
       });
+      // Ưu tiên 2: Khớp bao hàm tên tỉnh chính thức (chỉ khi không có khớp chính xác)
+      if (!matched) {
+        matched = PROVINCES_63.find(p => {
+          const pClean = normalizeProvinceName(p.name);
+          return rawClean.includes(pClean);
+        });
+      }
       if (matched) foundProvince = matched.name;
     }
     // So khớp với wardsData nếu chưa tìm thấy
@@ -390,11 +397,11 @@ function extractWardAndProvinceFromAddress(addressStr) {
       for (const pName of Object.keys(wardsData)) {
         const pDef = wardsData[pName];
         const pClean = normalizeProvinceName(pName);
-        if (pClean === rawClean || rawClean.includes(pClean) || pClean.includes(rawClean)) {
+        if (pClean === rawClean) {
           foundProvince = pName;
           break;
         }
-        if (pDef.aliases && pDef.aliases.some(a => normalizeProvinceName(a) === rawClean || rawClean.includes(normalizeProvinceName(a)))) {
+        if (pDef.aliases && pDef.aliases.some(a => normalizeProvinceName(a) === rawClean)) {
           foundProvince = pName;
           break;
         }
