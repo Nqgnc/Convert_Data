@@ -81,6 +81,7 @@ function runDuplicateCheckFile() {
     item.isDup = false;
     item.isDupFirst = false;
     item.isDupDb = false;
+    item.dupRootStt = null;
     item.dupNameFirstStt = null;
     item.dupPhoneFirstStt = null;
     item.dupEmailFirstStt = null;
@@ -113,7 +114,7 @@ function runDuplicateCheckFile() {
       }
     }
 
-    if (checkPhone && phone && phone.length >= 8) {
+    if (checkPhone && phone && phone.length >= 4) {
       if (!phoneMap.has(phone)) {
         phoneMap.set(phone, { firstStt: stt, firstIdx: idx, count: 1, indices: [idx] });
       } else {
@@ -154,8 +155,10 @@ function runDuplicateCheckFile() {
         if (idx === entry.firstIdx) {
           item.isDupFirst = true;
           item.hasDupNameFollowers = true;
+          item.dupRootStt = item.originalStt || (idx + 1);
         } else {
           item.dupNameFirstStt = entry.firstStt;
+          item.dupRootStt = entry.firstStt;
           isRowDup = true;
           dupNameCount++;
         }
@@ -169,8 +172,10 @@ function runDuplicateCheckFile() {
         if (idx === entry.firstIdx) {
           item.isDupFirst = true;
           item.hasDupPhoneFollowers = true;
+          item.dupRootStt = item.originalStt || (idx + 1);
         } else {
           item.dupPhoneFirstStt = entry.firstStt;
+          item.dupRootStt = entry.firstStt;
           isRowDup = true;
           dupPhoneCount++;
         }
@@ -184,8 +189,10 @@ function runDuplicateCheckFile() {
         if (idx === entry.firstIdx) {
           item.isDupFirst = true;
           item.hasDupEmailFollowers = true;
+          item.dupRootStt = item.originalStt || (idx + 1);
         } else {
           item.dupEmailFirstStt = entry.firstStt;
+          item.dupRootStt = entry.firstStt;
           isRowDup = true;
           dupEmailCount++;
         }
@@ -267,6 +274,7 @@ async function runDuplicateCheckDb() {
       item.isDup = false;
       item.isDupFirst = false; // Không đánh dấu gốc theo yêu cầu
       item.isDupDb = false;
+      item.dupRootStt = null;
       item.dupNameFirstStt = null;
       item.dupPhoneFirstStt = null;
       item.dupEmailFirstStt = null;
@@ -289,7 +297,7 @@ async function runDuplicateCheckDb() {
       const email = String((rec.cells && rec.cells[1]) || rec.email || '').trim().toLowerCase();
 
       if (name) dbNameSet.add(name);
-      if (phone && phone.length >= 8) dbPhoneSet.add(phone);
+      if (phone && phone.length >= 4) dbPhoneSet.add(phone);
       if (email && email.includes('@')) dbEmailSet.add(email);
     });
 
@@ -317,7 +325,7 @@ async function runDuplicateCheckDb() {
       }
 
       // So Phone với kho DB
-      if (checkPhone && phone && phone.length >= 8 && dbPhoneSet.has(phone)) {
+      if (checkPhone && phone && phone.length >= 4 && dbPhoneSet.has(phone)) {
         item.dupDbPhone = true;
         isRowDup = true;
         dupPhoneCount++;
@@ -415,6 +423,7 @@ function resetDupCheckState() {
     i.isDup = false;
     i.isDupFirst = false;
     i.isDupDb = false;
+    i.dupRootStt = null;
     i.dupNameFirstStt = null;
     i.dupPhoneFirstStt = null;
     i.dupEmailFirstStt = null;
@@ -434,22 +443,419 @@ function resetDupCheckState() {
   showToast('Đã bỏ toàn bộ đánh dấu trùng lặp trên bảng!', 'info');
 }
 
-async function openDupDeleteModal() {
+// ========================================================
+// QUẢN LÝ XÓA DỮ LIỆU TRÙNG LẶP (XÓA THƯỜNG & XÓA THÔNG MINH)
+// ========================================================
+
+let currentDupDeleteMode = 'normal'; // 'normal' | 'smart'
+
+function itemHasQuote(item) {
+  if (!item) return false;
+  const cells = item.cells || [];
+  const mailVal = cells[11] !== undefined ? cells[11] : (item.mail_quote || item['Ngày nhận Báo giá, Hợp đồng'] || '');
+  const zaloVal = cells[19] !== undefined ? cells[19] : (item.zalo_quote || item['Ngày nhận Báo giá, Hợp đồng (Zalo)'] || '');
+  const checkFn = (typeof isQuoteMarked === 'function') ? isQuoteMarked : (v => {
+    if (v === null || v === undefined) return false;
+    const s = String(v).trim();
+    return !!(s && s !== '-' && s !== '—' && s !== '(trống)' && s !== '0' && s !== 'null' && s !== 'undefined');
+  });
+  return checkFn(mailVal) || checkFn(zaloVal);
+}
+
+// LẤY ĐỊA CHỈ NGUYÊN BẢN ĐỂ ĐO ĐỘ TƯƠNG ĐỒNG VÀ PHÂN NHÁNH CHI NHÁNH
+function getNormalizedAddress(item) {
+  if (!item) return '';
+  const cells = item.cells || [];
+  let raw = '';
+  if (cells[24] !== undefined && cells[24] !== null) {
+    raw = String(cells[24]).trim();
+  } else if (item.address !== undefined && item.address !== null) {
+    raw = String(item.address).trim();
+  } else if (item['Address'] !== undefined && item['Address'] !== null) {
+    raw = String(item['Address']).trim();
+  } else if (item['Địa chỉ'] !== undefined && item['Địa chỉ'] !== null) {
+    raw = String(item['Địa chỉ']).trim();
+  } else if (item.Address !== undefined && item.Address !== null) {
+    raw = String(item.Address).trim();
+  }
+  if (!raw || raw === '-' || raw === '—' || raw === '–' || raw === '(trống)' || raw.toLowerCase() === 'null' || raw.toLowerCase() === 'undefined') {
+    return '';
+  }
+  return raw.replace(/\s+/g, ' ').trim();
+}
+
+// CHUẨN HÓA ĐỊA CHỈ ĐỂ ĐO ĐỘ TƯƠNG ĐỒNG (BỎ DẤU, CHUẨN HÓA VIẾT TẮT, XÓA DẤU CÂU)
+function normalizeAddressForMatching(str) {
+  if (!str) return '';
+  const stripTones = (typeof removeVietnameseTones === 'function')
+    ? removeVietnameseTones
+    : (s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[đĐ]/g, 'd').toLowerCase().trim());
+  let s = stripTones(str);
+
+  // Chuẩn hóa các viết tắt & định dạng thường gặp
+  s = s.replace(/\bvietnam\b/g, 'viet nam');
+  s = s.replace(/\b(tp\.?\s*hcm|tphcm|tp\s*ho\s*chi\s*minh)\b/g, 'ho chi minh');
+  s = s.replace(/\b(tp\.?\s*hn|tphn)\b/g, 'ha noi');
+  s = s.replace(/\bq\.?\s*(\d+)\b/g, (m, g1) => 'quan ' + g1);
+  s = s.replace(/\bp\.?\s*(\d+)\b/g, (m, g1) => 'phuong ' + g1);
+  s = s.replace(/\bng\.\s*/g, 'ngo ');
+  s = s.replace(/\bstr\b|\bstreet\b/g, '');
+
+  // Xóa dấu câu, ký tự đặc biệt
+  s = s.replace(/[,\.\-\_\/\(\)\:\#]/g, ' ');
+  return s.replace(/\s+/g, ' ').trim();
+}
+
+// TÍNH ĐỘ TƯƠNG ĐỒNG GIỮA 2 ĐỊA CHỈ (KẾT HỢP TOKEN DICE, CHARACTER BIGRAM DICE VÀ SUBSTRING OVERLAP)
+function getAddressSimilarity(addr1, addr2) {
+  const s1 = normalizeAddressForMatching(addr1);
+  const s2 = normalizeAddressForMatching(addr2);
+
+  if (!s1 || !s2) return 0;
+  if (s1 === s2) return 1.0;
+
+  const t1 = s1.split(' ').filter(Boolean);
+  const t2 = s2.split(' ').filter(Boolean);
+
+  const set1 = new Set(t1);
+  const set2 = new Set(t2);
+
+  let commonTokens = 0;
+  set1.forEach(t => {
+    if (set2.has(t)) commonTokens++;
+  });
+
+  // 1. Token-level Dice
+  const tokenDice = (2.0 * commonTokens) / (set1.size + set2.size);
+
+  // 2. Token Overlap (xét địa chỉ con/tên tòa nhà kèm theo)
+  const minTokens = Math.min(set1.size, set2.size);
+  const maxTokens = Math.max(set1.size, set2.size);
+  const overlap = minTokens > 0 ? (commonTokens / minTokens) : 0;
+
+  // 3. Character Bigram Dice (đo tương đồng chuỗi ký tự)
+  const getBigrams = str => {
+    const bg = new Map();
+    for (let i = 0; i < str.length - 1; i++) {
+      const pair = str.substr(i, 2);
+      bg.set(pair, (bg.get(pair) || 0) + 1);
+    }
+    return bg;
+  };
+  const bg1 = getBigrams(s1);
+  const bg2 = getBigrams(s2);
+  let commonBg = 0;
+  bg1.forEach((cnt, pair) => {
+    if (bg2.has(pair)) commonBg += Math.min(cnt, bg2.get(pair));
+  });
+  const charDice = (2.0 * commonBg) / ((s1.length - 1) + (s2.length - 1));
+
+  let containmentScore = 0;
+  if (overlap >= 0.85 && (minTokens / maxTokens) >= 0.6) {
+    containmentScore = overlap * (0.4 + 0.6 * (minTokens / maxTokens));
+  }
+
+  const finalScore = Math.max(tokenDice, charDice, containmentScore);
+  return Math.min(1.0, finalScore);
+}
+
+// KIỂM TRA 2 ĐỊA CHỈ CÓ ĐỘ TƯƠNG ĐỒNG TỪ 80% TRỞ LÊN KHÔNG
+function areAddressesSimilar(addr1, addr2, threshold = 0.80) {
+  const norm1 = normalizeAddressForMatching(addr1);
+  const norm2 = normalizeAddressForMatching(addr2);
+  if (!norm1 || !norm2) return false;
+  if (norm1 === norm2) return true;
+  return getAddressSimilarity(addr1, addr2) >= threshold;
+}
+
+// TÍNH TOÁN DANH SÁCH DÒNG BỊ XÓA THEO QUY TẮC XÓA THÔNG MINH (PHÂN NHÁNH THEO ĐỊA CHỈ TƯƠNG ĐỒNG >= 80% & BÁO GIÁ)
+function calculateSmartDeleteItems(targetItems, checkName, checkPhone, checkEmail) {
+  if (!targetItems || targetItems.length === 0) return [];
+  const groupMap = new Map();
+
+  targetItems.forEach((item, idx) => {
+    const name = String((item.cells && item.cells[0]) || item.hotelName || '').trim().toLowerCase();
+    const phone = String((item.cells && item.cells[2]) || item.phone || '').replace(/[^\d]/g, '');
+    const email = String((item.cells && item.cells[1]) || item.email || '').trim().toLowerCase();
+
+    let groupKey = '';
+    let criteriaText = 'SĐT';
+    if (checkPhone && phone && phone.length >= 4) {
+      groupKey = 'phone:' + phone;
+      criteriaText = 'SĐT';
+    } else if (checkEmail && email && email.includes('@')) {
+      groupKey = 'email:' + email;
+      criteriaText = 'Email';
+    } else if (checkName && name) {
+      groupKey = 'name:' + name;
+      criteriaText = 'tên';
+    }
+
+    if (groupKey) {
+      if (!groupMap.has(groupKey)) {
+        groupMap.set(groupKey, { key: groupKey, criteriaText, members: [] });
+      }
+      groupMap.get(groupKey).members.push({
+        item,
+        idx,
+        originalStt: item.originalStt || (idx + 1)
+      });
+    }
+  });
+
+  const allItemsToDelete = [];
+
+  groupMap.forEach(group => {
+    const members = group.members;
+    if (members.length <= 1) return;
+
+    // Sắp xếp theo STT ban đầu để xác định thứ tự xuất hiện
+    members.sort((a, b) => a.originalStt - b.originalStt);
+
+    const keptMembers = [];
+    const clusters = [];
+    const noAddressMembers = [];
+
+    members.forEach(m => {
+      const rawAddr = getNormalizedAddress(m.item);
+      const hasQuote = itemHasQuote(m.item);
+      m._hasQuote = hasQuote;
+      m._rawAddr = rawAddr;
+
+      if (rawAddr) {
+        // Tìm xem m có tương đồng >= 80% với bất kỳ thành viên nào trong các cụm đã tạo
+        let matchedCluster = null;
+        for (const cl of clusters) {
+          if (cl.members.some(cm => areAddressesSimilar(rawAddr, cm._rawAddr, 0.80))) {
+            matchedCluster = cl;
+            break;
+          }
+        }
+        if (matchedCluster) {
+          matchedCluster.members.push(m);
+        } else {
+          clusters.push({ members: [m] });
+        }
+      } else {
+        noAddressMembers.push(m);
+      }
+    });
+
+    // 1. Phân nhánh theo độ tương đồng địa chỉ (các cụm có độ tương đồng < 80% là các chi nhánh khác nhau)
+    clusters.forEach(cl => {
+      if (cl.members.length === 1) {
+        // Chi nhánh riêng biệt có địa chỉ khác biệt (< 80%) -> GIỮ LẠI
+        keptMembers.push(cl.members[0]);
+      } else {
+        // Trùng địa chỉ (độ tương đồng giống nhau >= 80%):
+        // - Ưu tiên giữ lại cơ sở có báo giá.
+        // - Nếu cùng có báo giá (hoặc cùng không có): giữ lại 1 cơ sở (đầu tiên theo STT), xóa các cơ sở còn lại.
+        const withQuote = cl.members.filter(m => m._hasQuote);
+        let winner;
+        if (withQuote.length > 0) {
+          winner = withQuote[0];
+        } else {
+          winner = cl.members[0];
+        }
+        keptMembers.push(winner);
+
+        // Xóa các cơ sở trùng địa chỉ còn lại
+        cl.members.forEach(m => {
+          if (m !== winner) {
+            allItemsToDelete.push({
+              item: m.item,
+              groupKey: group.key,
+              originalStt: m.originalStt,
+              reason: `Trùng ${group.criteriaText} & địa chỉ (giống ≥ 80%)`
+            });
+          }
+        });
+      }
+    });
+
+    // 2. Các cơ sở không có địa chỉ:
+    // - Nếu CÓ báo giá -> GIỮ LẠI (không thực hiện xóa).
+    // - Nếu KHÔNG CÓ báo giá -> LOẠI BỎ (xóa).
+    noAddressMembers.forEach(m => {
+      if (m._hasQuote) {
+        keptMembers.push(m);
+      } else {
+        allItemsToDelete.push({
+          item: m.item,
+          groupKey: group.key,
+          originalStt: m.originalStt,
+          reason: `Trùng ${group.criteriaText} (không địa chỉ, không báo giá)`
+        });
+      }
+    });
+
+    // 3. Safety Guard: Nếu cả nhóm đều không có địa chỉ và không có báo giá, giữ lại cơ sở đầu tiên
+    if (keptMembers.length === 0 && members.length > 0) {
+      const defaultRoot = members[0];
+      const delIdx = allItemsToDelete.findIndex(d => d.item === defaultRoot.item);
+      if (delIdx !== -1) {
+        allItemsToDelete.splice(delIdx, 1);
+      }
+      keptMembers.push(defaultRoot);
+    }
+  });
+
+  return allItemsToDelete;
+}
+
+function updateDupDeleteDropdownUI() {
+  const optSmart = document.getElementById('optDupDeleteSmart');
+  const badge = document.getElementById('smartShieldReqBadge');
+  const allDisabled = (typeof isAllPassiveProtectDisabled === 'function')
+    ? isAllPassiveProtectDisabled()
+    : (typeof activePassiveProtectColIds !== 'undefined' && activePassiveProtectColIds.size === 0);
+
+  if (optSmart) {
+    if (allDisabled) {
+      optSmart.classList.remove('disabled');
+      optSmart.removeAttribute('disabled');
+      optSmart.title = 'Xóa thông minh: Phân nhánh theo địa chỉ (giống ≥ 80%), giữ chi nhánh khác biệt, ưu tiên cơ sở có Báo giá/Hợp đồng';
+    } else {
+      optSmart.classList.add('disabled');
+      optSmart.setAttribute('disabled', 'true');
+      const shieldCount = (typeof activePassiveProtectColIds !== 'undefined') ? activePassiveProtectColIds.size : 0;
+      optSmart.title = `Chưa thể chọn: Hiện có ${shieldCount} khiên bảo vệ thụ động đang bật. Vui lòng tắt toàn bộ khiên để dùng Xóa thông minh!`;
+    }
+  }
+
+  if (badge) {
+    if (allDisabled) {
+      badge.textContent = '🛡️ Sẵn sàng';
+      badge.className = 'badge-smart-shield-ok';
+    } else {
+      badge.textContent = 'Yêu cầu tắt khiên';
+      badge.className = 'badge-smart-shield-req';
+    }
+  }
+}
+
+function toggleDupDeleteDropdown(e) {
+  if (e) e.stopPropagation();
+  const menu = document.getElementById('dupDeleteDropdownMenu');
+  if (!menu) return;
+  const isShown = menu.style.display === 'block';
+  if (isShown) {
+    closeDupDeleteDropdown();
+  } else {
+    updateDupDeleteDropdownUI();
+    menu.style.display = 'block';
+  }
+}
+
+function closeDupDeleteDropdown() {
+  const menu = document.getElementById('dupDeleteDropdownMenu');
+  if (menu) menu.style.display = 'none';
+}
+
+function selectDupDeleteMode(mode) {
+  closeDupDeleteDropdown();
+  if (mode === 'smart') {
+    const allDisabled = (typeof isAllPassiveProtectDisabled === 'function')
+      ? isAllPassiveProtectDisabled()
+      : (typeof activePassiveProtectColIds !== 'undefined' && activePassiveProtectColIds.size === 0);
+    if (!allDisabled) {
+      const shieldCount = (typeof activePassiveProtectColIds !== 'undefined') ? activePassiveProtectColIds.size : 0;
+      showToast(`Không thể chọn Xóa thông minh! Hiện tại còn ${shieldCount} cột được bảo vệ thụ động. Vui lòng tắt hết khiên trong "Lựa chọn khiên chủ động" trước.`, 'warning');
+      return;
+    }
+  }
+  currentDupDeleteMode = mode;
+  openDupDeleteModal(mode);
+}
+
+// Tự động đóng dropdown menu khi click ra ngoài
+document.addEventListener('click', function(e) {
+  const group = document.getElementById('dupDeleteBtnGroup');
+  if (group && !group.contains(e.target)) {
+    closeDupDeleteDropdown();
+  }
+});
+
+async function openDupDeleteModal(mode = 'normal') {
   if (hotelDataset.length === 0) {
     showToast('Chưa có dữ liệu để thực hiện xóa!', 'warning');
     return;
+  }
+
+  currentDupDeleteMode = mode;
+
+  // Nếu chọn xóa thông minh mà khiên chưa tắt hết -> cảnh báo và ngăn lại
+  if (mode === 'smart') {
+    const allDisabled = (typeof isAllPassiveProtectDisabled === 'function')
+      ? isAllPassiveProtectDisabled()
+      : (typeof activePassiveProtectColIds !== 'undefined' && activePassiveProtectColIds.size === 0);
+    if (!allDisabled) {
+      showToast('Xóa thông minh yêu cầu TẤT CẢ các khiên bảo vệ thụ động phải được tắt!', 'warning');
+      return;
+    }
   }
 
   if (!dupCheckPerformed) {
     runDuplicateCheck();
   }
 
-  const fileDupAll = hotelDataset.filter(i => i.isDup);
+  // Điều chỉnh tiêu đề, icon và mô tả modal theo chế độ
+  const iconElem = document.getElementById('dupDeleteModalIcon');
+  const titleElem = document.getElementById('dupDeleteModalTitle');
+  const descElem = document.getElementById('dupDeleteRuleDesc');
+  const shieldAlertElem = document.getElementById('dupModalShieldAlert');
+
+  if (mode === 'smart') {
+    if (iconElem) iconElem.textContent = '⚡';
+    if (titleElem) titleElem.textContent = 'Xóa Thông Minh Dữ Liệu Trùng Lặp';
+    if (descElem) {
+      descElem.innerHTML = `Quy tắc xóa thông minh (phân nhánh theo địa chỉ tương đồng ≥ 80%):
+      <ul style="margin: 6px 0 0 18px; padding: 0; line-height: 1.5;">
+        <li>Cơ sở có <strong>địa chỉ giống nhau từ 80% trở lên</strong> được xem là <strong>cùng một cơ sở</strong> (trùng địa chỉ): ưu tiên giữ lại cơ sở có Báo giá/Hợp đồng, loại bỏ các cơ sở trùng còn lại.</li>
+        <li>Các cơ sở có <strong>địa chỉ khác biệt (&lt; 80%)</strong> được xem là <strong>các chi nhánh khác nhau</strong> và <strong>được giữ lại</strong>.</li>
+        <li>Cơ sở <strong>không có địa chỉ</strong>: nếu có Báo giá/Hợp đồng sẽ được <strong>giữ lại</strong>; nếu không có Báo giá/Hợp đồng sẽ bị <strong>loại bỏ</strong>.</li>
+      </ul>`;
+    }
+    if (shieldAlertElem) {
+      shieldAlertElem.style.background = '#fef3c7';
+      shieldAlertElem.style.borderColor = '#f59e0b';
+      shieldAlertElem.style.color = '#92400e';
+      shieldAlertElem.innerHTML = `⚡ <strong>Chế độ Xóa thông minh đã sẵn sàng:</strong> Tất cả khiên bảo vệ thụ động đã được tắt. Thuật toán phân nhánh theo địa chỉ (tương đồng ≥ 80%) và tối ưu Báo giá/Hợp đồng được kích hoạt!`;
+    }
+  } else {
+    if (iconElem) iconElem.textContent = '🗑️';
+    if (titleElem) titleElem.textContent = 'Chọn Phương Án Xóa Dữ Liệu Trùng Lặp (Xóa Thường)';
+    if (descElem) {
+      descElem.innerHTML = `Quy tắc xóa thường: Hệ thống sẽ <strong>giữ lại cơ sở đầu tiên tìm thấy (cơ sở gốc)</strong> và chỉ xóa các cơ sở xuất hiện sau bị trùng lặp. Các dòng bị xóa sẽ được đưa vào <strong>Lịch sử lọc</strong> để bạn có thể xem lại hoặc hoàn tác bất cứ lúc nào.`;
+    }
+    if (shieldAlertElem) {
+      shieldAlertElem.style.background = '#e0f2fe';
+      shieldAlertElem.style.borderColor = '#7dd3fc';
+      shieldAlertElem.style.color = '#0369a1';
+      shieldAlertElem.innerHTML = `🛡️ <strong>Bảo vệ thụ động:</strong> Các dòng có khiên bảo vệ thụ động sẽ <strong>KHÔNG</strong> bị xóa trong tệp, kể cả khi bị đánh dấu trùng!`;
+    }
+  }
+
+  // Thống kê số lượng dòng xóa trong tệp
+  const targetItems = (typeof getMainActiveDataset === 'function') ? getMainActiveDataset() : hotelDataset;
+  const fileDupAll = targetItems.filter(i => i.isDup);
   const fileDupProtected = fileDupAll.filter(i => i.isPassiveProtected).length;
   const fileDupDeletable = fileDupAll.filter(i => !i.isPassiveProtected).length;
-  document.getElementById('dupDeleteFileCount').textContent = fileDupProtected > 0 
-    ? `${fileDupDeletable} (Được giữ lại bởi khiên 🛡️: ${fileDupProtected})`
-    : fileDupDeletable.toLocaleString();
+
+  const fileCountElem = document.getElementById('dupDeleteFileCount');
+  if (fileCountElem) {
+    if (mode === 'smart') {
+      const checkName = document.getElementById('chkDupName').checked;
+      const checkPhone = document.getElementById('chkDupPhone').checked;
+      const checkEmail = document.getElementById('chkDupEmail').checked;
+      const smartDeletable = calculateSmartDeleteItems(targetItems, checkName, checkPhone, checkEmail);
+      fileCountElem.textContent = smartDeletable.length.toLocaleString();
+    } else {
+      fileCountElem.textContent = fileDupProtected > 0 
+        ? `${fileDupDeletable} (Được giữ lại bởi khiên 🛡️: ${fileDupProtected})`
+        : fileDupDeletable.toLocaleString();
+    }
+  }
 
   // Quét trước số lượng trùng trong Kho DB
   let dbDupCount = 0;
@@ -465,42 +871,49 @@ async function openDupDeleteModal() {
         const checkPhone = document.getElementById('chkDupPhone').checked;
         const checkEmail = document.getElementById('chkDupEmail').checked;
 
-        const seenNames = new Set();
-        const seenPhones = new Set();
-        const seenEmails = new Set();
+        if (mode === 'smart') {
+          const smartDbDeletable = calculateSmartDeleteItems(records, checkName, checkPhone, checkEmail);
+          dbDupCount = smartDbDeletable.length;
+        } else {
+          const seenNames = new Set();
+          const seenPhones = new Set();
+          const seenEmails = new Set();
 
-        records.forEach(rec => {
-          const name = String((rec.cells && rec.cells[0]) || rec.hotelName || '').trim().toLowerCase();
-          const phone = String((rec.cells && rec.cells[2]) || rec.phone || '').replace(/[^\d]/g, '');
-          const email = String((rec.cells && rec.cells[1]) || rec.email || '').trim().toLowerCase();
+          records.forEach(rec => {
+            const name = String((rec.cells && rec.cells[0]) || rec.hotelName || '').trim().toLowerCase();
+            const phone = String((rec.cells && rec.cells[2]) || rec.phone || '').replace(/[^\d]/g, '');
+            const email = String((rec.cells && rec.cells[1]) || rec.email || '').trim().toLowerCase();
 
-          let isDup = false;
-          if (checkName && name && seenNames.has(name)) isDup = true;
-          if (checkPhone && phone && phone.length >= 8 && seenPhones.has(phone)) isDup = true;
-          if (checkEmail && email && email.includes('@') && seenEmails.has(email)) isDup = true;
+            let isDup = false;
+            if (checkName && name && seenNames.has(name)) isDup = true;
+            if (checkPhone && phone && phone.length >= 4 && seenPhones.has(phone)) isDup = true;
+            if (checkEmail && email && email.includes('@') && seenEmails.has(email)) isDup = true;
 
-          let isPassiveProt = false;
-          if (rec.cells) {
-            isPassiveProt = evaluatePassiveProtectionOnItem(rec);
-          } else {
-            isPassiveProt = PASSIVE_PROTECT_CONFIG.some(cfg => {
-              const v = rec[cfg.key] !== undefined ? rec[cfg.key] : rec[cfg.name];
-              return isPassiveProtectValue(v);
-            });
-          }
+            let isPassiveProt = false;
+            if (rec.cells) {
+              isPassiveProt = evaluatePassiveProtectionOnItem(rec);
+            } else {
+              isPassiveProt = PASSIVE_PROTECT_CONFIG.some(cfg => {
+                const v = rec[cfg.key] !== undefined ? rec[cfg.key] : rec[cfg.name];
+                return isPassiveProtectValue(v);
+              });
+            }
 
-          if (isDup && !isPassiveProt) {
-            dbDupCount++;
-          } else {
-            if (name) seenNames.add(name);
-            if (phone && phone.length >= 8) seenPhones.add(phone);
-            if (email && email.includes('@')) seenEmails.add(email);
-          }
-        });
-        document.getElementById('dupDeleteDbCount').textContent = dbDupCount.toLocaleString();
+            if (isDup && !isPassiveProt) {
+              dbDupCount++;
+            } else {
+              if (name) seenNames.add(name);
+              if (phone && phone.length >= 4) seenPhones.add(phone);
+              if (email && email.includes('@')) seenEmails.add(email);
+            }
+          });
+        }
+        const dbCountElem = document.getElementById('dupDeleteDbCount');
+        if (dbCountElem) dbCountElem.textContent = dbDupCount.toLocaleString();
       };
     } catch (e) {
-      document.getElementById('dupDeleteDbCount').textContent = '0';
+      const dbCountElem = document.getElementById('dupDeleteDbCount');
+      if (dbCountElem) dbCountElem.textContent = '0';
     }
   }
 
@@ -516,6 +929,152 @@ async function confirmExecuteDupDelete() {
   if (!selectedRadio) return;
   const target = selectedRadio.value;
 
+  if (currentDupDeleteMode === 'smart') {
+    await executeSmartDuplicateDeletion(target);
+  } else {
+    await executeNormalDuplicateDeletion(target);
+  }
+}
+
+// --------------------------------------------------------
+// THUẬT TOÁN XÓA THÔNG MINH (SMART DUPLICATE DELETION)
+// --------------------------------------------------------
+async function executeSmartDuplicateDeletion(target) {
+  const allDisabled = (typeof isAllPassiveProtectDisabled === 'function')
+    ? isAllPassiveProtectDisabled()
+    : (typeof activePassiveProtectColIds !== 'undefined' && activePassiveProtectColIds.size === 0);
+  if (!allDisabled) {
+    showToast('Xóa thông minh yêu cầu TẤT CẢ các khiên bảo vệ thụ động phải được tắt!', 'warning');
+    closeDupDeleteModal();
+    return;
+  }
+
+  const checkName = document.getElementById('chkDupName').checked;
+  const checkPhone = document.getElementById('chkDupPhone').checked;
+  const checkEmail = document.getElementById('chkDupEmail').checked;
+
+  if (!checkName && !checkPhone && !checkEmail) {
+    showToast('Vui lòng chọn ít nhất 1 tiêu chí trùng lặp!', 'warning');
+    closeDupDeleteModal();
+    return;
+  }
+
+  if (!originalDatasetSnapshot) {
+    originalDatasetSnapshot = JSON.parse(JSON.stringify(hotelDataset));
+  }
+
+  let deletedFileCount = 0;
+  let deletedDbCount = 0;
+
+  // 1. XÓA THEO TỆP (SMART FILE DELETION)
+  if (target === 'file' || target === 'both') {
+    const targetItems = (typeof getMainActiveDataset === 'function') ? getMainActiveDataset() : hotelDataset;
+    const itemsToDelete = calculateSmartDeleteItems(targetItems, checkName, checkPhone, checkEmail);
+
+    if (itemsToDelete.length === 0) {
+      showToast('Tệp hiện tại không có dữ liệu trùng lặp nào cần xóa theo quy tắc xóa thông minh!', 'info');
+      closeDupDeleteModal();
+      return;
+    }
+
+    const beforeCount = hotelDataset.length;
+    const deletableItemSet = new Set(itemsToDelete.map(d => d.item));
+
+    // Đẩy các dòng bị xóa vào Lịch sử lọc (filterHistoryList) kèm dupGroupKey
+    const timestamp = new Date().toLocaleTimeString('vi-VN');
+    itemsToDelete.forEach(d => {
+      filterHistoryList.push({
+        id: 'hist_' + Date.now() + '_' + Math.random().toString(36).substr(2, 7),
+        item: JSON.parse(JSON.stringify(d.item)),
+        sourceType: 'dup',
+        reason: d.reason,
+        dupGroupKey: d.groupKey,
+        timestamp: timestamp
+      });
+    });
+
+    // Xóa khỏi hotelDataset
+    hotelDataset = hotelDataset.filter(i => !deletableItemSet.has(i));
+    deletedFileCount = beforeCount - hotelDataset.length;
+
+    // Cập nhật lại STT gốc và xóa cờ trùng
+    hotelDataset.forEach((item, idx) => {
+      item.originalStt = idx + 1;
+      item.isDup = false;
+      item.isDupFirst = false;
+      item.dupRootStt = null;
+      item.dupNameFirstStt = null;
+      item.dupPhoneFirstStt = null;
+      item.dupEmailFirstStt = null;
+      item.hasDupNameFollowers = false;
+      item.hasDupPhoneFollowers = false;
+      item.hasDupEmailFollowers = false;
+    });
+
+    dupCheckPerformed = true;
+    dupStats = { total: 0, name: 0, phone: 0, email: 0, mode: 'file' };
+
+    evaluatePassiveProtectionOnDataset();
+    updateGeneralStats();
+    evaluateSmartFiltersOnDataset();
+    populateDropdownFilters();
+    setFilter('all');
+    applyFilters();
+    updateDupUIStats();
+  }
+
+  // 2. XÓA THEO KHO DB (SMART DB DELETION)
+  if (target === 'db' || target === 'both') {
+    if (!dbInstance) await initIndexedDB();
+    if (!dbInstance) {
+      showToast('Không thể kết nối Kho DB!', 'error');
+      closeDupDeleteModal();
+      return;
+    }
+
+    const tx = dbInstance.transaction(STORE_NAME, 'readwrite');
+    const store = tx.objectStore(STORE_NAME);
+    const allReq = store.getAll();
+
+    allReq.onsuccess = () => {
+      const records = allReq.result || [];
+      if (!originalDbSnapshot) {
+        originalDbSnapshot = JSON.parse(JSON.stringify(records));
+      }
+
+      const smartDbDeletable = calculateSmartDeleteItems(records, checkName, checkPhone, checkEmail);
+      const dbIdsToDelete = new Set(smartDbDeletable.map(d => d.item.id));
+
+      dbIdsToDelete.forEach(id => {
+        store.delete(id);
+        deletedDbCount++;
+      });
+    };
+
+    tx.oncomplete = () => {
+      updateDbBadge();
+      loadDbRecordsList();
+      closeDupDeleteModal();
+
+      if (target === 'both') {
+        showToast(`Xóa thông minh thành công: Đã xóa ${deletedFileCount} dòng trong tệp và ${deletedDbCount} bản ghi trong Kho DB!`, 'success');
+      } else {
+        showToast(`Xóa thông minh thành công: Đã xóa ${deletedDbCount} bản ghi trùng lặp trong Kho DB!`, 'success');
+      }
+      if (typeof updateFilterHistoryButtons === 'function') updateFilterHistoryButtons();
+    };
+    return;
+  }
+
+  closeDupDeleteModal();
+  if (typeof updateFilterHistoryButtons === 'function') updateFilterHistoryButtons();
+  showToast(`Xóa thông minh thành công: Đã xóa ${deletedFileCount} dòng trùng lặp (giữ lại các chi nhánh khác địa chỉ & cơ sở có báo giá)!`, 'success');
+}
+
+// --------------------------------------------------------
+// THUẬT TOÁN XÓA THƯỜNG (NORMAL DUPLICATE DELETION)
+// --------------------------------------------------------
+async function executeNormalDuplicateDeletion(target) {
   const fileDups = hotelDataset.filter(i => i.isDup && !i.isPassiveProtected).length;
   const fileDupShielded = hotelDataset.filter(i => i.isDup && i.isPassiveProtected).length;
 
@@ -537,19 +1096,19 @@ async function confirmExecuteDupDelete() {
   let deletedFileCount = 0;
   let deletedDbCount = 0;
 
+  const checkName = document.getElementById('chkDupName').checked;
+  const checkPhone = document.getElementById('chkDupPhone').checked;
+  const checkEmail = document.getElementById('chkDupEmail').checked;
+
   // 1. XÓA THEO TỆP
   if (target === 'file' || target === 'both') {
     const targetItems = (typeof getMainActiveDataset === 'function') ? getMainActiveDataset() : hotelDataset;
     const targetSet = new Set(targetItems);
     const beforeCount = hotelDataset.length;
-    // CHỈ xóa các dòng trùng lặp thuộc bảng chính hiện tại
+    // CHỈ xóa các dòng trùng lặp thuộc bảng chính hiện tại và không được khiên bảo vệ
     const itemsToDelete = hotelDataset.filter(i => targetSet.has(i) && i.isDup && !i.isPassiveProtected);
 
-    // Ghi nhận các dòng bị xóa vào Lịch sử lọc (filterHistoryList)
-    const checkName = document.getElementById('chkDupName').checked;
-    const checkPhone = document.getElementById('chkDupPhone').checked;
-    const checkEmail = document.getElementById('chkDupEmail').checked;
-
+    const timestamp = new Date().toLocaleTimeString('vi-VN');
     itemsToDelete.forEach(item => {
       let reason = 'Trùng lặp';
       if (item.dupDbName) reason = 'Trùng tên (DB)';
@@ -559,12 +1118,21 @@ async function confirmExecuteDupDelete() {
       else if (checkPhone) reason = 'Trùng SĐT';
       else if (checkEmail) reason = 'Trùng Email';
 
+      const name = String(item.cells[0] || '').trim().toLowerCase();
+      const phone = String(item.cells[2] || '').replace(/[^\d]/g, '');
+      const email = String(item.cells[1] || '').trim().toLowerCase();
+      let groupKey = '';
+      if (checkPhone && phone && phone.length >= 4) groupKey = 'phone:' + phone;
+      else if (checkEmail && email && email.includes('@')) groupKey = 'email:' + email;
+      else if (checkName && name) groupKey = 'name:' + name;
+
       filterHistoryList.push({
         id: 'hist_' + Date.now() + '_' + Math.random().toString(36).substr(2, 7),
         item: JSON.parse(JSON.stringify(item)),
         sourceType: 'dup',
         reason: reason,
-        timestamp: new Date().toLocaleTimeString('vi-VN')
+        dupGroupKey: groupKey,
+        timestamp: timestamp
       });
     });
 
@@ -580,6 +1148,7 @@ async function confirmExecuteDupDelete() {
         item.isDup = false;
       }
       item.isDupFirst = false;
+      item.dupRootStt = null;
       item.dupNameFirstStt = null;
       item.dupPhoneFirstStt = null;
       item.dupEmailFirstStt = null;
@@ -619,10 +1188,6 @@ async function confirmExecuteDupDelete() {
         originalDbSnapshot = JSON.parse(JSON.stringify(records));
       }
 
-      const checkName = document.getElementById('chkDupName').checked;
-      const checkPhone = document.getElementById('chkDupPhone').checked;
-      const checkEmail = document.getElementById('chkDupEmail').checked;
-
       const seenNames = new Set();
       const seenPhones = new Set();
       const seenEmails = new Set();
@@ -634,7 +1199,7 @@ async function confirmExecuteDupDelete() {
 
         let isDup = false;
         if (checkName && name && seenNames.has(name)) isDup = true;
-        if (checkPhone && phone && phone.length >= 8 && seenPhones.has(phone)) isDup = true;
+        if (checkPhone && phone && phone.length >= 4 && seenPhones.has(phone)) isDup = true;
         if (checkEmail && email && email.includes('@') && seenEmails.has(email)) isDup = true;
 
         let isPassiveProt = false;
@@ -652,7 +1217,7 @@ async function confirmExecuteDupDelete() {
           deletedDbCount++;
         } else {
           if (name) seenNames.add(name);
-          if (phone && phone.length >= 8) seenPhones.add(phone);
+          if (phone && phone.length >= 4) seenPhones.add(phone);
           if (email && email.includes('@')) seenEmails.add(email);
         }
       });
@@ -668,6 +1233,7 @@ async function confirmExecuteDupDelete() {
       } else {
         showToast(`Đã xóa thành công ${deletedDbCount} bản ghi trùng lặp trong Kho DB!`, 'success');
       }
+      if (typeof updateFilterHistoryButtons === 'function') updateFilterHistoryButtons();
     };
     return;
   }
@@ -675,6 +1241,15 @@ async function confirmExecuteDupDelete() {
   closeDupDeleteModal();
   if (typeof updateFilterHistoryButtons === 'function') updateFilterHistoryButtons();
   showToast(`Đã xóa thành công ${deletedFileCount} dòng trùng lặp trong tệp! (Cơ sở đầu tiên đã được giữ lại)`, 'success');
+}
+
+// Tự động khởi tạo trạng thái UI dropdown khi trang nạp xong
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', () => {
+    updateDupDeleteDropdownUI();
+  });
+} else {
+  updateDupDeleteDropdownUI();
 }
 
 

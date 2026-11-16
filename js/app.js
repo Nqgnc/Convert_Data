@@ -65,4 +65,29 @@ window.addEventListener('DOMContentLoaded', () => {
   if (typeof updateProtectPinUI === 'function') {
     updateProtectPinUI();
   }
+
+  // Khôi phục hiển thị số lượng cột bảo vệ thụ động
+  if (typeof updatePassiveProtectButtonUI === 'function') {
+    updatePassiveProtectButtonUI();
+  }
+
+  // Cập nhật trạng thái lựa chọn Xóa thường / Xóa thông minh
+  if (typeof updateDupDeleteDropdownUI === 'function') {
+    updateDupDeleteDropdownUI();
+  }
+
+  // Khôi phục hiển thị số lượng cột hiển thị chủ động
+  if (typeof updateActiveDisplayButtonUI === 'function') {
+    updateActiveDisplayButtonUI();
+  }
+});
+
+// LẮNG NGHE PHÍM ESCAPE ĐỂ ĐÓNG MODAL HIỂN THỊ CHỦ ĐỘNG
+window.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') {
+    const modal = document.getElementById('activeDisplayModal');
+    if (modal && modal.classList.contains('open')) {
+      if (typeof closeActiveDisplayModal === 'function') closeActiveDisplayModal();
+    }
+  }
 });

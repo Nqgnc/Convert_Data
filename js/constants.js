@@ -123,10 +123,35 @@ const DB_VERSION = 1;
 const STORE_NAME = 'hotel_items';
 
 // BỘ BẢO VỆ THỤ ĐỘNG TỐI CAO (PASSIVE PROTECTION SYSTEM)
-// 4 Cột: Ngày tương tác, Ngày nhận Báo giá/Hợp đồng Email, Gửi Zalo, Ngày nhận Báo giá/Hợp đồng Zalo
-const PASSIVE_PROTECT_CONFIG = [
-  { id: 5,  name: 'Ngày tương tác', key: 'contact_date' },
-  { id: 11, name: 'Ngày nhận Báo giá, Hợp đồng (Email)', key: 'mail_quote' },
-  { id: 16, name: 'Gửi Zalo', key: 'zalo_send' },
-  { id: 19, name: 'Ngày nhận Báo giá, Hợp đồng (Zalo)', key: 'zalo_quote' }
-];
+// Mặc định 4 cột gốc: 5 (Ngày tương tác), 11 (Ngày nhận Báo giá, Hợp đồng Email), 16 (Gửi Zalo), 19 (Ngày nhận Báo giá, Hợp đồng Zalo)
+const DEFAULT_PASSIVE_PROTECT_IDS = [5, 11, 16, 19];
+
+let activePassiveProtectColIds = new Set(DEFAULT_PASSIVE_PROTECT_IDS);
+
+// Khôi phục từ localStorage nếu đã lưu cấu hình trước đó
+try {
+  const savedProtectIds = localStorage.getItem('active_passive_protect_col_ids');
+  if (savedProtectIds) {
+    const parsed = JSON.parse(savedProtectIds);
+    if (Array.isArray(parsed) && parsed.length >= 0) {
+      activePassiveProtectColIds = new Set(parsed.map(Number));
+    }
+  }
+} catch (e) {
+  console.warn('Lỗi khi đọc active_passive_protect_col_ids từ localStorage:', e);
+}
+
+function getActivePassiveProtectConfig() {
+  return SCHEMA_26.filter(col => activePassiveProtectColIds.has(col.id));
+}
+
+let PASSIVE_PROTECT_CONFIG = getActivePassiveProtectConfig();
+
+function refreshPassiveProtectConfig() {
+  PASSIVE_PROTECT_CONFIG = getActivePassiveProtectConfig();
+}
+
+function isAllPassiveProtectDisabled() {
+  if (typeof activePassiveProtectColIds === 'undefined' || !activePassiveProtectColIds) return false;
+  return activePassiveProtectColIds.size === 0;
+}

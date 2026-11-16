@@ -40,6 +40,14 @@ function initMainTableBulkManager() {
 // ========================================================
 // TAB SWITCH
 function switchTab(tabKey) {
+  // Nếu đang ở tab main mà chuyển sang tab khác (ví dụ: schema): lưu trạng thái cuộn & chọn của bảng chính
+  const mainTabContent = document.getElementById('tab-main');
+  if (mainTabContent && mainTabContent.classList.contains('active') && tabKey !== 'main') {
+    if (typeof saveCurrentMainTabState === 'function') {
+      saveCurrentMainTabState();
+    }
+  }
+
   document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
   document.querySelectorAll('.nav-btn').forEach(btn => btn.classList.remove('active'));
 
@@ -52,6 +60,15 @@ function switchTab(tabKey) {
       btn.classList.add('active');
     }
   });
+
+  // Khi quay lại tab main: khôi phục vị trí cuộn & chọn
+  if (tabKey === 'main') {
+    requestAnimationFrame(() => {
+      if (typeof restoreMainTableScrollAndSelection === 'function') {
+        restoreMainTableScrollAndSelection();
+      }
+    });
+  }
 }
 
 // TOGGLE STICKY COLUMNS
@@ -174,6 +191,14 @@ function updateGeneralStats() {
   const aiReadCount = hotelDataset.filter(i => (i.cells[13] || i.cells[21])).length;
   document.getElementById('countAiRead').textContent = aiReadCount;
 
+  const countSelectedElem = document.getElementById('countSelected');
+  if (countSelectedElem) {
+    const selCount = (typeof mainTableBulkManager !== 'undefined' && mainTableBulkManager)
+      ? mainTableBulkManager.selectedIds.size
+      : 0;
+    countSelectedElem.textContent = selCount.toLocaleString();
+  }
+
   document.getElementById('statsGrid').style.display = total > 0 ? 'grid' : 'none';
   document.getElementById('filterBar').style.display = total > 0 ? 'flex' : 'none';
 }
@@ -196,7 +221,10 @@ function renderTable() {
     emptyState.style.display = 'flex';
     table.style.display = 'none';
     paginationBar.style.display = 'none';
-    emptyState.querySelector('div:nth-child(2)').textContent = 'Không tìm thấy khách sạn nào khớp với bộ lọc.';
+    const emptyMsg = (currentFilter === 'selected')
+      ? 'Chưa có cơ sở nào được tích chọn. Vui lòng tích chọn ít nhất 1 cơ sở để xem.'
+      : 'Không tìm thấy khách sạn nào khớp với bộ lọc.';
+    emptyState.querySelector('div:nth-child(2)').textContent = emptyMsg;
     return;
   }
 
@@ -217,6 +245,9 @@ function renderTable() {
   `;
 
   for (let i = 1; i < 26; i++) {
+    if (typeof activeDisplayColIds !== 'undefined' && activeDisplayColIds && !activeDisplayColIds.has(i)) {
+      continue;
+    }
     const col = SCHEMA_26[i];
     let badgeClass = 'b-base';
     if (col.group === 'email') badgeClass = 'b-email';
@@ -268,6 +299,17 @@ function renderTable() {
       const prevRow = pageRows[idx - 1];
       if (prevRow && prevRow._dashGroupNum !== row._dashGroupNum) {
         trClasses.push('row-dash-group-start');
+      }
+    }
+    if (currentFilter === 'duplicate') {
+      const getRoot = (typeof getDupRootStt === 'function')
+        ? getDupRootStt
+        : (item => (item ? (item.dupPhoneFirstStt || item.dupEmailFirstStt || item.dupNameFirstStt || item.dupRootStt || (item.isDupFirst ? item.originalStt : null)) : null));
+      const curRoot = getRoot(row);
+      const prevRow = pageRows[idx - 1];
+      const prevRoot = prevRow ? getRoot(prevRow) : null;
+      if (prevRow && curRoot && prevRoot && curRoot !== prevRoot) {
+        trClasses.push('row-dup-group-start');
       }
     }
     if (isFormatWarned) {
@@ -344,11 +386,6 @@ function renderTable() {
     let dashGroupTag = '';
     if (row._isDashDup && row._dashGroupNum) {
       dashGroupTag = `<span class="badge-dash-group" title="Cơ sở thuộc nhóm trùng tên #${row._dashGroupNum}">[Nhóm ${row._dashGroupNum}]</span>`;
-      if (row._dashRoomSuffix) {
-        dashGroupTag += `<span class="badge-room-suffix" title="Hạng phòng nhận diện được">🏷️ ${escapeHtml(row._dashRoomSuffix)}</span>`;
-      } else {
-        dashGroupTag += `<span class="badge-room-suffix badge-room-base" title="Cơ sở gốc">⭐ Gốc</span>`;
-      }
     }
 
     let rowHtml = `
@@ -367,9 +404,9 @@ function renderTable() {
 
         <td class="col-hotel-name editable-cell" data-col-id="0">
           <div class="hotel-name-cell" title="${escapeHtml(hotelName)}">
-            <span>🏨</span>
+            <span class="hotel-icon-span">🏨</span>
             ${dashGroupTag}
-            <span style="overflow: hidden; text-overflow: ellipsis;">${escapeHtml(hotelName)}</span>
+            <span class="hotel-name-text" style="overflow: hidden; text-overflow: ellipsis;">${escapeHtml(hotelName)}</span>
             ${nameDupTag}
             ${statusBadge}
           </div>
@@ -377,6 +414,9 @@ function renderTable() {
     `;
 
     for (let colId = 1; colId < 26; colId++) {
+      if (typeof activeDisplayColIds !== 'undefined' && activeDisplayColIds && !activeDisplayColIds.has(colId)) {
+        continue;
+      }
       const colDef = SCHEMA_26[colId];
       const val = row.cells[colId] || '';
       // Các cột cấm chỉnh sửa trên Bảng chính:
@@ -414,7 +454,8 @@ function renderTable() {
         }
         rowHtml += `<td class="${editableClass}" data-col-id="${colId}"><div class="cell-text-truncated" title="${escapeHtml(val)}">${escapeHtml(val)}${emailDupTag}</div></td>`;
       } else if (colDef.type === 'date') {
-        rowHtml += `<td class="${editableClass}" data-col-id="${colId}"><span class="cell-date">📅 ${escapeHtml(val)}</span></td>`;
+        const displayDate = (typeof normalizeDateString === 'function') ? (normalizeDateString(val) || val) : val;
+        rowHtml += `<td class="${editableClass}" data-col-id="${colId}"><span class="cell-date">📅 ${escapeHtml(displayDate)}</span></td>`;
       } else if (colDef.type === 'mark') {
         rowHtml += `<td class="${editableClass}" data-col-id="${colId}" style="text-align: center;"><span class="cell-mark-x">✓</span></td>`;
       } else if (colDef.type === 'cat') {
@@ -422,9 +463,10 @@ function renderTable() {
       } else if (colDef.type === 'staff') {
         rowHtml += `<td class="${editableClass}" data-col-id="${colId}"><span class="cell-staff">👤 ${escapeHtml(val)}</span></td>`;
       } else if (colDef.type === 'ai-r') {
-        const isDate = /^\d{2}\/\d{2}\/\d{4}$/.test(val);
-        const tooltip = isDate ? `Đọc AI ngày: ${escapeHtml(val)}` : (val === 'x' ? 'Đã đọc AI (x)' : `Đọc AI: ${escapeHtml(val)}`);
-        rowHtml += `<td class="${editableClass}" data-col-id="${colId}"><span class="cell-ai-read" title="${tooltip}">🤖 ${escapeHtml(val)}</span></td>`;
+        const displayVal = (typeof normalizeAiReadValue === 'function') ? normalizeAiReadValue(val) : val;
+        const isDate = /^\d{2}\/\d{2}\/\d{4}$/.test(displayVal);
+        const tooltip = isDate ? `Đọc AI ngày: ${escapeHtml(displayVal)}` : (displayVal === 'x' ? 'Đã đọc AI (x)' : `Đọc AI: ${escapeHtml(displayVal)}`);
+        rowHtml += `<td class="${editableClass}" data-col-id="${colId}"><span class="cell-ai-read" title="${tooltip}">🤖 ${escapeHtml(displayVal)}</span></td>`;
       } else if (colDef.type === 'ai-c') {
         rowHtml += `<td class="${editableClass}" data-col-id="${colId}"><span class="cell-ai-chk">✨ ${escapeHtml(val)}</span></td>`;
       } else if (colDef.type === 'url' && val.startsWith('http')) {
@@ -495,6 +537,16 @@ function renderTable() {
   // Đồng bộ trạng thái chọn hàng loạt & nút Xóa đã chọn trên bảng chính
   if (!mainTableBulkManager) initMainTableBulkManager();
   if (mainTableBulkManager) mainTableBulkManager.syncUI();
+
+  // Thiết lập lắng nghe cuộn trên tableContainer
+  if (typeof setupMainTableScrollListener === 'function') {
+    setupMainTableScrollListener();
+  }
+
+  // Đồng bộ số lượng cột hiển thị chủ động trên nút bộ lọc
+  if (typeof updateActiveDisplayButtonUI === 'function') {
+    updateActiveDisplayButtonUI();
+  }
 }
 
 function changePage(delta) {
@@ -674,9 +726,11 @@ function executeDeleteSingleRow() {
     const historyReason = isShielded
       ? `Xóa chủ động (Có khiên 🛡️: ${isPassive ? 'Thụ động' : 'Từ khóa'})`
       : 'Xóa chủ động';
+    const clonedItem = JSON.parse(JSON.stringify(targetItem));
+    if (clonedItem._historyStt) delete clonedItem._historyStt;
     filterHistoryList.push({
       id: 'hist_' + Date.now() + '_' + Math.random().toString(36).substr(2, 7),
-      item: JSON.parse(JSON.stringify(targetItem)),
+      item: clonedItem,
       sourceType: 'table',
       reason: historyReason,
       timestamp: new Date().toLocaleTimeString('vi-VN')
@@ -693,6 +747,7 @@ function executeDeleteSingleRow() {
   closeConfirmDeleteModal();
 
   // Đánh giá lại toàn bộ và cập nhật giao diện
+  if (typeof purgeInvalidIdsFromMainTabStates === 'function') purgeInvalidIdsFromMainTabStates();
   if (typeof analyzeAndCheckDuplicates === 'function') analyzeAndCheckDuplicates();
   if (typeof evaluatePassiveProtectionOnDataset === 'function') evaluatePassiveProtectionOnDataset();
   if (typeof evaluateSmartFiltersOnDataset === 'function') evaluateSmartFiltersOnDataset();
@@ -732,9 +787,11 @@ function bulkDeleteMainTableRows(selectedIds) {
         ? `Xóa chủ động hàng loạt (Có khiên 🛡️: ${isPassive ? 'Thụ động' : 'Từ khóa'})`
         : 'Xóa chủ động hàng loạt';
 
+      const clonedItem = JSON.parse(JSON.stringify(targetItem));
+      if (clonedItem._historyStt) delete clonedItem._historyStt;
       filterHistoryList.push({
         id: 'hist_' + Date.now() + '_' + Math.random().toString(36).substr(2, 7),
-        item: JSON.parse(JSON.stringify(targetItem)),
+        item: clonedItem,
         sourceType: 'table',
         reason: historyReason,
         timestamp: timestamp
@@ -747,6 +804,7 @@ function bulkDeleteMainTableRows(selectedIds) {
   }
 
   // Đánh giá lại toàn bộ và cập nhật giao diện
+  if (typeof purgeInvalidIdsFromMainTabStates === 'function') purgeInvalidIdsFromMainTabStates();
   if (typeof analyzeAndCheckDuplicates === 'function') analyzeAndCheckDuplicates();
   if (typeof evaluatePassiveProtectionOnDataset === 'function') evaluatePassiveProtectionOnDataset();
   if (typeof evaluateSmartFiltersOnDataset === 'function') evaluateSmartFiltersOnDataset();
@@ -768,6 +826,7 @@ function clearCurrentData() {
     hotelDataset = [];
     displayedDataset = [];
     filterHistoryList = [];
+    if (typeof resetHistoryTabSttCounters === 'function') resetHistoryTabSttCounters();
     currentPage = 1;
     originalDatasetSnapshot = null;
     dupCheckPerformed = false;
@@ -776,6 +835,11 @@ function clearCurrentData() {
     formatWarnedCount = 0;
     formatTotalChecked = 0;
     if (mainTableBulkManager) mainTableBulkManager.clearSelection();
+    if (typeof mainTableTabStates !== 'undefined') {
+      for (const k of Object.keys(mainTableTabStates)) {
+        if (typeof createDefaultMainTabState === 'function') mainTableTabStates[k] = createDefaultMainTabState();
+      }
+    }
     if (typeof switchActiveWarningType === 'function') switchActiveWarningType('none');
     document.getElementById('fileInput').value = '';
     updateCurrentFileNameDisplay('');
@@ -793,5 +857,8 @@ function clearCurrentData() {
 // Khởi tạo Bulk Manager cho bảng chính
 if (typeof window !== 'undefined') {
   initMainTableBulkManager();
+  try {
+    localStorage.removeItem('main_col_name_width');
+  } catch (e) {}
 }
 

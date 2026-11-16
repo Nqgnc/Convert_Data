@@ -904,7 +904,11 @@ function isPassiveProtectValue(val) {
 
 function evaluatePassiveProtectionOnItem(item) {
   const reasons = [];
-  PASSIVE_PROTECT_CONFIG.forEach(cfg => {
+  const configs = (typeof getActivePassiveProtectConfig === 'function')
+    ? getActivePassiveProtectConfig()
+    : PASSIVE_PROTECT_CONFIG;
+
+  configs.forEach(cfg => {
     let val = '';
     if (Array.isArray(item.cells) && item.cells[cfg.id] !== undefined) {
       val = item.cells[cfg.id];
@@ -915,7 +919,7 @@ function evaluatePassiveProtectionOnItem(item) {
     }
 
     if (isPassiveProtectValue(val)) {
-      reasons.push(`${cfg.name}: ${String(val).trim()}`);
+      reasons.push(`Cột ${cfg.id + 1} (${cfg.name}): ${String(val).trim()}`);
     }
   });
 
@@ -929,6 +933,713 @@ function evaluatePassiveProtectionOnDataset() {
   hotelDataset.forEach(item => {
     evaluatePassiveProtectionOnItem(item);
   });
+}
+
+// ========================================================
+// QUẢN LÝ LỰA CHỌN KHIÊN BẢO VỆ CHỦ ĐỘNG (PASSIVE PROTECT CONFIG MODAL)
+// ========================================================
+let tempPassiveProtectColIds = new Set(typeof activePassiveProtectColIds !== 'undefined' ? activePassiveProtectColIds : [5, 11, 16, 19]);
+
+function updatePassiveProtectButtonUI() {
+  const count = (typeof activePassiveProtectColIds !== 'undefined') ? activePassiveProtectColIds.size : 4;
+  const countSpan = document.getElementById('activeShieldColCount');
+  if (countSpan) countSpan.textContent = count;
+
+  const actionSpan = document.getElementById('actionShieldColCount');
+  if (actionSpan) actionSpan.textContent = count;
+
+  const dupDesc = document.getElementById('dupModalShieldDesc');
+  if (dupDesc) {
+    const activeNames = (typeof getActivePassiveProtectConfig === 'function')
+      ? getActivePassiveProtectConfig().map(c => `Cột ${c.id + 1} - ${c.name}`).join(', ')
+      : 'Cột 6 - Ngày tương tác, Cột 12 - Ngày nhận Báo giá, Hợp đồng (Email), Cột 17 - Gửi Zalo, Cột 20 - Ngày nhận Báo giá, Hợp đồng (Zalo)';
+    dupDesc.innerHTML = `<strong>Bảo vệ thụ động tối cao (${count} cột):</strong> Các dòng trùng lặp có dữ liệu tại các cột được trao khiên (<em>${escapeHtml(activeNames || 'Không có cột nào')}</em>) sẽ được bảo tồn nguyên vẹn, tuyệt đối không bị xóa!`;
+  }
+}
+
+function openPassiveProtectModal() {
+  tempPassiveProtectColIds = new Set(activePassiveProtectColIds);
+  const searchInput = document.getElementById('protectColSearchInput');
+  if (searchInput) searchInput.value = '';
+
+  renderPassiveProtectColList('');
+
+  const modal = document.getElementById('passiveProtectModal');
+  if (modal) modal.classList.add('open');
+}
+
+function closePassiveProtectModal() {
+  const modal = document.getElementById('passiveProtectModal');
+  if (modal) modal.classList.remove('open');
+}
+
+function renderPassiveProtectColList(searchQuery = '') {
+  const container = document.getElementById('passiveProtectColContainer');
+  if (!container) return;
+
+  const q = String(searchQuery || '').trim().toLowerCase();
+
+  // Nhóm theo group trong SCHEMA_26
+  const groups = [
+    { key: 'base', title: '🏨 Nhóm Thông Tin Cơ Bản (Cột 1 - 7)', icon: '🏨' },
+    { key: 'email', title: '📧 Nhóm Tiến Trình Email (Cột 8 - 15)', icon: '📧' },
+    { key: 'zalo', title: '💬 Nhóm Tiến Trình Zalo (Cột 16 - 23)', icon: '💬' },
+    { key: 'extra', title: '🌐 Nhóm Khác & Địa Chỉ (Cột 24 - 26)', icon: '🌐' }
+  ];
+
+  let totalVisible = 0;
+  let html = '';
+
+  groups.forEach(grp => {
+    const colsInGroup = SCHEMA_26.filter(col => {
+      if (col.group !== grp.key) return false;
+      if (!q) return true;
+      const searchTarget = `${col.id + 1} ${col.name} ${col.badge} ${col.key}`.toLowerCase();
+      return searchTarget.includes(q);
+    });
+
+    if (colsInGroup.length === 0) return;
+    totalVisible += colsInGroup.length;
+
+    html += `
+      <div class="protect-group-box">
+        <div class="protect-group-title">
+          <span>${grp.icon}</span> ${grp.title}
+        </div>
+        <div class="protect-grid">
+    `;
+
+    colsInGroup.forEach(col => {
+      const isChecked = tempPassiveProtectColIds.has(col.id);
+      const isDefault = (typeof DEFAULT_PASSIVE_PROTECT_IDS !== 'undefined') && DEFAULT_PASSIVE_PROTECT_IDS.includes(col.id);
+      const activeClass = isChecked ? ' active' : '';
+
+      html += `
+        <label class="protect-col-card${activeClass}" id="protectCard_${col.id}">
+          <input type="checkbox" class="protect-col-cb" data-col-id="${col.id}" ${isChecked ? 'checked' : ''} onchange="togglePassiveProtectCol(${col.id}, this.checked)">
+          <div class="protect-col-info">
+            <div class="protect-col-name" title="Cột ${col.id + 1}: ${escapeHtml(col.name)}">
+              Cột ${col.id + 1}: ${escapeHtml(col.name)}
+            </div>
+            <div class="protect-col-meta">
+              <span class="th-badge b-${col.group}" style="font-size: 0.65rem; padding: 1px 4px;">${col.badge}</span>
+              ${isDefault ? '<span class="badge-col-default" title="Cột bảo vệ gốc mặc định">🛡️ Gốc</span>' : ''}
+            </div>
+          </div>
+        </label>
+      `;
+    });
+
+    html += `
+        </div>
+      </div>
+    `;
+  });
+
+  if (totalVisible === 0) {
+    html = `<div style="text-align: center; color: var(--text-muted); padding: 30px;">Không tìm thấy cột nào khớp với từ khóa "<strong>${escapeHtml(q)}</strong>"</div>`;
+  }
+
+  container.innerHTML = html;
+
+  const countBadge = document.getElementById('protectModalSelectedCount');
+  if (countBadge) countBadge.textContent = tempPassiveProtectColIds.size;
+}
+
+function togglePassiveProtectCol(colId, isChecked) {
+  if (isChecked) {
+    tempPassiveProtectColIds.add(colId);
+  } else {
+    tempPassiveProtectColIds.delete(colId);
+  }
+
+  const card = document.getElementById(`protectCard_${colId}`);
+  if (card) {
+    if (isChecked) card.classList.add('active');
+    else card.classList.remove('active');
+  }
+
+  const countBadge = document.getElementById('protectModalSelectedCount');
+  if (countBadge) countBadge.textContent = tempPassiveProtectColIds.size;
+}
+
+function setAllPassiveProtectCols(selectAll) {
+  if (selectAll) {
+    SCHEMA_26.forEach(c => tempPassiveProtectColIds.add(c.id));
+  } else {
+    tempPassiveProtectColIds.clear();
+  }
+
+  const q = document.getElementById('protectColSearchInput')?.value || '';
+  renderPassiveProtectColList(q);
+}
+
+function resetDefaultPassiveProtectCols() {
+  if (typeof DEFAULT_PASSIVE_PROTECT_IDS !== 'undefined') {
+    tempPassiveProtectColIds = new Set(DEFAULT_PASSIVE_PROTECT_IDS);
+  } else {
+    tempPassiveProtectColIds = new Set([5, 11, 16, 19]);
+  }
+  const q = document.getElementById('protectColSearchInput')?.value || '';
+  renderPassiveProtectColList(q);
+  if (typeof showToast === 'function') {
+    showToast('Đã chọn lại 4 cột bảo vệ mặc định (Cột 6: Ngày tương tác, Cột 12: Báo giá Email, Cột 17: Gửi Zalo, Cột 20: Báo giá Zalo). Bấm Áp Dụng để xác nhận!', 'info');
+  }
+}
+
+function filterPassiveProtectColList(query) {
+  renderPassiveProtectColList(query);
+}
+
+function applyPassiveProtectSelection() {
+  activePassiveProtectColIds = new Set(tempPassiveProtectColIds);
+  if (typeof refreshPassiveProtectConfig === 'function') {
+    refreshPassiveProtectConfig();
+  }
+
+  try {
+    localStorage.setItem('active_passive_protect_col_ids', JSON.stringify(Array.from(activePassiveProtectColIds)));
+  } catch (e) {
+    console.warn('Lỗi khi lưu active_passive_protect_col_ids vào localStorage:', e);
+  }
+
+  // 1. Đánh giá lại toàn bộ khiên bảo vệ trên bộ dữ liệu
+  evaluatePassiveProtectionOnDataset();
+
+  // 2. Cập nhật các chỉ số thống kê & badge
+  if (typeof updateGeneralStats === 'function') updateGeneralStats();
+  updatePassiveProtectButtonUI();
+  if (typeof updateDupDeleteDropdownUI === 'function') {
+    updateDupDeleteDropdownUI();
+  }
+
+  // 3. Render lại bảng chính
+  if (typeof renderTable === 'function') renderTable();
+
+  // 4. Nếu có quét trùng đang chạy, cập nhật lại số trùng
+  if (typeof runDuplicateCheckFile === 'function' && dupCheckPerformed) {
+    runDuplicateCheckFile();
+  }
+
+  closePassiveProtectModal();
+
+  const count = activePassiveProtectColIds.size;
+  const colNames = getActivePassiveProtectConfig().map(c => `Cột ${c.id + 1} (${c.name})`).join(', ');
+  if (typeof showToast === 'function') {
+    showToast(`Đã áp dụng thành công Khiên bảo vệ thụ động cho ${count} cột đã chọn: ${colNames || 'Không chọn cột nào'}`, 'success');
+  }
+}
+
+// ========================================================
+// QUẢN LÝ HIỂN THỊ CHỦ ĐỘNG (ACTIVE DISPLAY COLUMNS & TARGET DATA)
+// ========================================================
+
+let tempActiveDisplayTab = 'cols'; // 'cols' | 'target'
+
+let tempActiveDisplayColIds = (typeof activeDisplayColIds !== 'undefined' && activeDisplayColIds)
+  ? new Set(activeDisplayColIds)
+  : new Set(Array.from({ length: 26 }, (_, i) => i));
+
+let tempIsTargetDataFilterEnabled = (typeof isTargetDataFilterEnabled !== 'undefined')
+  ? !!isTargetDataFilterEnabled
+  : false;
+
+let tempActiveTargetColIds = (typeof activeTargetColIds !== 'undefined' && activeTargetColIds)
+  ? new Set(activeTargetColIds)
+  : new Set();
+
+function updateActiveDisplayButtonUI() {
+  const btn = document.getElementById('btnActiveDisplayCols');
+  const countEl = document.getElementById('activeDisplayColCount');
+  if (!countEl) return;
+  const colCount = (typeof activeDisplayColIds !== 'undefined' && activeDisplayColIds) ? activeDisplayColIds.size : 26;
+  const isTargetOn = (typeof isTargetDataFilterEnabled !== 'undefined' && isTargetDataFilterEnabled && typeof activeTargetColIds !== 'undefined' && activeTargetColIds.size > 0);
+  const targetCount = isTargetOn ? activeTargetColIds.size : 0;
+
+  if (isTargetOn) {
+    countEl.innerHTML = `${colCount} <span style="font-size: 0.72rem; margin-left: 2px; color: #10b981; font-weight: 800;">| 🎯 ${targetCount}</span>`;
+  } else {
+    countEl.textContent = colCount;
+  }
+
+  if (btn) {
+    if (isTargetOn || colCount < 26) {
+      btn.classList.add('is-filtered');
+      if (isTargetOn) {
+        btn.title = `Đang hiển thị ${colCount}/26 cột & lọc theo ${targetCount} cột mục tiêu (Bấm để tùy chỉnh)`;
+      } else {
+        btn.title = `Đang hiển thị tùy chọn ${colCount}/26 cột dữ liệu trên bảng chính (Bấm để tùy chỉnh)`;
+      }
+    } else {
+      btn.classList.remove('is-filtered');
+      btn.title = `Bấm để tùy chọn các cột hiển thị trên bảng chính (Hiện đang hiển thị đầy đủ 26 cột)`;
+    }
+  }
+}
+
+function updateActiveDisplayModalTabUI() {
+  const tabColsBtn = document.getElementById('tabBtnActiveCols');
+  const tabTargetBtn = document.getElementById('tabBtnActiveTarget');
+  const targetStatusBadge = document.getElementById('tabTargetStatusBadge');
+  const toggleBtn = document.getElementById('btnToggleTargetData');
+  const toggleText = document.getElementById('targetDataToggleText');
+  const targetFooterSummary = document.getElementById('activeTargetFooterSummary');
+
+  // Cập nhật nút toggle ở Tab 1
+  if (toggleBtn && toggleText) {
+    if (tempIsTargetDataFilterEnabled) {
+      toggleBtn.classList.add('is-on');
+      toggleText.textContent = 'BẬT';
+      toggleText.style.color = '#10b981';
+    } else {
+      toggleBtn.classList.remove('is-on');
+      toggleText.textContent = 'TẮT';
+      toggleText.style.color = 'var(--text-muted)';
+    }
+  }
+
+  // Cập nhật tab button Mục tiêu
+  if (tabTargetBtn) {
+    if (tempIsTargetDataFilterEnabled) {
+      tabTargetBtn.classList.remove('is-disabled');
+      tabTargetBtn.setAttribute('title', 'Nhấp để chuyển sang tab Hiển thị dữ liệu mục tiêu');
+      if (targetStatusBadge) {
+        targetStatusBadge.textContent = 'BẬT';
+        targetStatusBadge.classList.add('is-on');
+      }
+    } else {
+      tabTargetBtn.classList.add('is-disabled');
+      tabTargetBtn.setAttribute('title', 'Tab bị vô hiệu hóa vì nút "Hiện dữ liệu mục tiêu" đang TẮT');
+      if (targetStatusBadge) {
+        targetStatusBadge.textContent = 'TẮT';
+        targetStatusBadge.classList.remove('is-on');
+      }
+    }
+  }
+
+  // Cập nhật tóm tắt ở footer
+  if (targetFooterSummary) {
+    if (tempIsTargetDataFilterEnabled) {
+      targetFooterSummary.innerHTML = `<strong style="color: #10b981;">BẬT</strong> (${tempActiveTargetColIds.size} cột)`;
+    } else {
+      targetFooterSummary.innerHTML = `<span style="color: var(--text-muted); font-weight: 600;">TẮT</span>`;
+    }
+  }
+
+  // Cập nhật trạng thái tab đang active
+  if (tabColsBtn) tabColsBtn.classList.toggle('active', tempActiveDisplayTab === 'cols');
+  if (tabTargetBtn) tabTargetBtn.classList.toggle('active', tempActiveDisplayTab === 'target');
+
+  const paneCols = document.getElementById('paneActiveCols');
+  const paneTarget = document.getElementById('paneActiveTarget');
+  if (paneCols) paneCols.style.display = (tempActiveDisplayTab === 'cols') ? 'flex' : 'none';
+  if (paneTarget) paneTarget.style.display = (tempActiveDisplayTab === 'target') ? 'flex' : 'none';
+}
+
+function switchActiveDisplayTab(tabKey) {
+  if (tabKey === 'target') {
+    if (!tempIsTargetDataFilterEnabled) {
+      if (typeof showToast === 'function') {
+        showToast('Vui lòng bật nút "Hiện dữ liệu mục tiêu" ở tab Hiển thị theo cột để sử dụng tính năng này!', 'info');
+      }
+      return;
+    }
+  }
+
+  tempActiveDisplayTab = tabKey;
+  updateActiveDisplayModalTabUI();
+
+  if (tabKey === 'target') {
+    const qTarget = document.getElementById('activeTargetColSearchInput')?.value || '';
+    renderActiveTargetColList(qTarget);
+  } else {
+    const qCols = document.getElementById('activeDisplayColSearchInput')?.value || '';
+    renderActiveDisplayColList(qCols);
+  }
+}
+
+function toggleTargetDataFilterMode() {
+  tempIsTargetDataFilterEnabled = !tempIsTargetDataFilterEnabled;
+
+  if (!tempIsTargetDataFilterEnabled && tempActiveDisplayTab === 'target') {
+    tempActiveDisplayTab = 'cols';
+  }
+
+  updateActiveDisplayModalTabUI();
+
+  if (typeof showToast === 'function') {
+    if (tempIsTargetDataFilterEnabled) {
+      showToast('Đã BẬT "Hiện dữ liệu mục tiêu"! Bạn có thể nhấp vào tab "Hiển thị dữ liệu mục tiêu" để chọn các cột lọc.', 'info');
+    } else {
+      showToast('Đã TẮT "Hiện dữ liệu mục tiêu". Tab mục tiêu đã được làm mờ.', 'info');
+    }
+  }
+}
+
+function openActiveDisplayModal() {
+  tempActiveDisplayTab = 'cols';
+  tempActiveDisplayColIds = (typeof activeDisplayColIds !== 'undefined' && activeDisplayColIds)
+    ? new Set(activeDisplayColIds)
+    : new Set(Array.from({ length: 26 }, (_, i) => i));
+  // Luôn đảm bảo cột 0 (Tên khách sạn) được chọn
+  tempActiveDisplayColIds.add(0);
+
+  tempIsTargetDataFilterEnabled = (typeof isTargetDataFilterEnabled !== 'undefined')
+    ? !!isTargetDataFilterEnabled
+    : false;
+
+  tempActiveTargetColIds = new Set();
+  if (typeof activeTargetColIds !== 'undefined' && activeTargetColIds) {
+    activeTargetColIds.forEach(id => {
+      // Chỉ giữ những cột mục tiêu đang có trong tempActiveDisplayColIds
+      if (tempActiveDisplayColIds.has(id)) {
+        tempActiveTargetColIds.add(id);
+      }
+    });
+  }
+
+  const searchColsInput = document.getElementById('activeDisplayColSearchInput');
+  if (searchColsInput) searchColsInput.value = '';
+  const searchTargetInput = document.getElementById('activeTargetColSearchInput');
+  if (searchTargetInput) searchTargetInput.value = '';
+
+  updateActiveDisplayModalTabUI();
+  renderActiveDisplayColList('');
+  renderActiveTargetColList('');
+
+  const modal = document.getElementById('activeDisplayModal');
+  if (modal) modal.classList.add('open');
+}
+
+function closeActiveDisplayModal() {
+  const modal = document.getElementById('activeDisplayModal');
+  if (modal) modal.classList.remove('open');
+}
+
+function renderActiveDisplayColList(searchQuery = '') {
+  const container = document.getElementById('activeDisplayColContainer');
+  if (!container) return;
+
+  const q = String(searchQuery || '').trim().toLowerCase();
+
+  const groups = [
+    { key: 'base', title: '🏨 Nhóm Thông Tin Cơ Bản (Cột 1 - 7)', icon: '🏨' },
+    { key: 'email', title: '📧 Nhóm Tiến Trình Email (Cột 8 - 15)', icon: '📧' },
+    { key: 'zalo', title: '💬 Nhóm Tiến Trình Zalo (Cột 16 - 23)', icon: '💬' },
+    { key: 'extra', title: '🌐 Nhóm Khác & Địa Chỉ (Cột 24 - 26)', icon: '🌐' }
+  ];
+
+  let totalVisible = 0;
+  let html = '';
+
+  groups.forEach(grp => {
+    const colsInGroup = SCHEMA_26.filter(col => {
+      if (col.group !== grp.key) return false;
+      if (!q) return true;
+      const searchTarget = `${col.id + 1} ${col.name} ${col.badge} ${col.key}`.toLowerCase();
+      return searchTarget.includes(q);
+    });
+
+    if (colsInGroup.length === 0) return;
+    totalVisible += colsInGroup.length;
+
+    html += `
+      <div class="protect-group-box">
+        <div class="protect-group-title">
+          <span>${grp.icon}</span> ${grp.title}
+        </div>
+        <div class="protect-grid">
+    `;
+
+    colsInGroup.forEach(col => {
+      const isLocked = (col.id === 0); // Cột 0 (Tên khách sạn) luôn cố định
+      const isChecked = isLocked ? true : tempActiveDisplayColIds.has(col.id);
+      const activeClass = isChecked ? ' active' : '';
+      const lockedClass = isLocked ? ' is-locked' : '';
+
+      html += `
+        <label class="active-col-card${activeClass}${lockedClass}" id="activeColCard_${col.id}" ${isLocked ? 'onclick="onLockedColClick(event)"' : ''}>
+          <input type="checkbox" class="active-col-cb" data-col-id="${col.id}" ${isChecked ? 'checked' : ''} ${isLocked ? 'disabled title="Cột định danh & ghim cố định - Luôn luôn được hiển thị"' : `onchange="toggleActiveDisplayCol(${col.id}, this.checked)"`}>
+          <div class="protect-col-info">
+            <div class="protect-col-name" title="Cột ${col.id + 1}: ${escapeHtml(col.name)}">
+              Cột ${col.id + 1}: ${escapeHtml(col.name)}
+            </div>
+            <div class="protect-col-meta">
+              <span class="th-badge b-${col.group}" style="font-size: 0.65rem; padding: 1px 4px;">${col.badge}</span>
+              ${isLocked ? '<span class="badge-col-locked" title="Cột định danh & ghim cố định - Luôn luôn hiển thị">📌 Cố định</span>' : ''}
+            </div>
+          </div>
+        </label>
+      `;
+    });
+
+    html += `
+        </div>
+      </div>
+    `;
+  });
+
+  if (totalVisible === 0) {
+    html = `<div style="text-align: center; color: var(--text-muted); padding: 30px;">Không tìm thấy cột nào khớp với từ khóa "<strong>${escapeHtml(q)}</strong>"</div>`;
+  }
+
+  container.innerHTML = html;
+
+  const countBadge = document.getElementById('activeDisplayModalSelectedCount');
+  if (countBadge) countBadge.textContent = tempActiveDisplayColIds.size;
+}
+
+function renderActiveTargetColList(searchQuery = '') {
+  const container = document.getElementById('activeTargetColContainer');
+  if (!container) return;
+
+  const q = String(searchQuery || '').trim().toLowerCase();
+
+  const groups = [
+    { key: 'base', title: '🏨 Nhóm Thông Tin Cơ Bản (Cột 1 - 7)', icon: '🏨' },
+    { key: 'email', title: '📧 Nhóm Tiến Trình Email (Cột 8 - 15)', icon: '📧' },
+    { key: 'zalo', title: '💬 Nhóm Tiến Trình Zalo (Cột 16 - 23)', icon: '💬' },
+    { key: 'extra', title: '🌐 Nhóm Khác & Địa Chỉ (Cột 24 - 26)', icon: '🌐' }
+  ];
+
+  let totalVisible = 0;
+  let html = '';
+
+  groups.forEach(grp => {
+    const colsInGroup = SCHEMA_26.filter(col => {
+      if (col.group !== grp.key) return false;
+      if (!q) return true;
+      const searchTarget = `${col.id + 1} ${col.name} ${col.badge} ${col.key}`.toLowerCase();
+      return searchTarget.includes(q);
+    });
+
+    if (colsInGroup.length === 0) return;
+    totalVisible += colsInGroup.length;
+
+    html += `
+      <div class="protect-group-box">
+        <div class="protect-group-title">
+          <span>${grp.icon}</span> ${grp.title}
+        </div>
+        <div class="protect-grid">
+    `;
+
+    colsInGroup.forEach(col => {
+      const isAvailableInTab1 = tempActiveDisplayColIds.has(col.id);
+      const isTargetChecked = isAvailableInTab1 && tempActiveTargetColIds.has(col.id);
+      const activeClass = isTargetChecked ? ' active' : '';
+      const disabledClass = !isAvailableInTab1 ? ' is-disabled-target' : '';
+
+      if (!isAvailableInTab1) {
+        html += `
+          <label class="active-col-card${disabledClass}" id="activeTargetCard_${col.id}" onclick="onUnavailableTargetColClick(event, ${col.id})" title="Cột này chưa được chọn hiển thị ở Tab 1">
+            <input type="checkbox" class="target-col-cb" data-col-id="${col.id}" disabled style="cursor: not-allowed; opacity: 0.35;">
+            <div class="protect-col-info">
+              <div class="protect-col-name" style="color: var(--text-muted);" title="Cột ${col.id + 1}: ${escapeHtml(col.name)}">
+                Cột ${col.id + 1}: ${escapeHtml(col.name)}
+              </div>
+              <div class="protect-col-meta">
+                <span class="badge-col-unavailable">🔒 Chưa bật ở Tab 1</span>
+              </div>
+            </div>
+          </label>
+        `;
+      } else {
+        html += `
+          <label class="active-col-card${activeClass}" id="activeTargetCard_${col.id}">
+            <input type="checkbox" class="target-col-cb" data-col-id="${col.id}" ${isTargetChecked ? 'checked' : ''} onchange="toggleActiveTargetCol(${col.id}, this.checked)">
+            <div class="protect-col-info">
+              <div class="protect-col-name" title="Cột ${col.id + 1}: ${escapeHtml(col.name)}">
+                Cột ${col.id + 1}: ${escapeHtml(col.name)}
+              </div>
+              <div class="protect-col-meta">
+                <span class="th-badge b-${col.group}" style="font-size: 0.65rem; padding: 1px 4px;">${col.badge}</span>
+                ${isTargetChecked ? '<span style="color: #10b981; font-weight: 700; font-size: 0.65rem;">🎯 Mục tiêu</span>' : ''}
+              </div>
+            </div>
+          </label>
+        `;
+      }
+    });
+
+    html += `
+        </div>
+      </div>
+    `;
+  });
+
+  if (totalVisible === 0) {
+    html = `<div style="text-align: center; color: var(--text-muted); padding: 30px;">Không tìm thấy cột nào khớp với từ khóa "<strong>${escapeHtml(q)}</strong>"</div>`;
+  }
+
+  container.innerHTML = html;
+
+  updateActiveDisplayModalTabUI();
+}
+
+function onLockedColClick(event) {
+  event.preventDefault();
+  if (typeof showToast === 'function') {
+    showToast('Cột Tên khách sạn là cột định danh và ghim cố định nên luôn luôn được hiển thị!', 'info');
+  }
+}
+
+function onUnavailableTargetColClick(event, colId) {
+  event.preventDefault();
+  const col = SCHEMA_26[colId];
+  const name = col ? col.name : `Cột ${colId + 1}`;
+  if (typeof showToast === 'function') {
+    showToast(`Cột "${name}" chưa được chọn hiển thị ở Tab 1. Hãy sang Tab "Hiển thị chủ động theo cột" để tích chọn trước!`, 'info');
+  }
+}
+
+function toggleActiveDisplayCol(colId, isChecked) {
+  if (colId === 0) return; // Không cho phép bỏ chọn Cột 0 (Tên khách sạn)
+
+  if (isChecked) {
+    tempActiveDisplayColIds.add(colId);
+  } else {
+    tempActiveDisplayColIds.delete(colId);
+    // Tự động bỏ chọn ở Tab Mục tiêu nếu cột này từng được chọn
+    tempActiveTargetColIds.delete(colId);
+  }
+
+  // Đảm bảo luôn giữ cột 0
+  tempActiveDisplayColIds.add(0);
+
+  const card = document.getElementById(`activeColCard_${colId}`);
+  if (card) {
+    if (isChecked) card.classList.add('active');
+    else card.classList.remove('active');
+  }
+
+  const countBadge = document.getElementById('activeDisplayModalSelectedCount');
+  if (countBadge) countBadge.textContent = tempActiveDisplayColIds.size;
+
+  updateActiveDisplayModalTabUI();
+}
+
+function toggleActiveTargetCol(colId, isChecked) {
+  if (!tempActiveDisplayColIds.has(colId)) {
+    if (typeof showToast === 'function') {
+      showToast('Cột này chưa được chọn hiển thị ở Tab 1. Vui lòng bật ở Tab 1 trước!', 'info');
+    }
+    return;
+  }
+
+  if (isChecked) {
+    tempActiveTargetColIds.add(colId);
+  } else {
+    tempActiveTargetColIds.delete(colId);
+  }
+
+  const card = document.getElementById(`activeTargetCard_${colId}`);
+  if (card) {
+    if (isChecked) card.classList.add('active');
+    else card.classList.remove('active');
+  }
+
+  updateActiveDisplayModalTabUI();
+}
+
+function setAllActiveDisplayCols(selectAll) {
+  if (selectAll) {
+    SCHEMA_26.forEach(c => tempActiveDisplayColIds.add(c.id));
+  } else {
+    tempActiveDisplayColIds.clear();
+    tempActiveDisplayColIds.add(0); // Luôn giữ cột 0
+    // Các cột khác bị bỏ chọn thì Tab 2 cũng bị loại trừ
+    for (const id of Array.from(tempActiveTargetColIds)) {
+      if (id !== 0) tempActiveTargetColIds.delete(id);
+    }
+  }
+
+  const q = document.getElementById('activeDisplayColSearchInput')?.value || '';
+  renderActiveDisplayColList(q);
+  updateActiveDisplayModalTabUI();
+}
+
+function resetDefaultActiveDisplayCols() {
+  tempActiveDisplayColIds = new Set(Array.from({ length: 26 }, (_, i) => i));
+  const q = document.getElementById('activeDisplayColSearchInput')?.value || '';
+  renderActiveDisplayColList(q);
+  updateActiveDisplayModalTabUI();
+  if (typeof showToast === 'function') {
+    showToast('Đã chọn hiển thị đầy đủ 26 cột chuẩn. Bấm Áp Dụng để xác nhận!', 'info');
+  }
+}
+
+function setAllActiveTargetCols(selectAll) {
+  if (selectAll) {
+    // Chỉ chọn các cột đang được tích chọn ở Tab 1
+    tempActiveDisplayColIds.forEach(id => tempActiveTargetColIds.add(id));
+  } else {
+    tempActiveTargetColIds.clear();
+  }
+
+  const q = document.getElementById('activeTargetColSearchInput')?.value || '';
+  renderActiveTargetColList(q);
+  updateActiveDisplayModalTabUI();
+}
+
+function filterActiveDisplayColList(query) {
+  renderActiveDisplayColList(query);
+}
+
+function filterActiveTargetColList(query) {
+  renderActiveTargetColList(query);
+}
+
+function applyActiveDisplaySelection() {
+  // Đảm bảo luôn có cột 0 (Tên khách sạn)
+  tempActiveDisplayColIds.add(0);
+  activeDisplayColIds = new Set(tempActiveDisplayColIds);
+
+  isTargetDataFilterEnabled = tempIsTargetDataFilterEnabled;
+
+  // Lọc chỉ giữ những target col có trong activeDisplayColIds
+  activeTargetColIds = new Set();
+  tempActiveTargetColIds.forEach(id => {
+    if (activeDisplayColIds.has(id)) {
+      activeTargetColIds.add(id);
+    }
+  });
+
+  try {
+    localStorage.setItem('active_display_col_ids', JSON.stringify(Array.from(activeDisplayColIds)));
+    localStorage.setItem('is_target_data_filter_enabled', String(isTargetDataFilterEnabled));
+    localStorage.setItem('active_target_col_ids', JSON.stringify(Array.from(activeTargetColIds)));
+  } catch (e) {
+    console.warn('Lỗi khi lưu cấu hình hiển thị chủ động vào localStorage:', e);
+  }
+
+  // Cập nhật giao diện nút bên ngoài
+  updateActiveDisplayButtonUI();
+
+  // Áp dụng bộ lọc và render lại bảng chính
+  if (typeof applyFilters === 'function') {
+    applyFilters();
+  }
+  if (typeof renderTable === 'function') {
+    renderTable();
+  }
+
+  closeActiveDisplayModal();
+
+  const colCount = activeDisplayColIds.size;
+  const targetCount = activeTargetColIds.size;
+
+  if (typeof showToast === 'function') {
+    if (isTargetDataFilterEnabled && targetCount > 0) {
+      showToast(`Đã áp dụng: Hiển thị ${colCount} cột & lọc dữ liệu theo ${targetCount} cột mục tiêu! (Bảo tồn 26 cột khi copy)`, 'success');
+    } else if (isTargetDataFilterEnabled && targetCount === 0) {
+      showToast(`Đã áp dụng hiển thị ${colCount} cột. (Chưa chọn cột mục tiêu nào ở Tab 2)`, 'info');
+    } else if (colCount === 26) {
+      showToast('Đã hiển thị đầy đủ 26 cột trên bảng chính!', 'success');
+    } else {
+      showToast(`Đã áp dụng hiển thị ${colCount}/26 cột trên bảng chính. Dữ liệu sao chép (Copy Dữ Liệu / Copy Json) vẫn bảo tồn đầy đủ 26 cột!`, 'success');
+    }
+  }
 }
 
 function evaluateSmartFiltersOnDataset() {
@@ -1231,13 +1942,177 @@ function onDropdownFilterChange() {
   applyFilters();
 }
 
-function setFilter(filterType) {
-  currentFilter = filterType;
+// ========================================================
+// QUẢN LÝ TRẠNG THÁI CUỘN & CHỌN DỮ LIỆU ĐỘC LẬP THEO TỪNG TAB BẢNG CHÍNH
+// ========================================================
+
+function createDefaultMainTabState() {
+  return {
+    selectedIds: new Set(),
+    scrollTop: 0,
+    scrollLeft: 0,
+    windowScrollY: 0,
+    currentPage: 1
+  };
+}
+
+const mainTableTabStates = {
+  all: createDefaultMainTabState(),
+  'passive-protect': createDefaultMainTabState(),
+  duplicate: createDefaultMainTabState(),
+  'email-x': createDefaultMainTabState(),
+  'zalo-x': createDefaultMainTabState(),
+  'ai-read': createDefaultMainTabState(),
+  selected: createDefaultMainTabState()
+};
+
+function getMainTabState(tabKey) {
+  const k = tabKey || 'all';
+  if (!mainTableTabStates[k]) {
+    mainTableTabStates[k] = createDefaultMainTabState();
+  }
+  return mainTableTabStates[k];
+}
+
+function saveCurrentMainTabState() {
+  const currentTab = currentFilter || 'all';
+  const state = getMainTabState(currentTab);
+
+  if (typeof mainTableBulkManager !== 'undefined' && mainTableBulkManager) {
+    state.selectedIds = new Set(mainTableBulkManager.selectedIds);
+  }
+
+  state.currentPage = currentPage || 1;
+
+  const container = document.getElementById('tableContainer');
+  if (container) {
+    state.scrollTop = container.scrollTop || 0;
+    state.scrollLeft = container.scrollLeft || 0;
+  }
+  if (typeof window !== 'undefined') {
+    state.windowScrollY = window.scrollY || window.pageYOffset || 0;
+  }
+}
+
+function restoreMainTableScrollAndSelection() {
+  const currentTab = currentFilter || 'all';
+  const state = getMainTabState(currentTab);
+
+  if (typeof mainTableBulkManager !== 'undefined' && mainTableBulkManager) {
+    mainTableBulkManager.selectedIds = new Set(state.selectedIds);
+  }
+
+  const container = document.getElementById('tableContainer');
+  if (container) {
+    container.scrollTop = state.scrollTop || 0;
+    container.scrollLeft = state.scrollLeft || 0;
+  }
+  if (typeof window !== 'undefined' && state.windowScrollY) {
+    window.scrollTo({ top: state.windowScrollY, behavior: 'instant' });
+  }
+
+  if (typeof mainTableBulkManager !== 'undefined' && mainTableBulkManager) {
+    mainTableBulkManager.syncUI();
+  }
+}
+
+function restoreMainTabState(targetFilter) {
+  const targetTab = targetFilter || 'all';
+  const state = getMainTabState(targetTab);
+
+  // 1. Phục hồi danh sách chọn cho tab đích
+  if (typeof mainTableBulkManager !== 'undefined' && mainTableBulkManager) {
+    // Nếu tab đích là 'selected' và chưa có ID riêng, nhưng tab trước có chọn:
+    // sao chép các dòng đã chọn sang tab 'selected' để hiển thị ngay
+    if (targetTab === 'selected' && state.selectedIds.size === 0 && mainTableBulkManager.selectedIds.size > 0) {
+      state.selectedIds = new Set(mainTableBulkManager.selectedIds);
+    }
+    mainTableBulkManager.selectedIds = new Set(state.selectedIds);
+  }
+
+  // 2. Phục hồi trang hiện tại của tab
+  currentPage = state.currentPage || 1;
+
+  // 3. Cập nhật currentFilter và class active trên các filter-pill
+  currentFilter = targetTab;
   document.querySelectorAll('.filter-pill').forEach(pill => {
-    pill.classList.toggle('active', pill.dataset.filter === filterType);
+    pill.classList.toggle('active', pill.dataset.filter === targetTab);
   });
-  currentPage = 1;
+
+  // 4. Áp dụng bộ lọc và render lại bảng
   applyFilters();
+
+  // 5. Phục hồi vị trí cuộn trên container và window
+  const container = document.getElementById('tableContainer');
+  if (container) {
+    container.scrollTop = state.scrollTop || 0;
+    container.scrollLeft = state.scrollLeft || 0;
+  }
+  if (typeof window !== 'undefined' && state.windowScrollY) {
+    window.scrollTo({ top: state.windowScrollY, behavior: 'instant' });
+  }
+
+  // Khôi phục thêm một lần qua requestAnimationFrame để đảm bảo sau khi DOM render xong
+  requestAnimationFrame(() => {
+    if (container) {
+      container.scrollTop = state.scrollTop || 0;
+      container.scrollLeft = state.scrollLeft || 0;
+    }
+  });
+
+  // 6. Đồng bộ lại trạng thái chọn hàng loạt trên UI
+  if (typeof mainTableBulkManager !== 'undefined' && mainTableBulkManager) {
+    mainTableBulkManager.syncUI();
+  }
+}
+
+function purgeInvalidIdsFromMainTabStates() {
+  if (typeof hotelDataset === 'undefined' || !Array.isArray(hotelDataset)) return;
+  const validIds = new Set(hotelDataset.map(item => String(item.id)));
+  for (const tabKey of Object.keys(mainTableTabStates)) {
+    const state = mainTableTabStates[tabKey];
+    if (state && state.selectedIds) {
+      for (const id of Array.from(state.selectedIds)) {
+        if (!validIds.has(String(id))) {
+          state.selectedIds.delete(id);
+        }
+      }
+    }
+  }
+}
+
+function setupMainTableScrollListener() {
+  const container = document.getElementById('tableContainer');
+  if (container && !container._hasScrollPersistenceListener) {
+    container._hasScrollPersistenceListener = true;
+    container.addEventListener('scroll', () => {
+      const state = (typeof getMainTabState === 'function') ? getMainTabState(currentFilter) : null;
+      if (state) {
+        state.scrollTop = container.scrollTop;
+        state.scrollLeft = container.scrollLeft;
+      }
+    }, { passive: true });
+  }
+
+  if (typeof window !== 'undefined' && !window._hasMainTableWindowScrollListener) {
+    window._hasMainTableWindowScrollListener = true;
+    window.addEventListener('scroll', () => {
+      const state = (typeof getMainTabState === 'function') ? getMainTabState(currentFilter) : null;
+      if (state) {
+        state.windowScrollY = window.scrollY || window.pageYOffset || 0;
+      }
+    }, { passive: true });
+  }
+}
+
+function setFilter(filterType) {
+  const target = filterType || 'all';
+  if (target !== currentFilter) {
+    saveCurrentMainTabState();
+    restoreMainTabState(target);
+  } else {
+    applyFilters();
+  }
 }
 
 // ========================================================
@@ -1535,6 +2410,20 @@ function applyFilters() {
     if (currentFilter === 'email-x' && item.cells[7] !== 'x' && !item.cells[8]) return false;
     if (currentFilter === 'zalo-x' && item.cells[15] !== 'x' && !item.cells[16]) return false;
     if (currentFilter === 'ai-read' && !item.cells[13] && !item.cells[21]) return false;
+    if (currentFilter === 'selected') {
+      const isSelected = (typeof mainTableBulkManager !== 'undefined' && mainTableBulkManager)
+        ? mainTableBulkManager.isSelected(item.id)
+        : false;
+      if (!isSelected) return false;
+      if (qLower) {
+        const targetCol = (typeof currentMainSearchColumn !== 'undefined') ? currentMainSearchColumn : 'all';
+        const match = (typeof isItemMatchingSearch === 'function')
+          ? isItemMatchingSearch(item, qLower, qNoTone, qDigits, targetCol)
+          : true;
+        if (!match) return false;
+      }
+      return true;
+    }
 
     // 2.1 BỘ LỌC NGUYÊN NHÂN FORMAT (KHI CHỌN QUA NGUYÊN NHÂN DẤU GẠCH HOẶC SAI LOẠI HÌNH)
     if (activeWarningType === 'format' && formatActiveReasonFilter) {
@@ -1565,6 +2454,25 @@ function applyFilters() {
     if (filterStaffVal && item.cells[6] !== filterStaffVal) return false;
     if (filterCategoryVal && item.cells[3] !== filterCategoryVal) return false;
 
+    // 5.1 BỘ LỌC DỮ LIỆU MỤC TIÊU (HIỂN THỊ DỮ LIỆU MỤC TIÊU)
+    // Chỉ hiển thị lên các cơ sở có dữ liệu hợp lệ tại ít nhất một trong các cột mục tiêu đã chọn
+    if (typeof isTargetDataFilterEnabled !== 'undefined' && isTargetDataFilterEnabled && typeof activeTargetColIds !== 'undefined' && activeTargetColIds && activeTargetColIds.size > 0) {
+      let hasTargetData = false;
+      for (const colId of activeTargetColIds) {
+        // Cột mục tiêu phải đang nằm trong các cột được chọn hiển thị ở Tab 1
+        if (typeof activeDisplayColIds !== 'undefined' && activeDisplayColIds && !activeDisplayColIds.has(colId)) continue;
+        const cellVal = item.cells[colId];
+        if (cellVal !== undefined && cellVal !== null) {
+          const s = String(cellVal).trim();
+          if (s !== '' && s !== '-') {
+            hasTargetData = true;
+            break;
+          }
+        }
+      }
+      if (!hasTargetData) return false;
+    }
+
     // 6. NGUYÊN TẮC BẢO VỆ: Nếu bật chế độ ghim bảo vệ, dòng có khiên được giữ lại trước bộ lọc từ khóa thông minh
     const isProtected = !!(item.isPassiveProtected || item.isSmartProtected);
     if (isProtectedPinned && isProtected) {
@@ -1587,6 +2495,32 @@ function applyFilters() {
       const gB = b._dashGroupNum || 999999;
       if (gA !== gB) return gA - gB;
       if (a._dashIsFirst !== b._dashIsFirst) return a._dashIsFirst ? -1 : 1;
+      return (a.originalStt || 0) - (b.originalStt || 0);
+    });
+  }
+
+  // Sắp xếp bị động chỉ trong tab Trùng: Gốc và các dòng Trùng của gốc đó nằm cạnh nhau
+  if (currentFilter === 'duplicate') {
+    displayedDataset.sort((a, b) => {
+      const rootA = (typeof getDupRootStt === 'function')
+        ? getDupRootStt(a)
+        : (a.dupPhoneFirstStt || a.dupEmailFirstStt || a.dupNameFirstStt || a.dupRootStt || (a.isDupFirst ? a.originalStt : a.originalStt));
+      const rootB = (typeof getDupRootStt === 'function')
+        ? getDupRootStt(b)
+        : (b.dupPhoneFirstStt || b.dupEmailFirstStt || b.dupNameFirstStt || b.dupRootStt || (b.isDupFirst ? b.originalStt : b.originalStt));
+
+      if (rootA !== rootB) {
+        return rootA - rootB;
+      }
+
+      // Cùng nhóm gốc: Dòng Gốc (isDupFirst) luôn đứng đầu nhóm
+      const isFirstA = !!a.isDupFirst;
+      const isFirstB = !!b.isDupFirst;
+      if (isFirstA !== isFirstB) {
+        return isFirstA ? -1 : 1;
+      }
+
+      // Các dòng trùng đứng sau sắp xếp theo thứ tự xuất hiện gốc (STT thực tế)
       return (a.originalStt || 0) - (b.originalStt || 0);
     });
   }

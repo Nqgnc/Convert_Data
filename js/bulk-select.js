@@ -275,6 +275,7 @@ class BulkSelectionManager {
       const id = cb.getAttribute('data-id');
       if (!id) return;
 
+      // Nhấp chuột trái 1 lần là chọn / bỏ chọn dòng dữ liệu
       const willBeChecked = !this.isSelected(id);
       this.toggleRow(id, willBeChecked);
     });
@@ -354,6 +355,14 @@ class BulkSelectionManager {
 
     const visibleIds = this.getVisibleIds().map(String);
     const count = this.selectedIds.size;
+
+    // Cập nhật số đếm trên tab "DL được chọn" của bảng chính
+    if (this.tableId === 'dataTable') {
+      const countSelectedElem = document.getElementById('countSelected');
+      if (countSelectedElem) {
+        countSelectedElem.textContent = count.toLocaleString();
+      }
+    }
 
     // 1. Cập nhật checkbox chọn tất cả trên thead
     const selectAllEl = document.getElementById(this.selectAllId);
