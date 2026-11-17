@@ -771,12 +771,13 @@ function renderTable() {
       dashGroupTag = `<span class="badge-dash-group" title="Cơ sở thuộc nhóm trùng tên #${row._dashGroupNum}">[Nhóm ${row._dashGroupNum}]</span>`;
     }
 
-    // Cảnh báo Lọc bị động (Chỉ dành riêng cho tab Nhà hàng, kích thước cố định 168px bên trái tên)
-    let passiveBadgesHtml = '';
+    // Cảnh báo Lọc bị động (Chỉ dành riêng cho tab Nhà hàng: biểu tượng hình tròn chia màu, hover hiển thị list dọc)
+    let passiveCircleHtml = '';
     if (isRestaurant && row.passiveFilterReasons && row.passiveFilterReasons.length > 0) {
-      passiveBadgesHtml = row.passiveFilterReasons.map(r => {
-        return `<span class="badge-passive-reason badge-reason-${r.type}" title="${escapeHtml(r.title || r.label)}">${escapeHtml(r.label)}</span>`;
-      }).join('');
+      const circleBg = (typeof getPassiveCircleBackground === 'function')
+        ? getPassiveCircleBackground(row.passiveFilterReasons)
+        : '#FF0000';
+      passiveCircleHtml = `<span class="badge-passive-circle" data-row-id="${row.id}" onmouseenter="showPassiveWarningTooltip(event, '${row.id}')" onmouseleave="hidePassiveWarningTooltip()" style="background: ${circleBg};" aria-label="Cảnh báo lọc bị động"></span>`;
     }
 
     let rowHtml = `
@@ -795,7 +796,7 @@ function renderTable() {
 
         <td class="col-hotel-name editable-cell" data-col-id="0">
           <div class="hotel-name-cell" title="${escapeHtml(hotelName)}">
-            ${passiveBadgesHtml}
+            ${passiveCircleHtml}
             <span class="hotel-icon-span">${isRestaurant ? '🍽️' : '🏨'}</span>
             ${dashGroupTag}
             <span class="hotel-name-text" style="overflow: hidden; text-overflow: ellipsis;">${escapeHtml(hotelName)}</span>
@@ -1335,11 +1336,105 @@ function resetRestaurantColWidth(e) {
   }
 }
 
-// Khởi tạo Bulk Manager cho bảng chính
+// ========================================================
+// TOOLTIP HIỂN THỊ DANH SÁCH DỌC NGUYÊN NHÂN LỌC BỊ ĐỘNG KHI HOVER
+// ========================================================
+function showPassiveWarningTooltip(e, rowId) {
+  if (e && e.stopPropagation) {
+    e.stopPropagation();
+  }
+  const item = (typeof hotelDataset !== 'undefined' && Array.isArray(hotelDataset))
+    ? hotelDataset.find(r => String(r.id) === String(rowId))
+    : null;
+  if (!item || !item.passiveFilterReasons || item.passiveFilterReasons.length === 0) return;
+
+  let tooltipEl = document.getElementById('passiveWarningTooltip');
+  if (!tooltipEl) {
+    tooltipEl = document.createElement('div');
+    tooltipEl.id = 'passiveWarningTooltip';
+    tooltipEl.className = 'passive-warning-tooltip';
+    document.body.appendChild(tooltipEl);
+  }
+
+  const reasons = item.passiveFilterReasons;
+  const listHtml = reasons.map(r => {
+    let color = '#FF0000';
+    let defaultLabel = 'Nhà cung cấp không phù hợp';
+    if (r.type === 'category') {
+      color = '#FFD700';
+      defaultLabel = 'Loại hình không phù hợp';
+    } else if (r.type === 'address') {
+      color = '#8A2BE2';
+      defaultLabel = 'Địa điểm không phù hợp';
+    }
+    const label = r.label || defaultLabel;
+    const detail = r.title || (r.keyword ? `Khớp từ khóa: "${r.keyword}"` : '');
+
+    return `
+      <div class="passive-tooltip-item">
+        <span class="passive-tooltip-item-dot" style="background-color: ${color};"></span>
+        <div class="passive-tooltip-item-content">
+          <span class="passive-tooltip-item-label" style="color: ${color};">${escapeHtml(label)}</span>
+          ${detail ? `<span class="passive-tooltip-item-detail">${escapeHtml(detail)}</span>` : ''}
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  tooltipEl.innerHTML = `
+    <div class="passive-tooltip-title">
+      <span>⚡ Cảnh báo Lọc bị động (${reasons.length})</span>
+    </div>
+    <div class="passive-tooltip-list">
+      ${listHtml}
+    </div>
+  `;
+
+  tooltipEl.style.display = 'block';
+  tooltipEl.style.opacity = '0';
+
+  const rect = e.currentTarget.getBoundingClientRect();
+  const tipWidth = tooltipEl.offsetWidth || 260;
+  const tipHeight = tooltipEl.offsetHeight || 90;
+
+  let left = rect.left + window.scrollX;
+  let top = rect.bottom + 6 + window.scrollY;
+
+  // Tránh tràn mép phải màn hình
+  if (left + tipWidth > window.innerWidth - 10) {
+    left = Math.max(10, window.innerWidth - tipWidth - 10);
+  }
+
+  // Tránh tràn mép dưới màn hình (hiển thị phía trên hình tròn)
+  if (rect.bottom + tipHeight + 10 > window.innerHeight) {
+    top = Math.max(10, rect.top - tipHeight - 6 + window.scrollY);
+  }
+
+  tooltipEl.style.left = `${left}px`;
+  tooltipEl.style.top = `${top}px`;
+  tooltipEl.style.opacity = '1';
+}
+
+function hidePassiveWarningTooltip() {
+  const tooltipEl = document.getElementById('passiveWarningTooltip');
+  if (tooltipEl) {
+    tooltipEl.style.display = 'none';
+    tooltipEl.style.opacity = '0';
+  }
+}
+
+// Khởi tạo Bulk Manager cho bảng chính & sự kiện tooltip
 if (typeof window !== 'undefined') {
   initMainTableBulkManager();
   try {
     localStorage.removeItem('main_col_name_width');
   } catch (e) {}
+
+  window.addEventListener('scroll', hidePassiveWarningTooltip, { passive: true });
+  document.addEventListener('click', hidePassiveWarningTooltip);
+  const tblContainer = document.getElementById('tableContainer');
+  if (tblContainer) {
+    tblContainer.addEventListener('scroll', hidePassiveWarningTooltip, { passive: true });
+  }
 }
 

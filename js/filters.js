@@ -2407,7 +2407,7 @@ async function executePassiveFilter() {
     ? kwConfig.address.keywords
     : [];
 
-  const nameWarnLabel = kwConfig.restaurant_name?.warning_label || 'nhà cung cấp không phù hợp';
+  const nameWarnLabel = kwConfig.restaurant_name?.warning_label || 'Nhà cung cấp không phù hợp';
   const catWarnLabel = kwConfig.category?.warning_label || 'Loại hình không phù hợp';
   const addrWarnLabel = kwConfig.address?.warning_label || 'Địa điểm không phù hợp';
 

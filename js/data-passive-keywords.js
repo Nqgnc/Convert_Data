@@ -2,7 +2,7 @@
  * BỘ TỪ KHÓA LỌC BỊ ĐỘNG DÀNH CHO TAB NHÀ HÀNG
  * Được đồng bộ từ json/passive_filter_keywords.json
  * Áp dụng đối chiếu cho 3 cột mục tiêu:
- * - Cột 0: Tên nhà hàng -> Cảnh báo: "nhà cung cấp không phù hợp"
+ * - Cột 0: Tên nhà hàng -> Cảnh báo: "Nhà cung cấp không phù hợp"
  * - Cột 3: CategoryName -> Cảnh báo: "Loại hình không phù hợp"
  * - Cột 24: Address     -> Cảnh báo: "Địa điểm không phù hợp"
  */
@@ -10,8 +10,8 @@ const PASSIVE_FILTER_KEYWORDS = {
   "restaurant_name": {
     "column_index": 0,
     "column_name": "Tên nhà hàng",
-    "warning_label": "nhà cung cấp không phù hợp",
-    "description": "Từ khóa kiểm tra tại cột Tên nhà hàng (Cột 0). Nếu phát hiện, cảnh báo: nhà cung cấp không phù hợp.",
+    "warning_label": "Nhà cung cấp không phù hợp",
+    "description": "Từ khóa kiểm tra tại cột Tên nhà hàng (Cột 0). Nếu phát hiện, cảnh báo: Nhà cung cấp không phù hợp.",
     "keywords": [
       "Lotteria",
       "KFC",

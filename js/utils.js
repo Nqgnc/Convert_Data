@@ -759,3 +759,44 @@ function getDupRootStt(item) {
   return item.originalStt || 999999;
 }
 
+/**
+ * MÀU SẮC QUY ĐỊNH CHO HÌNH TRÒN CẢNH BÁO LỌC BỊ ĐỘNG
+ * - Đỏ tươi (#FF0000): Tên nhà hàng -> "Nhà cung cấp không phù hợp"
+ * - Vàng (#FFD700): CategoryName -> "Loại hình không phù hợp"
+ * - Tím xanh (#8A2BE2): Address -> "Địa điểm không phù hợp"
+ */
+const PASSIVE_WARNING_COLORS = {
+  supplier: '#FF0000',
+  category: '#FFD700',
+  address: '#8A2BE2'
+};
+
+/**
+ * TÍNH TOÁN BACKGROUND CHO HÌNH TRÒN CẢNH BÁO
+ * - 1 cảnh báo: Toàn bộ hình tròn 1 màu
+ * - 2 cảnh báo: Chia 2 nửa bằng nhau (180deg / 180deg)
+ * - 3 cảnh báo: Chia 3 phần bằng nhau (120deg / 120deg / 120deg)
+ */
+function getPassiveCircleBackground(reasons) {
+  if (!reasons || !Array.isArray(reasons) || reasons.length === 0) return 'transparent';
+
+  const colorList = [];
+  const seenTypes = new Set();
+  for (const r of reasons) {
+    const t = r.type || 'supplier';
+    if (!seenTypes.has(t)) {
+      seenTypes.add(t);
+      colorList.push(PASSIVE_WARNING_COLORS[t] || '#FF0000');
+    }
+  }
+
+  if (colorList.length === 1) {
+    return colorList[0];
+  } else if (colorList.length === 2) {
+    return `conic-gradient(${colorList[0]} 0deg 180deg, ${colorList[1]} 180deg 360deg)`;
+  } else if (colorList.length >= 3) {
+    return `conic-gradient(${colorList[0]} 0deg 120deg, ${colorList[1]} 120deg 240deg, ${colorList[2]} 240deg 360deg)`;
+  }
+  return '#FF0000';
+}
+
