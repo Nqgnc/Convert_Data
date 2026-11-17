@@ -681,8 +681,10 @@ function isItemMatchingSearch(item, qLower, qNoTone, qDigits, targetCol) {
       return testVal(item.cells[7]);
     case 'address':
       return testVal(item.cells[24]);
-    case 'url':
-      return testVal(item.cells[25]);
+    case 'url': {
+      const urlIdx = (typeof currentWorkspace !== 'undefined' && currentWorkspace === 'restaurant') ? 27 : 25;
+      return testVal(item.cells[urlIdx]);
+    }
     case 'all':
     default:
       return item.cells.some(c => testVal(c));

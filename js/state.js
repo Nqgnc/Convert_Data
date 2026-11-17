@@ -85,47 +85,74 @@ let historyDashDupsChecked = false;
 let historyDashDupsGroups = [];
 
 // ========================================================
-// ACTIVE DISPLAY COLUMNS STATE (HIỂN THỊ CHỦ ĐỘNG TRÊN BẢNG CHÍNH)
-// Mặc định hiển thị đầy đủ 26 cột (0 đến 25)
+// ACTIVE DISPLAY COLUMNS STATE (HIỂN THỊ CHỦ ĐỘNG)
+// Khách sạn: 26 cột bảng chính + 2 cột Lịch sử lọc (cố định) = 28 cột (0 đến 27)
+// Nhà hàng:  28 cột bảng chính + 2 cột Lịch sử lọc (cố định) = 30 cột (0 đến 29)
 // ========================================================
-const DEFAULT_ACTIVE_DISPLAY_COL_IDS = Array.from({ length: 26 }, (_, i) => i);
-let activeDisplayColIds = new Set(DEFAULT_ACTIVE_DISPLAY_COL_IDS);
-try {
-  const savedDisplayCols = localStorage.getItem('active_display_col_ids');
-  if (savedDisplayCols) {
-    const parsed = JSON.parse(savedDisplayCols);
-    if (Array.isArray(parsed) && parsed.length > 0) {
-      activeDisplayColIds = new Set(parsed);
-      // Cột 0 (Tên khách sạn) là cột định danh & ghim cố định nên luôn luôn được hiển thị
-      activeDisplayColIds.add(0);
-    }
-  }
-} catch (e) {}
+const DEFAULT_ACTIVE_DISPLAY_COL_IDS = Array.from({ length: 28 }, (_, i) => i);
+const DEFAULT_ACTIVE_DISPLAY_COL_IDS_RESTAURANT = Array.from({ length: 30 }, (_, i) => i);
 
-// TARGET DATA FILTER STATE (HIỂN THỊ DỮ LIỆU MỤC TIÊU)
-let isTargetDataFilterEnabled = false;
-try {
-  const savedTargetToggle = localStorage.getItem('is_target_data_filter_enabled');
-  if (savedTargetToggle !== null) {
-    isTargetDataFilterEnabled = savedTargetToggle === 'true';
-  }
-} catch (e) {}
+function loadSavedActiveDisplayForWorkspace(wsType) {
+  const isRes = (wsType === 'restaurant');
+  const defaultCols = isRes ? DEFAULT_ACTIVE_DISPLAY_COL_IDS_RESTAURANT : DEFAULT_ACTIVE_DISPLAY_COL_IDS;
+  let colSet = new Set(defaultCols);
+  let targetEnabled = false;
+  let targetCols = new Set();
 
-let activeTargetColIds = new Set();
-try {
-  const savedTargetCols = localStorage.getItem('active_target_col_ids');
-  if (savedTargetCols) {
-    const parsed = JSON.parse(savedTargetCols);
-    if (Array.isArray(parsed)) {
-      activeTargetColIds = new Set(parsed);
+  try {
+    const specificKey = `active_display_col_ids_${wsType}`;
+    const savedDisplayCols = localStorage.getItem(specificKey) || (!isRes ? localStorage.getItem('active_display_col_ids') : null);
+    if (savedDisplayCols) {
+      const parsed = JSON.parse(savedDisplayCols);
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        colSet = new Set(parsed.map(Number));
+      }
     }
+    const specificTargetToggleKey = `is_target_data_filter_enabled_${wsType}`;
+    const savedTargetToggle = localStorage.getItem(specificTargetToggleKey) !== null
+      ? localStorage.getItem(specificTargetToggleKey)
+      : (!isRes ? localStorage.getItem('is_target_data_filter_enabled') : null);
+    if (savedTargetToggle !== null) {
+      targetEnabled = savedTargetToggle === 'true';
+    }
+    const specificTargetColsKey = `active_target_col_ids_${wsType}`;
+    const savedTargetCols = localStorage.getItem(specificTargetColsKey) || (!isRes ? localStorage.getItem('active_target_col_ids') : null);
+    if (savedTargetCols) {
+      const parsed = JSON.parse(savedTargetCols);
+      if (Array.isArray(parsed)) {
+        targetCols = new Set(parsed.map(Number));
+      }
+    }
+  } catch (e) {}
+
+  if (typeof ensureLockedDisplayCols === 'function') {
+    ensureLockedDisplayCols(colSet, wsType);
+  } else {
+    colSet.add(0);
+    colSet.add(isRes ? 28 : 26);
+    colSet.add(isRes ? 29 : 27);
   }
-} catch (e) {}
+
+  // Chỉ giữ targetCols đang nằm trong colSet
+  for (const id of Array.from(targetCols)) {
+    if (!colSet.has(id)) targetCols.delete(id);
+  }
+
+  return { colSet, targetEnabled, targetCols };
+}
+
+const _initHotelDisplay = loadSavedActiveDisplayForWorkspace('hotel');
+let activeDisplayColIds = _initHotelDisplay.colSet;
+let isTargetDataFilterEnabled = _initHotelDisplay.targetEnabled;
+let activeTargetColIds = _initHotelDisplay.targetCols;
+
+// CHẾ ĐỘ COPY DỮ LIỆU (normal = Copy thường | active = Copy chủ động)
+let mainCopyMode = 'normal';
+let historyCopyMode = 'normal';
 
 // ========================================================
 // WORKSPACE MANAGEMENT (ĐA KHÔNG GIAN LÀM VIỆC: KHÁCH SẠN & NHÀ HÀNG)
 // ========================================================
-const DEFAULT_ACTIVE_DISPLAY_COL_IDS_RESTAURANT = Array.from({ length: 28 }, (_, i) => i);
 
 // ĐỘ RỘNG CỘT TÊN NHÀ HÀNG (CỘT 0) - CHỈ ÁP DỤNG TAB NHÀ HÀNG
 let restaurantCol0Width = 320;
@@ -141,7 +168,7 @@ try {
 
 function createDefaultWorkspaceState(type = 'hotel') {
   const isRes = (type === 'restaurant');
-  const defaultDisplayCols = isRes ? DEFAULT_ACTIVE_DISPLAY_COL_IDS_RESTAURANT : DEFAULT_ACTIVE_DISPLAY_COL_IDS;
+  const savedDisplay = loadSavedActiveDisplayForWorkspace(type);
 
   return {
     type: type,
@@ -191,9 +218,11 @@ function createDefaultWorkspaceState(type = 'hotel') {
     historyTabMaxStt: { all: 0, dup: 0, smart: 0, format: 0, table: 0 },
 
     // Active Display & Target Data
-    activeDisplayColIds: new Set(defaultDisplayCols),
-    isTargetDataFilterEnabled: false,
-    activeTargetColIds: new Set(),
+    activeDisplayColIds: savedDisplay.colSet,
+    isTargetDataFilterEnabled: savedDisplay.targetEnabled,
+    activeTargetColIds: savedDisplay.targetCols,
+    mainCopyMode: 'normal',
+    historyCopyMode: 'normal',
 
     // Selections & Sub-tab scroll
     selectedIds: new Set(),

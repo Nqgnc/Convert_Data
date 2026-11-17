@@ -108,6 +108,8 @@ function saveWorkspaceState(wsKey) {
   ws.activeDisplayColIds = new Set(activeDisplayColIds);
   ws.isTargetDataFilterEnabled = isTargetDataFilterEnabled;
   ws.activeTargetColIds = new Set(activeTargetColIds);
+  ws.mainCopyMode = (typeof mainCopyMode !== 'undefined') ? mainCopyMode : 'normal';
+  ws.historyCopyMode = (typeof historyCopyMode !== 'undefined') ? historyCopyMode : 'normal';
   if (wsKey === 'restaurant') {
     ws.restaurantCol0Width = restaurantCol0Width;
   }
@@ -212,8 +214,17 @@ function restoreWorkspaceState(wsKey) {
     ? DEFAULT_ACTIVE_DISPLAY_COL_IDS_RESTAURANT
     : DEFAULT_ACTIVE_DISPLAY_COL_IDS;
   activeDisplayColIds = new Set(ws.activeDisplayColIds || defaultColIds);
+  if (typeof ensureLockedDisplayCols === 'function') {
+    ensureLockedDisplayCols(activeDisplayColIds, wsKey);
+  }
   isTargetDataFilterEnabled = !!ws.isTargetDataFilterEnabled;
   activeTargetColIds = new Set(ws.activeTargetColIds || []);
+  if (typeof mainCopyMode !== 'undefined') {
+    mainCopyMode = ws.mainCopyMode || 'normal';
+  }
+  if (typeof historyCopyMode !== 'undefined') {
+    historyCopyMode = ws.historyCopyMode || 'normal';
+  }
   if (wsKey === 'restaurant' && ws.restaurantCol0Width) {
     restaurantCol0Width = ws.restaurantCol0Width;
   }
@@ -257,6 +268,12 @@ function restoreWorkspaceState(wsKey) {
   }
   if (typeof updateActiveDisplayModalTabUI === 'function') {
     updateActiveDisplayModalTabUI();
+  }
+  if (typeof updateActiveDisplayButtonUI === 'function') {
+    updateActiveDisplayButtonUI();
+  }
+  if (typeof updateCopySplitButtonsUI === 'function') {
+    updateCopySplitButtonsUI();
   }
   if (typeof applyFilters === 'function') {
     applyFilters();

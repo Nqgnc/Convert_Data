@@ -548,9 +548,32 @@
             <button type="button" class="btn btn-outline-blue" id="btnCopyJson" onclick="copyTableToJson()" title="Sao chép toàn bộ dữ liệu bảng hiển thị hiện tại dưới dạng JSON" style="padding: 6px 14px; font-size: 0.82rem; font-weight: 600; display: inline-flex; align-items: center; gap: 6px;">
               <span>📋</span> Copy Json
             </button>
-            <button type="button" class="btn btn-outline-green" id="btnCopyData" onclick="copyTableData()" title="Sao chép toàn bộ dữ liệu 26 cột đang hiển thị trong bảng chính vào Clipboard (dán trực tiếp vào Excel)" style="padding: 6px 14px; font-size: 0.82rem; font-weight: 600; display: inline-flex; align-items: center; gap: 6px;">
-              <span>📋</span> Copy Dữ Liệu
-            </button>
+            <div class="copy-split-group" id="mainCopySplitGroup">
+              <button type="button" class="btn btn-outline-green copy-split-main" id="btnCopyData" onclick="executeMainCopyByMode()" title="Copy thường: Sao chép đầy đủ các cột chuẩn của bảng chính vào Clipboard (dán trực tiếp vào Excel)">
+                <span>📋</span> <span id="mainCopyBtnLabel">Copy Dữ Liệu</span>
+              </button>
+              <button type="button" class="btn btn-outline-green copy-split-arrow" id="btnCopyDataArrow" onclick="toggleCopyDropdown(event, 'main')" title="Chọn hình thức copy dữ liệu (Copy thường / Copy chủ động)" aria-haspopup="true" aria-expanded="false">
+                ▾
+              </button>
+              <div class="copy-dropdown-menu" id="mainCopyDropdown">
+                <button type="button" class="copy-dropdown-item is-selected" id="optMainCopyNormal" onclick="selectCopyModeAndExecute('main', 'normal')">
+                  <div class="copy-opt-header">
+                    <span class="copy-opt-icon">📋</span>
+                    <span class="copy-opt-title">Copy thường</span>
+                    <span class="copy-opt-badge" id="optMainCopyNormalBadge">26 cột</span>
+                  </div>
+                  <div class="copy-opt-desc" id="optMainCopyNormalDesc">Sao chép đầy đủ toàn bộ cột chuẩn của bảng chính</div>
+                </button>
+                <button type="button" class="copy-dropdown-item is-disabled" id="optMainCopyActive" onclick="selectCopyModeAndExecute('main', 'active')" aria-disabled="true">
+                  <div class="copy-opt-header">
+                    <span class="copy-opt-icon">👁️</span>
+                    <span class="copy-opt-title">Copy chủ động</span>
+                    <span class="copy-opt-badge" id="optMainCopyActiveBadge">Đang chọn đủ cột</span>
+                  </div>
+                  <div class="copy-opt-desc" id="optMainCopyActiveDesc">Chỉ hoạt động khi bỏ chọn ít nhất 1 cột trong Hiển thị chủ động</div>
+                </button>
+              </div>
+            </div>
             <button type="button" class="btn btn-passive-filter" id="btnPassiveFilter" onclick="executePassiveFilter()" style="display: none;" title="Lọc dữ liệu theo bộ từ khóa bị động (Tên nhà hàng, Loại hình, Địa điểm)">
               <span>⚡</span> Lọc bị động
             </button>
@@ -1073,9 +1096,32 @@
         </div>
         <div style="display: flex; gap: 8px; flex-wrap: wrap;">
           <input type="file" id="historyFileInput" accept=".xlsx, .xls, .json" style="display: none;" onchange="handleHistoryFileImport(event)">
-          <button type="button" class="btn btn-outline-green" id="btnHistoryCopyData" onclick="copyHistoryTableData()" title="Sao chép toàn bộ dữ liệu 28 cột (26 cột chuẩn + cột Nhận HĐ báo giá + cột Nguyên nhân) đang hiển thị trong popup vào Clipboard" style="display: inline-flex; align-items: center; gap: 6px;">
-            📋 Copy dữ liệu
-          </button>
+          <div class="copy-split-group" id="historyCopySplitGroup">
+            <button type="button" class="btn btn-outline-green copy-split-main" id="btnHistoryCopyData" onclick="executeHistoryCopyByMode()" title="Copy thường: Sao chép đầy đủ toàn bộ cột dữ liệu (bao gồm Nhận HĐ báo giá và Nguyên nhân) vào Clipboard">
+              <span>📋</span> <span id="historyCopyBtnLabel">Copy dữ liệu</span>
+            </button>
+            <button type="button" class="btn btn-outline-green copy-split-arrow" id="btnHistoryCopyDataArrow" onclick="toggleCopyDropdown(event, 'history')" title="Chọn hình thức copy dữ liệu trong popup Lịch sử lọc (Copy thường / Copy chủ động)" aria-haspopup="true" aria-expanded="false">
+              ▾
+            </button>
+            <div class="copy-dropdown-menu open-up" id="historyCopyDropdown">
+              <button type="button" class="copy-dropdown-item is-selected" id="optHistoryCopyNormal" onclick="selectCopyModeAndExecute('history', 'normal')">
+                <div class="copy-opt-header">
+                  <span class="copy-opt-icon">📋</span>
+                  <span class="copy-opt-title">Copy thường</span>
+                  <span class="copy-opt-badge" id="optHistoryCopyNormalBadge">28 cột</span>
+                </div>
+                <div class="copy-opt-desc" id="optHistoryCopyNormalDesc">Sao chép đầy đủ toàn bộ cột chuẩn + Nhận HĐ báo giá + Nguyên nhân</div>
+              </button>
+              <button type="button" class="copy-dropdown-item is-disabled" id="optHistoryCopyActive" onclick="selectCopyModeAndExecute('history', 'active')" aria-disabled="true">
+                <div class="copy-opt-header">
+                  <span class="copy-opt-icon">👁️</span>
+                  <span class="copy-opt-title">Copy chủ động</span>
+                  <span class="copy-opt-badge" id="optHistoryCopyActiveBadge">Đang chọn đủ cột</span>
+                </div>
+                <div class="copy-opt-desc" id="optHistoryCopyActiveDesc">Chỉ hoạt động khi bỏ chọn ít nhất 1 cột trong Hiển thị chủ động</div>
+              </button>
+            </div>
+          </div>
           <button type="button" class="btn btn-outline-amber" id="btnHistoryImportData" onclick="document.getElementById('historyFileInput').click()" title="Nạp dữ liệu từ file Excel (.xlsx) hoặc JSON vào lịch sử lọc" style="display: inline-flex; align-items: center; gap: 6px;">
             📥 Nạp dữ liệu
           </button>
@@ -1342,8 +1388,8 @@
           <div style="background: rgba(2, 132, 199, 0.08); border: 1px solid rgba(2, 132, 199, 0.25); border-radius: var(--radius-sm); padding: 12px 14px; font-size: 0.82rem; color: var(--text-main); line-height: 1.5; display: flex; gap: 10px;">
             <span style="font-size: 1.2rem; line-height: 1;">💡</span>
             <div>
-              <strong>Cơ chế hiển thị cột:</strong> Toàn bộ bảng chính sẽ chỉ hiển thị các cột được tích chọn dưới đây. Khi <strong>sao chép dữ liệu (Copy Dữ Liệu / Copy Json)</strong>, hệ thống <strong>vẫn sao chép đầy đủ các cột chuẩn</strong> của các dòng hiển thị.<br>
-              <span style="font-size: 0.78rem; color: var(--text-muted); margin-top: 2px; display: inline-block;">📌 <em>Cột 1 (Tên cơ sở / Tên khách sạn / Tên nhà hàng) là cột định danh và ghim cố định nên luôn luôn được hiển thị.</em></span>
+              <strong>Cơ chế hiển thị cột &amp; sao chép:</strong> Bảng chính chỉ hiển thị các cột được tích chọn dưới đây (không bao gồm 2 cột thuộc nhóm <em>Lịch sử lọc</em>). Tại mũi tên nút <strong>Copy Dữ Liệu</strong> (bảng chính &amp; popup Lịch sử lọc), bạn có thể chọn <strong>Copy thường</strong> (đầy đủ toàn bộ cột chuẩn) hoặc <strong>Copy chủ động</strong> (chỉ sao chép các cột đang chọn khi có cột bị ẩn).<br>
+              <span style="font-size: 0.78rem; color: var(--text-muted); margin-top: 2px; display: inline-block;">📌 <em>Cột 1 (Tên khách sạn / Tên nhà hàng) và 2 cột nhóm Lịch sử lọc (Nhận HĐ báo giá, Nguyên nhân) được ghim cố định luôn mở.</em></span>
             </div>
           </div>
 

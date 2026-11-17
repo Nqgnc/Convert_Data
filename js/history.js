@@ -970,6 +970,7 @@ function openFilterHistoryModal(source) {
 
   updateHistoryStickyUI();
   updateHistoryShowSelectedOnlyUI();
+  if (typeof updateCopySplitButtonsUI === 'function') updateCopySplitButtonsUI();
   if (typeof initInlineEditing === 'function') initInlineEditing();
   if (typeof initHistoryColumnResize === 'function') initHistoryColumnResize();
 
@@ -1444,9 +1445,11 @@ function renderFilterHistoryTable() {
       if (currentHistorySearchColumn === 'address') {
         return matchField(it.cells ? it.cells[24] : (it.address || ''));
       }
-      // 6. Chỉ định cột Maps Url
+      // 6. Chỉ định cột Maps Url (Nhà hàng: cells[27], Khách sạn: cells[25])
+      const isResSearch = (typeof currentWorkspace !== 'undefined' && currentWorkspace === 'restaurant');
+      const searchUrlIdx = isResSearch ? 27 : 25;
       if (currentHistorySearchColumn === 'maps') {
-        const mapVal = (it.cells && it.cells[25] !== undefined) ? it.cells[25] : (it.url || it.link || it.maps || '');
+        const mapVal = (it.cells && it.cells[searchUrlIdx] !== undefined) ? it.cells[searchUrlIdx] : (it.url || it.link || it.maps || '');
         return matchField(mapVal);
       }
       // 6.5. Chỉ định cột Nhận HĐ báo giá
@@ -1465,7 +1468,9 @@ function renderFilterHistoryTable() {
         String(it.cells ? it.cells[2] : (it.phone || '')),
         String(it.cells ? it.cells[3] : (it.category || '')),
         String(it.cells ? it.cells[24] : (it.address || '')),
-        String((it.cells && it.cells[25] !== undefined) ? it.cells[25] : (it.url || it.link || it.maps || '')),
+        isResSearch ? String(it.cells ? (it.cells[25] || '') : '') : '',
+        isResSearch ? String(it.cells ? (it.cells[26] || '') : '') : '',
+        String((it.cells && it.cells[searchUrlIdx] !== undefined) ? it.cells[searchUrlIdx] : (it.url || it.link || it.maps || '')),
         String(getHistoryItemQuoteSource(entry)),
         String(entry.reason || ''),
         entry._dupGroupNum ? `nhóm ${entry._dupGroupNum}` : ''
@@ -1530,8 +1535,10 @@ function renderHistoryRowHtml(entry, index) {
   const category = escapeHtml(String(it.cells ? it.cells[3] : (it.category || '-')));
   const address = escapeHtml(String(it.cells ? it.cells[24] : (it.address || '-')));
 
-  // Cột Maps Url: Đọc từ cells[25] (Url link maps)
-  const rawMapUrl = String((it.cells && it.cells[25] !== undefined) ? it.cells[25] : (it.url || it.link || it.maps || it['Url'] || '')).trim();
+  // Cột Maps Url: Nhà hàng đọc từ cells[27], Khách sạn đọc từ cells[25]
+  const isResRow = (typeof currentWorkspace !== 'undefined' && currentWorkspace === 'restaurant');
+  const rowUrlIdx = isResRow ? 27 : 25;
+  const rawMapUrl = String((it.cells && it.cells[rowUrlIdx] !== undefined) ? it.cells[rowUrlIdx] : (it.url || it.link || it.maps || it['Url'] || '')).trim();
   const mapUrlClean = rawMapUrl.replace(/^['"]|['"]$/g, '').trim();
   let mapUrlHtml = `<span style="color: var(--text-muted); font-size: 0.8rem;">-</span>`;
   if (mapUrlClean && mapUrlClean !== '-' && mapUrlClean !== '—' && mapUrlClean !== '(trống)') {
@@ -2378,10 +2385,54 @@ function cancelBatchEditDashState() {
 
 
 // ========================================================
-// SAO CHÉP DỮ LIỆU BẢNG LỊCH SỬ LỌC (28 CỘT: 26 CỘT CHUẨN + CỘT NHẬN HĐ BÁO GIÁ + CỘT NGUYÊN NHÂN)
+// SAO CHÉP DỮ LIỆU BẢNG LỊCH SỬ LỌC
+// - Copy thường: 30 cột (Nhà hàng: 28 cột chuẩn + Nhận HĐ báo giá + Nguyên nhân) / 28 cột (Khách sạn: 26 + 2)
+//   Quy chuẩn cột Nhà hàng: 0..23 -> 24: Address -> 25: Phường xã -> 26: Tỉnh thành -> 27: Url -> 28: Nhận HĐ báo giá -> 29: Nguyên nhân
+// - Copy chủ động: Copy đúng các cột đã chọn trong Hiển thị chủ động (bao gồm 2 cột Lịch sử lọc)
+//   + nếu bật Hiển thị dữ liệu mục tiêu thì tự động lọc các dòng theo cột mục tiêu đã chọn
 // ========================================================
 
-function copyHistoryDataUsingTextarea(text, count) {
+function getHistoryEntryCellValue(entry, colId, isRes) {
+  const it = entry.item || entry || {};
+  const cells = (it && Array.isArray(it.cells)) ? it.cells : (it.cells || entry.cells || entry.row || []);
+  const mainColCount = isRes ? 28 : 26;
+  const activeSchema = isRes ? SCHEMA_28_RESTAURANT : SCHEMA_26;
+
+  // 2 cột nhóm Lịch sử lọc
+  if (colId === mainColCount) {
+    return String(getHistoryItemQuoteSource(entry) || '').replace(/\t/g, ' ').replace(/\r?\n/g, ' ').trim();
+  }
+  if (colId === mainColCount + 1) {
+    return String(entry.reason || '').replace(/\t/g, ' ').replace(/\r?\n/g, ' ').trim();
+  }
+
+  let val = cells[colId];
+  if (val === undefined || val === null) {
+    if (colId === 0) val = it.hotelName || entry.hotelName || '';
+    else if (colId === 1) val = it.email || entry.email || '';
+    else if (colId === 2) val = it.phone || entry.phone || '';
+    else if (colId === 3) val = it.category || entry.category || '';
+    else if (colId === 24) val = it.address || entry.address || '';
+    else if (isRes && colId === 25) val = it.ward || entry.ward || '';
+    else if (isRes && colId === 26) val = it.province || entry.province || '';
+    else if (isRes && colId === 27) val = it.url || it.link || it.maps || entry.url || '';
+    else if (!isRes && colId === 25) val = it.url || it.link || it.maps || entry.url || '';
+    else val = '';
+  }
+
+  const colDef = (activeSchema && activeSchema[colId]) ? activeSchema[colId] : null;
+  if (colDef && colDef.type === 'date' && typeof normalizeDateString === 'function') {
+    val = normalizeDateString(val);
+  } else if (colId === 2) {
+    val = (typeof formatPhoneNumber === 'function') ? formatPhoneNumber(val) : String(val);
+  } else {
+    val = String(val);
+  }
+
+  return val.replace(/\t/g, ' ').replace(/\r?\n/g, ' ').trim();
+}
+
+function copyHistoryDataUsingTextarea(text, count, colDesc = '30 cột') {
   try {
     const textarea = document.createElement('textarea');
     textarea.value = text;
@@ -2393,8 +2444,9 @@ function copyHistoryDataUsingTextarea(text, count) {
     textarea.select();
     const successful = document.execCommand('copy');
     document.body.removeChild(textarea);
+    const label = (typeof colDesc === 'number') ? `${colDesc} cột` : colDesc;
     if (successful) {
-      showToast(`Đã sao chép thành công ${count} hàng dữ liệu (28 cột) vào Clipboard!`, 'success');
+      showToast(`Đã sao chép thành công ${count} hàng dữ liệu (${label}) vào Clipboard!`, 'success');
     } else {
       showToast('Không thể tự động sao chép! Trình duyệt chặn quyền truy cập Clipboard.', 'error');
     }
@@ -2402,7 +2454,8 @@ function copyHistoryDataUsingTextarea(text, count) {
     showToast('Lỗi khi sao chép vào Clipboard: ' + (err.message || err), 'error');
   }
 }
-function copyHistoryTableData() {
+
+function copyHistoryTableData(requestedMode = null) {
   if (typeof commitActiveInlineEditor === 'function') commitActiveInlineEditor();
 
   const items = (currentHistoryFilteredItems && currentHistoryFilteredItems.length > 0) ? currentHistoryFilteredItems : [];
@@ -2411,47 +2464,64 @@ function copyHistoryTableData() {
     return;
   }
 
-  showToast(`Đang sao chép ${items.length} hàng dữ liệu (28 cột) vào Clipboard...`, 'info');
+  const isRes = (typeof currentWorkspace !== 'undefined' && currentWorkspace === 'restaurant');
+  const fullColCount = isRes ? 30 : 28;
+  const activeCopyOk = (typeof isActiveCopyAvailable === 'function') ? isActiveCopyAvailable() : false;
+
+  let effectiveMode = requestedMode || (typeof historyCopyMode !== 'undefined' ? historyCopyMode : 'normal');
+  if (effectiveMode === 'active' && !activeCopyOk) {
+    if (requestedMode === 'active') {
+      showToast(`Copy chủ động chỉ hoạt động khi có cột đang ẩn trong Hiển thị chủ động (hiện đang chọn đủ ${fullColCount}/${fullColCount} cột)!`, 'warning');
+      return;
+    }
+    effectiveMode = 'normal';
+  }
+
+  let itemsToCopy = items;
+  let colIdsToCopy = Array.from({ length: fullColCount }, (_, i) => i);
+  let targetAppliedCount = 0;
+
+  if (effectiveMode === 'active') {
+    colIdsToCopy = (typeof getHistoryActiveCopyColIds === 'function')
+      ? getHistoryActiveCopyColIds()
+      : Array.from({ length: fullColCount }, (_, i) => i);
+
+    // Nếu đang bật "Hiển thị dữ liệu mục tiêu" ở ngoài, lọc dữ liệu Lịch sử lọc theo các cột mục tiêu đã chọn
+    if (typeof isTargetDataFilterEnabled !== 'undefined' && isTargetDataFilterEnabled && typeof activeTargetColIds !== 'undefined' && activeTargetColIds && activeTargetColIds.size > 0) {
+      const validTargets = Array.from(activeTargetColIds).filter(colId => colIdsToCopy.includes(colId));
+      if (validTargets.length > 0) {
+        targetAppliedCount = validTargets.length;
+        itemsToCopy = items.filter(entry => {
+          for (const colId of validTargets) {
+            const val = getHistoryEntryCellValue(entry, colId, isRes);
+            if (val !== '' && val !== '-' && val !== '—' && val !== '(trống)') {
+              return true;
+            }
+          }
+          return false;
+        });
+
+        if (itemsToCopy.length === 0) {
+          showToast('Không có dòng dữ liệu nào trong Lịch sử lọc khớp với bộ lọc Dữ liệu mục tiêu để Copy chủ động!', 'warning');
+          return;
+        }
+      }
+    }
+  }
+
+  const modeDesc = (effectiveMode === 'active')
+    ? `Copy chủ động: ${colIdsToCopy.length} cột${targetAppliedCount > 0 ? ` | theo ${targetAppliedCount} cột mục tiêu` : ''}`
+    : `Copy thường: ${colIdsToCopy.length} cột`;
+
+  showToast(`Đang sao chép ${itemsToCopy.length} hàng dữ liệu (${modeDesc}) vào Clipboard...`, 'info');
 
   const rows = [];
-  for (let i = 0; i < items.length; i++) {
-    const entry = items[i];
-    const it = entry.item || entry || {};
-    const cells = (it && Array.isArray(it.cells)) ? it.cells : (it.cells || entry.cells || entry.row || []);
+  for (let i = 0; i < itemsToCopy.length; i++) {
+    const entry = itemsToCopy[i];
     const rowValues = [];
-
-    // 26 cột chuẩn (SCHEMA_26)
-    for (let c = 0; c < 26; c++) {
-      let val = cells[c];
-      if (val === undefined || val === null) {
-        if (c === 0) val = it.hotelName || entry.hotelName || '';
-        else if (c === 1) val = it.email || entry.email || '';
-        else if (c === 2) val = it.phone || entry.phone || '';
-        else if (c === 3) val = it.category || entry.category || '';
-        else if (c === 24) val = it.address || entry.address || '';
-        else if (c === 25) val = it.url || it.link || it.maps || entry.url || '';
-        else val = '';
-      }
-      const colDef = (typeof SCHEMA_26 !== 'undefined') ? SCHEMA_26[c] : null;
-      if (colDef && colDef.type === 'date' && typeof normalizeDateString === 'function') {
-        val = normalizeDateString(val);
-      } else if (c === 2) {
-        val = (typeof formatPhoneNumber === 'function') ? formatPhoneNumber(val) : String(val);
-      } else {
-        val = String(val);
-      }
-      val = val.replace(/\t/g, ' ').replace(/\r?\n/g, ' ').trim();
-      rowValues.push(val);
+    for (let k = 0; k < colIdsToCopy.length; k++) {
+      rowValues.push(getHistoryEntryCellValue(entry, colIdsToCopy[k], isRes));
     }
-
-    // Cột thứ 27: Nhận HĐ báo giá (nằm bên trái cột Nguyên nhân)
-    let quoteVal = String(getHistoryItemQuoteSource(entry) || '').replace(/\t/g, ' ').replace(/\r?\n/g, ' ').trim();
-    rowValues.push(quoteVal);
-
-    // Cột thứ 28: Nguyên nhân bị lọc
-    let reasonVal = String(entry.reason || '').replace(/\t/g, ' ').replace(/\r?\n/g, ' ').trim();
-    rowValues.push(reasonVal);
-
     rows.push(rowValues.join('\t'));
   }
 
@@ -2459,12 +2529,12 @@ function copyHistoryTableData() {
 
   if (navigator.clipboard && navigator.clipboard.writeText) {
     navigator.clipboard.writeText(tsvText).then(() => {
-      showToast(`Đã sao chép thành công ${items.length} hàng dữ liệu (28 cột) vào Clipboard!`, 'success');
+      showToast(`Đã sao chép thành công ${itemsToCopy.length} hàng dữ liệu (${modeDesc}) vào Clipboard!`, 'success');
     }).catch(() => {
-      copyHistoryDataUsingTextarea(tsvText, items.length);
+      copyHistoryDataUsingTextarea(tsvText, itemsToCopy.length, modeDesc);
     });
   } else {
-    copyHistoryDataUsingTextarea(tsvText, items.length);
+    copyHistoryDataUsingTextarea(tsvText, itemsToCopy.length, modeDesc);
   }
 }
 
@@ -2515,11 +2585,15 @@ async function handleHistoryFileImport(event) {
 
   const fileName = file.name || '';
   const ext = fileName.slice(fileName.lastIndexOf('.')).toLowerCase();
+  const isRes = (typeof currentWorkspace !== 'undefined' && currentWorkspace === 'restaurant');
+  const mainColCount = isRes ? 28 : 26;
+  const activeSchema = isRes ? SCHEMA_28_RESTAURANT : SCHEMA_26;
+  const urlIdx = isRes ? 27 : 25;
 
   try {
     showToast(`Đang nạp dữ liệu từ tệp "${fileName}"...`, 'info');
 
-    let importedRows = []; // Mỗi phần tử: { cells: Array(26), reason: string }
+    let importedRows = []; // Mỗi phần tử: { cells: Array(mainColCount), reason: string }
 
     if (ext === '.json') {
       const text = await file.text();
@@ -2532,14 +2606,14 @@ async function handleHistoryFileImport(event) {
 
       jsonData.forEach(obj => {
         if (!obj || typeof obj !== 'object') return;
-        const cells = new Array(26).fill('');
+        const cells = new Array(mainColCount).fill('');
 
         if (Array.isArray(obj.cells)) {
-          for (let c = 0; c < 26; c++) {
+          for (let c = 0; c < mainColCount; c++) {
             cells[c] = obj.cells[c] !== undefined && obj.cells[c] !== null ? String(obj.cells[c]).trim() : '';
           }
         } else {
-          SCHEMA_26.forEach(col => {
+          activeSchema.forEach(col => {
             const val = findKeyInHistoryObject(obj, col.name, col.key);
             cells[col.id] = val !== undefined && val !== null ? String(val).trim() : '';
           });
@@ -2569,7 +2643,7 @@ async function handleHistoryFileImport(event) {
       let headerIdx = -1;
       for (let i = 0; i < Math.min(rows.length, 10); i++) {
         const rowStr = (rows[i] || []).join(' ').toLowerCase();
-        if (rowStr.includes('khách sạn') || rowStr.includes('hotel') || rowStr.includes('phone') || rowStr.includes('categoryname') || rowStr.includes('nguyên nhân') || rowStr.includes('reason')) {
+        if (rowStr.includes('khách sạn') || rowStr.includes('nhà hàng') || rowStr.includes('hotel') || rowStr.includes('restaurant') || rowStr.includes('phone') || rowStr.includes('categoryname') || rowStr.includes('nguyên nhân') || rowStr.includes('reason')) {
           headerIdx = i;
           break;
         }
@@ -2589,26 +2663,26 @@ async function handleHistoryFileImport(event) {
           }
         });
         if (reasonColIdx === -1) {
-          if (headerRow.length >= 28) {
-            reasonColIdx = 27;
-          } else if (headerRow.length >= 27) {
-            reasonColIdx = 26;
+          if (headerRow.length >= mainColCount + 2) {
+            reasonColIdx = mainColCount + 1;
+          } else if (headerRow.length >= mainColCount + 1) {
+            reasonColIdx = mainColCount;
           }
         }
         dataRows = rows.slice(headerIdx + 1);
       } else {
         dataRows = rows;
-        for (let c = 0; c < 26; c++) colMap[c] = c;
-        reasonColIdx = 27;
+        for (let c = 0; c < mainColCount; c++) colMap[c] = c;
+        reasonColIdx = mainColCount + 1;
       }
 
       dataRows.forEach(row => {
         if (!row || row.every(c => String(c).trim() === '')) return;
-        const cells = new Array(26).fill('');
-        for (let colId = 0; colId < 26; colId++) {
+        const cells = new Array(mainColCount).fill('');
+        for (let colId = 0; colId < mainColCount; colId++) {
           const srcIdx = colMap[colId];
           let val = (srcIdx !== undefined && srcIdx < row.length) ? row[srcIdx] : '';
-          const colDef = SCHEMA_26[colId];
+          const colDef = activeSchema[colId];
           if (colDef.type === 'phone' && typeof formatPhoneNumber === 'function') {
             val = formatPhoneNumber(val);
           } else if (colDef.type === 'date' && typeof normalizeDateString === 'function') {
@@ -2624,10 +2698,10 @@ async function handleHistoryFileImport(event) {
         let reasonVal = '';
         if (reasonColIdx !== -1 && reasonColIdx < row.length) {
           reasonVal = String(row[reasonColIdx] || '').trim();
-        } else if (row.length >= 28) {
-          reasonVal = String(row[27] || '').trim();
-        } else if (row.length >= 27) {
-          reasonVal = String(row[26] || '').trim();
+        } else if (row.length >= mainColCount + 2) {
+          reasonVal = String(row[mainColCount + 1] || '').trim();
+        } else if (row.length >= mainColCount + 1) {
+          reasonVal = String(row[mainColCount] || '').trim();
         }
 
         importedRows.push({ cells, reason: reasonVal });
@@ -2660,8 +2734,12 @@ async function handleHistoryFileImport(event) {
         phone: row.cells[2],
         category: row.cells[3],
         address: row.cells[24],
-        url: row.cells[25]
+        url: row.cells[urlIdx]
       };
+      if (isRes) {
+        itemObj.ward = row.cells[25];
+        itemObj.province = row.cells[26];
+      }
 
       filterHistoryList.push({
         id: entryId,

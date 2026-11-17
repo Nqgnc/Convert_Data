@@ -154,6 +154,48 @@ function getActiveExportHeaders() {
   return EXPORT_HEADERS;
 }
 
+// 2 CỘT NHÓM LỊCH SỬ LỌC (CHỈ TỒN TẠI TRONG POPUP LỊCH SỬ LỌC, ĐƯỢC GHIM CỐ ĐỊNH TRONG HIỂN THỊ CHỦ ĐỘNG)
+function getHistoryExtraColumns(isRes) {
+  const baseCount = isRes ? 28 : 26;
+  return [
+    { id: baseCount,     key: 'history_quote',  name: 'Nhận HĐ báo giá', group: 'history', badge: 'Lịch sử', type: 'text', width: '130px', historyOnly: true },
+    { id: baseCount + 1, key: 'history_reason', name: 'Nguyên nhân',     group: 'history', badge: 'Lịch sử', type: 'text', width: '200px', historyOnly: true }
+  ];
+}
+
+// SCHEMA ĐẦY ĐỦ CHO HIỂN THỊ CHỦ ĐỘNG & COPY LỊCH SỬ LỌC (30 CỘT NHÀ HÀNG / 28 CỘT KHÁCH SẠN)
+function getActiveDisplayFullSchema(wsType) {
+  const isRes = (wsType !== undefined)
+    ? (wsType === 'restaurant')
+    : (typeof currentWorkspace !== 'undefined' && currentWorkspace === 'restaurant');
+  const mainSchema = isRes ? SCHEMA_28_RESTAURANT : SCHEMA_26;
+  return [...mainSchema, ...getHistoryExtraColumns(isRes)];
+}
+
+// CÁC CỘT ĐƯỢC GHIM CỐ ĐỊNH LUÔN MỞ TRONG HIỂN THỊ CHỦ ĐỘNG (CỘT 0 + 2 CỘT LỊCH SỬ LỌC)
+function getLockedDisplayColIds(wsType) {
+  const isRes = (wsType !== undefined)
+    ? (wsType === 'restaurant')
+    : (typeof currentWorkspace !== 'undefined' && currentWorkspace === 'restaurant');
+  const baseCount = isRes ? 28 : 26;
+  return [0, baseCount, baseCount + 1];
+}
+
+function ensureLockedDisplayCols(colSet, wsType) {
+  const isRes = (wsType !== undefined)
+    ? (wsType === 'restaurant')
+    : (typeof currentWorkspace !== 'undefined' && currentWorkspace === 'restaurant');
+  const totalCols = isRes ? 30 : 28;
+  const result = (colSet instanceof Set) ? colSet : new Set(Array.isArray(colSet) ? colSet : []);
+  for (const id of Array.from(result)) {
+    if (typeof id !== 'number' || id < 0 || id >= totalCols) {
+      result.delete(id);
+    }
+  }
+  getLockedDisplayColIds(isRes ? 'restaurant' : 'hotel').forEach(id => result.add(id));
+  return result;
+}
+
 
 // CẤU HÌNH PHÂN TRANG
 let pageSize = 50;

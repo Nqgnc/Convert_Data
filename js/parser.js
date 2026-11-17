@@ -553,9 +553,266 @@ function copyTableToJson() {
 
 
 // ========================================================
-// SAO CHÉP TOÀN BỘ DỮ LIỆU BẢNG CHÍNH VÀO CLIPBOARD (26/28 CỘT, KHÔNG TIÊU ĐỀ)
+// HỆ THỐNG CHỌN CHẾ ĐỘ COPY (COPY THƯỜNG / COPY CHỦ ĐỘNG) CHO BẢNG CHÍNH & POPUP LỊCH SỬ LỌC
 // ========================================================
-function copyTableData() {
+function isActiveCopyAvailable() {
+  const isRes = (typeof currentWorkspace !== 'undefined' && currentWorkspace === 'restaurant');
+  const totalDisplayCols = isRes ? 30 : 28;
+  if (typeof activeDisplayColIds === 'undefined' || !activeDisplayColIds) return false;
+  return activeDisplayColIds.size < totalDisplayCols;
+}
+
+function getMainActiveCopyColIds() {
+  const isRes = (typeof currentWorkspace !== 'undefined' && currentWorkspace === 'restaurant');
+  const mainColCount = isRes ? 28 : 26;
+  if (typeof activeDisplayColIds === 'undefined' || !activeDisplayColIds) {
+    return Array.from({ length: mainColCount }, (_, i) => i);
+  }
+  const cols = Array.from(activeDisplayColIds)
+    .filter(id => typeof id === 'number' && id >= 0 && id < mainColCount)
+    .sort((a, b) => a - b);
+  if (!cols.includes(0)) cols.unshift(0);
+  return cols;
+}
+
+function getHistoryActiveCopyColIds() {
+  const isRes = (typeof currentWorkspace !== 'undefined' && currentWorkspace === 'restaurant');
+  const totalDisplayCols = isRes ? 30 : 28;
+  if (typeof activeDisplayColIds === 'undefined' || !activeDisplayColIds) {
+    return Array.from({ length: totalDisplayCols }, (_, i) => i);
+  }
+  const cols = Array.from(activeDisplayColIds)
+    .filter(id => typeof id === 'number' && id >= 0 && id < totalDisplayCols)
+    .sort((a, b) => a - b);
+  const locked = (typeof getLockedDisplayColIds === 'function')
+    ? getLockedDisplayColIds(isRes ? 'restaurant' : 'hotel')
+    : [0, isRes ? 28 : 26, isRes ? 29 : 27];
+  locked.forEach(id => {
+    if (!cols.includes(id)) cols.push(id);
+  });
+  return cols.sort((a, b) => a - b);
+}
+
+function updateCopySplitButtonsUI() {
+  const isRes = (typeof currentWorkspace !== 'undefined' && currentWorkspace === 'restaurant');
+  const mainColCount = isRes ? 28 : 26;
+  const histFullCount = isRes ? 30 : 28;
+  const available = isActiveCopyAvailable();
+
+  if (!available) {
+    if (typeof mainCopyMode !== 'undefined') mainCopyMode = 'normal';
+    if (typeof historyCopyMode !== 'undefined') historyCopyMode = 'normal';
+  }
+
+  const curMainMode = (typeof mainCopyMode !== 'undefined' && mainCopyMode === 'active' && available) ? 'active' : 'normal';
+  const curHistMode = (typeof historyCopyMode !== 'undefined' && historyCopyMode === 'active' && available) ? 'active' : 'normal';
+
+  const isTargetOn = (typeof isTargetDataFilterEnabled !== 'undefined' && isTargetDataFilterEnabled && typeof activeTargetColIds !== 'undefined' && activeTargetColIds && activeTargetColIds.size > 0);
+  const targetCount = isTargetOn ? activeTargetColIds.size : 0;
+
+  const mainActiveCols = getMainActiveCopyColIds();
+  const histActiveCols = getHistoryActiveCopyColIds();
+
+  // --- 1. CẬP NHẬT SPLIT BUTTON BẢNG CHÍNH ---
+  const mainBtn = document.getElementById('btnCopyData');
+  const mainArrow = document.getElementById('btnCopyDataArrow');
+  const mainLabel = document.getElementById('mainCopyBtnLabel');
+  const mainOptNormal = document.getElementById('optMainCopyNormal');
+  const mainOptNormalBadge = document.getElementById('optMainCopyNormalBadge');
+  const mainOptNormalDesc = document.getElementById('optMainCopyNormalDesc');
+  const mainOptActive = document.getElementById('optMainCopyActive');
+  const mainOptActiveBadge = document.getElementById('optMainCopyActiveBadge');
+  const mainOptActiveDesc = document.getElementById('optMainCopyActiveDesc');
+
+  if (mainLabel) {
+    mainLabel.textContent = (curMainMode === 'active') ? 'Copy chủ động' : 'Copy Dữ Liệu';
+  }
+  if (mainBtn) {
+    mainBtn.classList.toggle('is-active-copy-mode', curMainMode === 'active');
+    if (curMainMode === 'active') {
+      mainBtn.title = `Copy chủ động: Sao chép ${mainActiveCols.length} cột đang hiển thị trên bảng chính${isTargetOn ? ` (theo ${targetCount} cột mục tiêu)` : ''}`;
+    } else {
+      mainBtn.title = `Copy thường: Sao chép đầy đủ ${mainColCount} cột chuẩn của bảng chính (không gồm 2 cột Lịch sử lọc)`;
+    }
+  }
+  if (mainArrow) {
+    mainArrow.classList.toggle('is-active-copy-mode', curMainMode === 'active');
+  }
+  if (mainOptNormal) mainOptNormal.classList.toggle('is-selected', curMainMode === 'normal');
+  if (mainOptNormalBadge) mainOptNormalBadge.textContent = `${mainColCount} cột`;
+  if (mainOptNormalDesc) {
+    mainOptNormalDesc.textContent = `Sao chép đầy đủ ${mainColCount} cột chuẩn của bảng chính (không gồm 2 cột Lịch sử lọc)`;
+  }
+  if (mainOptActive) {
+    mainOptActive.classList.toggle('is-selected', curMainMode === 'active');
+    mainOptActive.classList.toggle('is-disabled', !available);
+    mainOptActive.setAttribute('aria-disabled', String(!available));
+  }
+  if (mainOptActiveBadge) {
+    if (!available) {
+      mainOptActiveBadge.textContent = `Đang chọn đủ ${histFullCount} cột`;
+    } else {
+      mainOptActiveBadge.textContent = isTargetOn
+        ? `${mainActiveCols.length} cột | 🎯 ${targetCount}`
+        : `${mainActiveCols.length} cột`;
+    }
+  }
+  if (mainOptActiveDesc) {
+    if (!available) {
+      mainOptActiveDesc.textContent = `Chỉ hoạt động khi bỏ chọn ít nhất 1 cột trong Hiển thị chủ động`;
+    } else if (isTargetOn) {
+      mainOptActiveDesc.textContent = `Sao chép ${mainActiveCols.length} cột đang hiển thị theo bộ lọc ${targetCount} cột mục tiêu`;
+    } else {
+      mainOptActiveDesc.textContent = `Sao chép ${mainActiveCols.length} cột đang được chọn hiển thị trên bảng chính`;
+    }
+  }
+
+  // --- 2. CẬP NHẬT SPLIT BUTTON POPUP LỊCH SỬ LỌC ---
+  const histBtn = document.getElementById('btnHistoryCopyData');
+  const histArrow = document.getElementById('btnHistoryCopyDataArrow');
+  const histLabel = document.getElementById('historyCopyBtnLabel');
+  const histOptNormal = document.getElementById('optHistoryCopyNormal');
+  const histOptNormalBadge = document.getElementById('optHistoryCopyNormalBadge');
+  const histOptNormalDesc = document.getElementById('optHistoryCopyNormalDesc');
+  const histOptActive = document.getElementById('optHistoryCopyActive');
+  const histOptActiveBadge = document.getElementById('optHistoryCopyActiveBadge');
+  const histOptActiveDesc = document.getElementById('optHistoryCopyActiveDesc');
+
+  if (histLabel) {
+    histLabel.textContent = (curHistMode === 'active') ? 'Copy chủ động' : 'Copy dữ liệu';
+  }
+  if (histBtn) {
+    histBtn.classList.toggle('is-active-copy-mode', curHistMode === 'active');
+    if (curHistMode === 'active') {
+      histBtn.title = `Copy chủ động: Sao chép ${histActiveCols.length} cột đang chọn trong Hiển thị chủ động (bao gồm 2 cột Lịch sử lọc)${isTargetOn ? ` & lọc theo ${targetCount} cột mục tiêu` : ''}`;
+    } else {
+      histBtn.title = `Copy thường: Sao chép đầy đủ ${histFullCount} cột dữ liệu (${mainColCount} cột chuẩn + Nhận HĐ báo giá + Nguyên nhân)`;
+    }
+  }
+  if (histArrow) {
+    histArrow.classList.toggle('is-active-copy-mode', curHistMode === 'active');
+  }
+  if (histOptNormal) histOptNormal.classList.toggle('is-selected', curHistMode === 'normal');
+  if (histOptNormalBadge) histOptNormalBadge.textContent = `${histFullCount} cột`;
+  if (histOptNormalDesc) {
+    histOptNormalDesc.textContent = `Sao chép đầy đủ ${histFullCount} cột (${mainColCount} cột chuẩn + Nhận HĐ báo giá + Nguyên nhân)`;
+  }
+  if (histOptActive) {
+    histOptActive.classList.toggle('is-selected', curHistMode === 'active');
+    histOptActive.classList.toggle('is-disabled', !available);
+    histOptActive.setAttribute('aria-disabled', String(!available));
+  }
+  if (histOptActiveBadge) {
+    if (!available) {
+      histOptActiveBadge.textContent = `Đang chọn đủ ${histFullCount} cột`;
+    } else {
+      histOptActiveBadge.textContent = isTargetOn
+        ? `${histActiveCols.length} cột | 🎯 ${targetCount}`
+        : `${histActiveCols.length} cột`;
+    }
+  }
+  if (histOptActiveDesc) {
+    if (!available) {
+      histOptActiveDesc.textContent = `Chỉ hoạt động khi bỏ chọn ít nhất 1 cột trong Hiển thị chủ động`;
+    } else if (isTargetOn) {
+      histOptActiveDesc.textContent = `Sao chép ${histActiveCols.length} cột đã chọn (gồm 2 cột Lịch sử) & lọc theo ${targetCount} cột mục tiêu`;
+    } else {
+      histOptActiveDesc.textContent = `Sao chép ${histActiveCols.length} cột đã chọn trong Hiển thị chủ động (gồm 2 cột Lịch sử)`;
+    }
+  }
+}
+
+function closeAllCopyDropdowns() {
+  ['mainCopyDropdown', 'historyCopyDropdown'].forEach(id => {
+    const menu = document.getElementById(id);
+    if (menu) menu.classList.remove('open');
+  });
+  ['btnCopyDataArrow', 'btnHistoryCopyDataArrow'].forEach(id => {
+    const arrow = document.getElementById(id);
+    if (arrow) arrow.setAttribute('aria-expanded', 'false');
+  });
+}
+
+function toggleCopyDropdown(event, scope) {
+  if (event && event.stopPropagation) event.stopPropagation();
+  updateCopySplitButtonsUI();
+
+  const targetId = (scope === 'history') ? 'historyCopyDropdown' : 'mainCopyDropdown';
+  const otherId = (scope === 'history') ? 'mainCopyDropdown' : 'historyCopyDropdown';
+  const arrowId = (scope === 'history') ? 'btnHistoryCopyDataArrow' : 'btnCopyDataArrow';
+
+  const otherMenu = document.getElementById(otherId);
+  if (otherMenu) otherMenu.classList.remove('open');
+
+  const menu = document.getElementById(targetId);
+  const arrow = document.getElementById(arrowId);
+  if (!menu) return;
+
+  const willOpen = !menu.classList.contains('open');
+  menu.classList.toggle('open', willOpen);
+  if (arrow) arrow.setAttribute('aria-expanded', String(willOpen));
+}
+
+function selectCopyModeAndExecute(scope, mode) {
+  const isRes = (typeof currentWorkspace !== 'undefined' && currentWorkspace === 'restaurant');
+  const totalDisplayCols = isRes ? 30 : 28;
+
+  if (mode === 'active' && !isActiveCopyAvailable()) {
+    if (typeof showToast === 'function') {
+      showToast(`Copy chủ động chỉ hoạt động khi có ít nhất 1 cột chưa được hiển thị trong Hiển thị chủ động (hiện đang chọn đủ ${totalDisplayCols}/${totalDisplayCols} cột)!`, 'warning');
+    }
+    return;
+  }
+
+  if (scope === 'history') {
+    historyCopyMode = mode;
+  } else {
+    mainCopyMode = mode;
+  }
+
+  updateCopySplitButtonsUI();
+  closeAllCopyDropdowns();
+
+  if (scope === 'history') {
+    if (typeof copyHistoryTableData === 'function') copyHistoryTableData(mode);
+  } else {
+    copyTableData(mode);
+  }
+}
+
+function executeMainCopyByMode() {
+  closeAllCopyDropdowns();
+  const mode = (typeof mainCopyMode !== 'undefined' && mainCopyMode === 'active' && isActiveCopyAvailable())
+    ? 'active'
+    : 'normal';
+  copyTableData(mode);
+}
+
+function executeHistoryCopyByMode() {
+  closeAllCopyDropdowns();
+  const mode = (typeof historyCopyMode !== 'undefined' && historyCopyMode === 'active' && isActiveCopyAvailable())
+    ? 'active'
+    : 'normal';
+  if (typeof copyHistoryTableData === 'function') {
+    copyHistoryTableData(mode);
+  }
+}
+
+if (typeof document !== 'undefined') {
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest('.copy-split-group')) {
+      closeAllCopyDropdowns();
+    }
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') closeAllCopyDropdowns();
+  });
+}
+
+// ========================================================
+// SAO CHÉP DỮ LIỆU BẢNG CHÍNH VÀO CLIPBOARD (COPY THƯỜNG 26/28 CỘT HOẶC COPY CHỦ ĐỘNG)
+// ========================================================
+function copyTableData(requestedMode = null) {
   if (typeof commitActiveInlineEditor === 'function') commitActiveInlineEditor();
   if (!displayedDataset || displayedDataset.length === 0) {
     showToast('Không có dữ liệu trong bảng để sao chép!', 'warning');
@@ -563,19 +820,47 @@ function copyTableData() {
   }
 
   const isRestaurant = (typeof currentWorkspace !== 'undefined' && currentWorkspace === 'restaurant');
-  const numCols = isRestaurant ? 28 : 26;
+  const mainColCount = isRestaurant ? 28 : 26;
+  const activeSchema = isRestaurant ? SCHEMA_28_RESTAURANT : SCHEMA_26;
+  const totalDisplayCols = isRestaurant ? 30 : 28;
 
-  showToast(`Đang sao chép ${displayedDataset.length} hàng dữ liệu vào Clipboard...`, 'info');
+  let effectiveMode = requestedMode || (typeof mainCopyMode !== 'undefined' ? mainCopyMode : 'normal');
+  if (effectiveMode === 'active' && !isActiveCopyAvailable()) {
+    if (requestedMode === 'active') {
+      showToast(`Copy chủ động chỉ hoạt động khi có cột đang ẩn trong Hiển thị chủ động (hiện đang chọn đủ ${totalDisplayCols}/${totalDisplayCols} cột)!`, 'warning');
+      return;
+    }
+    effectiveMode = 'normal';
+  }
+
+  // Quy chuẩn thứ tự cột bảng chính:
+  // Nhà hàng (28 cột): 0..23 -> 24: Address -> 25: Phường xã -> 26: Tỉnh thành -> 27: Url (KHÔNG gồm 2 cột Lịch sử lọc)
+  // Khách sạn (26 cột): 0..23 -> 24: Address -> 25: Url
+  const colIdsToCopy = (effectiveMode === 'active')
+    ? getMainActiveCopyColIds()
+    : Array.from({ length: mainColCount }, (_, i) => i);
+
+  const numCols = colIdsToCopy.length;
+  const isTargetOn = (typeof isTargetDataFilterEnabled !== 'undefined' && isTargetDataFilterEnabled && typeof activeTargetColIds !== 'undefined' && activeTargetColIds && activeTargetColIds.size > 0);
+  const modeDesc = (effectiveMode === 'active')
+    ? `Copy chủ động: ${numCols} cột${isTargetOn ? ` | theo ${activeTargetColIds.size} cột mục tiêu` : ''}`
+    : `Copy thường: ${numCols} cột`;
+
+  showToast(`Đang sao chép ${displayedDataset.length} hàng dữ liệu (${modeDesc}) vào Clipboard...`, 'info');
 
   const rows = [];
   for (let i = 0; i < displayedDataset.length; i++) {
     const item = displayedDataset[i];
     const cells = item.cells || [];
     const rowValues = [];
-    for (let c = 0; c < numCols; c++) {
+    for (let k = 0; k < colIdsToCopy.length; k++) {
+      const c = colIdsToCopy[k];
       let val = cells[c];
+      const colDef = activeSchema[c];
       if (c === 2) {
         val = formatPhoneNumber(val || '');
+      } else if (colDef && colDef.type === 'date' && typeof normalizeDateString === 'function') {
+        val = normalizeDateString(val || '');
       } else {
         val = (val !== undefined && val !== null) ? String(val) : '';
       }
@@ -589,16 +874,16 @@ function copyTableData() {
 
   if (navigator.clipboard && navigator.clipboard.writeText) {
     navigator.clipboard.writeText(tsvText).then(() => {
-      showToast(`Đã sao chép thành công ${displayedDataset.length} hàng dữ liệu (${numCols} cột) vào Clipboard!`, 'success');
+      showToast(`Đã sao chép thành công ${displayedDataset.length} hàng dữ liệu (${modeDesc}) vào Clipboard!`, 'success');
     }).catch(() => {
-      copyDataUsingTextarea(tsvText, displayedDataset.length, numCols);
+      copyDataUsingTextarea(tsvText, displayedDataset.length, modeDesc);
     });
   } else {
-    copyDataUsingTextarea(tsvText, displayedDataset.length, numCols);
+    copyDataUsingTextarea(tsvText, displayedDataset.length, modeDesc);
   }
 }
 
-function copyDataUsingTextarea(text, count, numCols = 26) {
+function copyDataUsingTextarea(text, count, colDesc = '26 cột') {
   try {
     const textarea = document.createElement('textarea');
     textarea.value = text;
@@ -610,8 +895,9 @@ function copyDataUsingTextarea(text, count, numCols = 26) {
     textarea.select();
     const successful = document.execCommand('copy');
     document.body.removeChild(textarea);
+    const label = (typeof colDesc === 'number') ? `${colDesc} cột` : colDesc;
     if (successful) {
-      showToast(`Đã sao chép thành công ${count} hàng dữ liệu (${numCols} cột) vào Clipboard!`, 'success');
+      showToast(`Đã sao chép thành công ${count} hàng dữ liệu (${label}) vào Clipboard!`, 'success');
     } else {
       showToast('Không thể tự động sao chép! Trình duyệt chặn quyền truy cập Clipboard.', 'error');
     }
