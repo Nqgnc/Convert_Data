@@ -111,14 +111,7 @@ function handleMainTableContextMenu(e) {
           if (colId === 1) targetItem.email = newVal;
           if (colId === 2) targetItem.phone = newVal;
           if (colId === 3) targetItem.category = newVal;
-          if (colId === 24) {
-            targetItem.address = newVal;
-            if (isRes && typeof extractWardAndProvinceFromAddress === 'function') {
-              const ext = extractWardAndProvinceFromAddress(newVal);
-              targetItem.cells[25] = ext.ward;
-              targetItem.cells[26] = ext.province;
-            }
-          }
+          if (colId === 24) targetItem.address = newVal;
         }
 
         // Đồng bộ với originalDatasetSnapshot (nếu có bản sao lưu)
@@ -131,14 +124,7 @@ function handleMainTableContextMenu(e) {
             if (colId === 1) orig.email = newVal;
             if (colId === 2) orig.phone = newVal;
             if (colId === 3) orig.category = newVal;
-            if (colId === 24) {
-              orig.address = newVal;
-              if (isRes && typeof extractWardAndProvinceFromAddress === 'function') {
-                const ext = extractWardAndProvinceFromAddress(newVal);
-                orig.cells[25] = ext.ward;
-                orig.cells[26] = ext.province;
-              }
-            }
+            if (colId === 24) orig.address = newVal;
           }
         }
       });
