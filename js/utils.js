@@ -355,6 +355,283 @@ function isAddressMatchingProvince(addressStr, targetProvinceName) {
   return false;
 }
 
+/**
+ * TRÍCH XUẤT PHƯỜNG/XÃ VÀ TỈNH/THÀNH TỰ ĐỘNG TỪ CỘT ADDRESS
+ * Áp dụng mô hình phân tầng đảo chiều (Top-Down Cascade Engine)
+ * Khai thác trực tiếp từ cơ sở dữ liệu 34 tỉnh thành sau sáp nhập (Nghị quyết 388/NQ-UBTVQH16)
+ * - Tỉnh/Thành: Lọc sạch mã bưu điện, chỉ lấy tên tỉnh thành chuẩn theo 34 tỉnh.
+ * - Phường/Xã: Ghi rõ loại hình ("Phường ...", "Xã ...", "Đặc khu ..."), giải quyết chính xác các xã/phường sau sáp nhập.
+ * - Nếu cột Address rỗng hoặc không xác định được: Để trống ''.
+ */
+let _cachedUnitsIndex = null;
+
+function _initUnitsIndex() {
+  if (_cachedUnitsIndex) return _cachedUnitsIndex;
+
+  const rawProvs = (typeof VIETNAM_PROVINCES_34 !== 'undefined') ? VIETNAM_PROVINCES_34 : ((typeof window !== 'undefined' && window.VIETNAM_PROVINCES_34) ? window.VIETNAM_PROVINCES_34 : []);
+  const rawWards = (typeof VIETNAM_WARDS_34 !== 'undefined') ? VIETNAM_WARDS_34 : ((typeof window !== 'undefined' && window.VIETNAM_WARDS_34) ? window.VIETNAM_WARDS_34 : {});
+  const rawAliases = (typeof PROVINCE_ALIASES_34 !== 'undefined') ? PROVINCE_ALIASES_34 : ((typeof window !== 'undefined' && window.PROVINCE_ALIASES_34) ? window.PROVINCE_ALIASES_34 : []);
+
+  const provByCode = {};
+  rawProvs.forEach(p => {
+    provByCode[p.code] = p;
+  });
+
+  const cleanAliases = rawAliases.map(pa => ({
+    alias: pa.alias,
+    aliasClean: removeVietnameseTones(pa.alias),
+    code: pa.code
+  })).sort((a, b) => b.alias.length - a.alias.length);
+
+  const cleanWardsByProv = {};
+  Object.keys(rawWards).forEach(code => {
+    cleanWardsByProv[code] = rawWards[code].map(w => ({
+      code: w.c,
+      name: w.n,
+      fullName: w.f,
+      nameClean: removeVietnameseTones(w.n),
+      fullNameClean: removeVietnameseTones(w.f),
+      codeName: w.cn,
+      postal: w.p
+    }));
+  });
+
+  _cachedUnitsIndex = {
+    provByCode,
+    cleanAliases,
+    cleanWardsByProv
+  };
+  return _cachedUnitsIndex;
+}
+
+function extractWardAndProvinceFromAddress(addressStr) {
+  if (!addressStr || typeof addressStr !== 'string' || !addressStr.trim()) {
+    return { ward: '', province: '' };
+  }
+
+  const index = _initUnitsIndex();
+  const rawClean = addressStr.normalize ? addressStr.normalize('NFC').trim() : addressStr.trim();
+
+  // Tách các phân đoạn theo dấu phẩy, chấm phẩy, gạch chéo
+  const rawSegments = rawClean
+    .split(/[,;\n]+/)
+    .map(s => s.trim())
+    .filter(Boolean);
+
+  if (rawSegments.length === 0) {
+    return { ward: '', province: '' };
+  }
+
+  // Loại bỏ phân đoạn quốc gia ở cuối (Vietnam, Việt Nam, VN)
+  const segments = [];
+  for (let i = 0; i < rawSegments.length; i++) {
+    const s = rawSegments[i];
+    const sLower = s.toLowerCase();
+    if (i === rawSegments.length - 1 && (sLower === 'vietnam' || sLower === 'việt nam' || sLower === 'vn')) {
+      continue;
+    }
+    segments.push(s);
+  }
+
+  if (segments.length === 0) {
+    return { ward: '', province: '' };
+  }
+
+  // BƯỚC 1: XÁC ĐỊNH TỈNH / THÀNH PHỐ (TOP-DOWN)
+  let matchedProv = null;
+
+  // 1.1: Quét từ phải sang trái các phân đoạn cuối để tìm Tỉnh/Thành
+  for (let i = segments.length - 1; i >= 0; i--) {
+    const seg = segments[i];
+    const segNoZip = seg.replace(/\b\d{4,6}\b/g, '').trim();
+    const segClean = removeVietnameseTones(segNoZip);
+
+    for (const pa of index.cleanAliases) {
+      if (segClean === pa.aliasClean || segClean.endsWith(' ' + pa.aliasClean) || segClean.startsWith(pa.aliasClean + ' ')) {
+        matchedProv = index.provByCode[pa.code];
+        break;
+      }
+    }
+    if (matchedProv) break;
+
+    for (const pa of index.cleanAliases) {
+      if (pa.aliasClean.length >= 4 && segClean.includes(pa.aliasClean)) {
+        matchedProv = index.provByCode[pa.code];
+        break;
+      }
+    }
+    if (matchedProv) break;
+  }
+
+  // 1.2: Nếu chưa tìm thấy tỉnh, quét toàn bộ chuỗi địa chỉ từ cuối lên
+  if (!matchedProv) {
+    const fullClean = removeVietnameseTones(rawClean);
+    for (const pa of index.cleanAliases) {
+      if (pa.aliasClean.length >= 4 && fullClean.includes(pa.aliasClean)) {
+        matchedProv = index.provByCode[pa.code];
+        break;
+      }
+    }
+  }
+
+  const resultProvince = matchedProv ? matchedProv.name : '';
+
+  // BƯỚC 2: XÁC ĐỊNH PHƯỜNG / XÃ TRONG PHẠM VI TỈNH ĐÃ TÌM ĐƯỢC
+  let resultWard = '';
+
+  let targetWards = [];
+  if (matchedProv && index.cleanWardsByProv[matchedProv.code]) {
+    targetWards = index.cleanWardsByProv[matchedProv.code];
+  } else {
+    targetWards = Object.values(index.cleanWardsByProv).flat();
+  }
+
+  // Sắp xếp các phân đoạn ứng viên (loại trừ phân đoạn chứa tỉnh thành đã khớp)
+  const wardCandidateSegments = [];
+  for (let i = 0; i < segments.length; i++) {
+    const seg = segments[i];
+    const segClean = removeVietnameseTones(seg);
+    if (matchedProv) {
+      const provNameClean = removeVietnameseTones(matchedProv.name);
+      const provFullClean = removeVietnameseTones(matchedProv.fullName);
+      if (segClean === provNameClean || segClean === provFullClean) {
+        continue;
+      }
+    }
+    wardCandidateSegments.push({ seg, index: i });
+  }
+
+  let bestWardMatch = null;
+  const wardRegex = /(?:^|[\s,;])(Phường|P\.|P|Xã|X\.|X|Đặc khu|Thị trấn|TT\.)\s+([^,;\n]+)/i;
+
+  // PASS 1: Kiểm tra phân đoạn có tiền tố rõ ràng khớp trực tiếp với DB
+  for (const item of wardCandidateSegments) {
+    const seg = item.seg;
+    const match = seg.match(wardRegex);
+    if (match) {
+      let detectedName = match[2].trim().replace(/\b\d{4,6}\b/g, '').trim();
+      detectedName = detectedName.split(/\b(Quận|Huyện|Thị xã|TX|TP|Thành phố|Tỉnh)\b/i)[0].trim();
+      const detectedClean = removeVietnameseTones(detectedName);
+
+      for (const w of targetWards) {
+        const isNum = /^\d+$/.test(detectedName);
+        if (isNum) {
+          const wDigits = w.name.replace(/[^\d]/g, '');
+          if (wDigits && parseInt(wDigits, 10) === parseInt(detectedName, 10)) {
+            bestWardMatch = { ward: w.fullName, priority: 1, index: item.index };
+            break;
+          }
+        }
+
+        if (w.nameClean === detectedClean || w.fullNameClean === removeVietnameseTones(seg)) {
+          bestWardMatch = { ward: w.fullName, priority: 1, index: item.index };
+          break;
+        }
+
+        if (detectedClean.length >= 3 && (w.nameClean.startsWith(detectedClean) || detectedClean.startsWith(w.nameClean))) {
+          bestWardMatch = { ward: w.fullName, priority: 2, index: item.index };
+          break;
+        }
+      }
+      if (bestWardMatch) break;
+    }
+  }
+
+  // PASS 2: So khớp tên riêng rẽ với w.name trong DB (ví dụ: "Hải Châu", "Ngũ Hành Sơn", "Hòa Cường", "Bà Nà", "Côn Đảo")
+  if (!bestWardMatch) {
+    const candidateMatches = [];
+
+    for (const item of wardCandidateSegments) {
+      let rawSeg = item.seg.replace(/\b\d{4,6}\b/g, '').trim();
+      rawSeg = rawSeg.split(/\b(Quận|Huyện|Thị xã|TX|TP|Thành phố|Tỉnh)\b/i)[0].trim();
+      const segClean = removeVietnameseTones(rawSeg);
+      if (!segClean || segClean.length < 2) continue;
+
+      for (const w of targetWards) {
+        if (/^\d+$/.test(w.nameClean)) continue;
+
+        if (segClean === w.nameClean || segClean === w.fullNameClean) {
+          candidateMatches.push({
+            ward: w.fullName,
+            priority: 3,
+            index: item.index
+          });
+          break;
+        }
+
+        if (w.nameClean.length >= 4 && segClean.includes(w.nameClean)) {
+          candidateMatches.push({
+            ward: w.fullName,
+            priority: 4,
+            index: item.index
+          });
+          break;
+        }
+      }
+    }
+
+    if (candidateMatches.length > 0) {
+      // Ưu tiên khớp chính xác (priority 3 > 4), sau đó ưu tiên index nhỏ hơn (nằm trước, gần tên đường hơn quận/huyện)
+      candidateMatches.sort((a, b) => {
+        if (a.priority !== b.priority) return a.priority - b.priority;
+        return a.index - b.index;
+      });
+      bestWardMatch = candidateMatches[0];
+    }
+  }
+
+  // PASS 3: Fallback nếu trong địa chỉ có ghi rõ tiền tố ("Phường Bến Nghé", "Phường 12")
+  if (!bestWardMatch) {
+    for (const item of wardCandidateSegments) {
+      const match = item.seg.match(wardRegex);
+      if (match) {
+        let prefix = match[1].toLowerCase();
+        let name = match[2].trim().replace(/\b\d{4,6}\b/g, '').trim();
+        name = name.split(/\b(Quận|Huyện|Thị xã|TX|TP|Thành phố|Tỉnh)\b/i)[0].trim().replace(/[,;.\-]+$/, '').trim();
+        if (name) {
+          if (prefix.startsWith('p')) prefix = 'Phường';
+          else if (prefix.startsWith('x')) prefix = 'Xã';
+          else if (prefix.startsWith('đ') || prefix.startsWith('d')) prefix = 'Đặc khu';
+          else if (prefix.startsWith('t')) prefix = 'Thị trấn';
+
+          if (!/^\d+$/.test(name)) {
+            name = name.split(/\s+/).map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+          }
+          bestWardMatch = {
+            ward: prefix + ' ' + name,
+            priority: 5,
+            index: item.index
+          };
+          break;
+        }
+      }
+    }
+  }
+
+  // PASS 4: Mã bưu điện 5 số cấp xã
+  if (!bestWardMatch) {
+    const fiveDigitMatches = rawClean.match(/\b\d{5}\b/g);
+    if (fiveDigitMatches) {
+      for (const zip of fiveDigitMatches) {
+        const found = targetWards.find(w => w.postal === zip);
+        if (found) {
+          bestWardMatch = { ward: found.fullName, priority: 6, index: 0 };
+          break;
+        }
+      }
+    }
+  }
+
+  if (bestWardMatch) {
+    resultWard = bestWardMatch.ward;
+  }
+
+  return {
+    ward: resultWard,
+    province: resultProvince
+  };
+}
+
 
 
 /**

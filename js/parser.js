@@ -194,6 +194,17 @@ function parseJsonTo26Columns(jsonContent, fileName) {
       let wardVal = String(item['Phường xã'] || item['Phường/Xã'] || item['phuong_xa'] || item['ward'] || '').trim();
       let provVal = String(item['Tỉnh thành'] || item['Tỉnh/Thành'] || item['tinh_thanh'] || item['province'] || '').trim();
 
+      if (cells[24]) {
+        const ext = (typeof extractWardAndProvinceFromAddress === 'function')
+          ? extractWardAndProvinceFromAddress(cells[24])
+          : { ward: '', province: '' };
+        if (!wardVal) wardVal = ext.ward;
+        if (!provVal) provVal = ext.province;
+      } else {
+        wardVal = '';
+        provVal = '';
+      }
+
       cells[25] = wardVal;
       cells[26] = provVal;
       cells[27] = String(urlVal || item['link'] || '').trim();
@@ -298,13 +309,23 @@ function parseSheetTo26Columns(workbook, fileName) {
       cells[colId] = val;
     }
 
-    // Với tab Nhà hàng (28 cột): cells[25] (Phường xã) và cells[26] (Tỉnh thành) giữ nguyên từ colMap hoặc để trống, không tự động bóc tách từ Address
+    // Với tab Nhà hàng (28 cột): Tự động trích xuất Phường xã (cells[25]) và Tỉnh thành (cells[26]) từ cột Address (cells[24])
     if (isRestaurant) {
       if (!cells[27] && colMap[25] !== undefined && colMap[25] < row.length && colMap[27] === undefined) {
         cells[27] = String(row[colMap[25]] || '').trim();
       }
-      if (!cells[25]) cells[25] = '';
-      if (!cells[26]) cells[26] = '';
+
+      const rawAddr = cells[24] || '';
+      if (rawAddr) {
+        const ext = (typeof extractWardAndProvinceFromAddress === 'function')
+          ? extractWardAndProvinceFromAddress(rawAddr)
+          : { ward: '', province: '' };
+        if (!cells[25]) cells[25] = ext.ward;
+        if (!cells[26]) cells[26] = ext.province;
+      } else {
+        cells[25] = '';
+        cells[26] = '';
+      }
     }
 
     parsedItems.push({
