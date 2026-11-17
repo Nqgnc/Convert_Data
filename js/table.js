@@ -620,7 +620,7 @@ function renderTable() {
         <input type="checkbox" id="mainTableSelectAll" title="Chọn / Bỏ chọn tất cả các dòng trên trang này" onchange="mainTableBulkManager && mainTableBulkManager.toggleSelectAll(this.checked)">
       </th>
       <th class="col-stt" style="width: 60px; min-width: 60px; text-align: center;">STT</th>
-      <th class="col-hotel-name" style="${isRestaurant ? 'position: relative;' : 'width: 250px; min-width: 250px;'}">
+      <th class="col-hotel-name" style="${!isRestaurant ? 'width: 250px; min-width: 250px;' : ''}">
         <span class="th-badge b-base">Cơ bản</span><br>
         ${col0Name}
         ${col0ResizeHandleHtml}
@@ -777,7 +777,8 @@ function renderTable() {
       const circleBg = (typeof getPassiveCircleBackground === 'function')
         ? getPassiveCircleBackground(row.passiveFilterReasons)
         : '#FF0000';
-      passiveCircleHtml = `<span class="badge-passive-circle" data-row-id="${row.id}" onmouseenter="showPassiveWarningTooltip(event, '${row.id}')" onmouseleave="hidePassiveWarningTooltip()" style="background: ${circleBg};" aria-label="Cảnh báo lọc bị động"></span>`;
+      const reasonsAttr = escapeHtml(JSON.stringify(row.passiveFilterReasons || []));
+      passiveCircleHtml = `<span class="badge-passive-circle" data-row-id="${row.id}" data-reasons="${reasonsAttr}" onmouseenter="showPassiveWarningTooltip(event, '${row.id}')" onmouseleave="hidePassiveWarningTooltip()" style="background: ${circleBg};" aria-label="Cảnh báo lọc bị động" title=""></span>`;
     }
 
     let rowHtml = `
@@ -1343,10 +1344,28 @@ function showPassiveWarningTooltip(e, rowId) {
   if (e && e.stopPropagation) {
     e.stopPropagation();
   }
-  const item = (typeof hotelDataset !== 'undefined' && Array.isArray(hotelDataset))
-    ? hotelDataset.find(r => String(r.id) === String(rowId))
-    : null;
-  if (!item || !item.passiveFilterReasons || item.passiveFilterReasons.length === 0) return;
+  const target = (e && (e.currentTarget || e.target)) ? (e.currentTarget || e.target) : null;
+  if (!target) return;
+
+  let reasons = null;
+  const rawReasons = target.getAttribute('data-reasons');
+  if (rawReasons) {
+    try {
+      reasons = JSON.parse(rawReasons);
+    } catch (err) {}
+  }
+
+  if (!reasons || !Array.isArray(reasons) || reasons.length === 0) {
+    const activeData = (typeof hotelDataset !== 'undefined' && Array.isArray(hotelDataset))
+      ? hotelDataset
+      : ((typeof displayedDataset !== 'undefined' && Array.isArray(displayedDataset)) ? displayedDataset : []);
+    const item = activeData.find(r => String(r.id) === String(rowId));
+    if (item && item.passiveFilterReasons) {
+      reasons = item.passiveFilterReasons;
+    }
+  }
+
+  if (!reasons || !Array.isArray(reasons) || reasons.length === 0) return;
 
   let tooltipEl = document.getElementById('passiveWarningTooltip');
   if (!tooltipEl) {
@@ -1356,7 +1375,6 @@ function showPassiveWarningTooltip(e, rowId) {
     document.body.appendChild(tooltipEl);
   }
 
-  const reasons = item.passiveFilterReasons;
   const listHtml = reasons.map(r => {
     let color = '#FF0000';
     let defaultLabel = 'Nhà cung cấp không phù hợp';
@@ -1390,35 +1408,41 @@ function showPassiveWarningTooltip(e, rowId) {
     </div>
   `;
 
+  // Hiển thị tạm thời để đo kích thước offsetWidth / offsetHeight
   tooltipEl.style.display = 'block';
-  tooltipEl.style.opacity = '0';
+  tooltipEl.style.visibility = 'hidden';
+  tooltipEl.classList.add('is-visible');
 
-  const rect = e.currentTarget.getBoundingClientRect();
+  const rect = target.getBoundingClientRect();
   const tipWidth = tooltipEl.offsetWidth || 260;
   const tipHeight = tooltipEl.offsetHeight || 90;
 
-  let left = rect.left + window.scrollX;
-  let top = rect.bottom + 6 + window.scrollY;
+  // Tính tọa độ VIEWPORT thuần túy (vì position: fixed, KHÔNG cộng window.scrollX / scrollY!)
+  let left = rect.left;
+  let top = rect.bottom + 6;
 
   // Tránh tràn mép phải màn hình
   if (left + tipWidth > window.innerWidth - 10) {
     left = Math.max(10, window.innerWidth - tipWidth - 10);
   }
 
-  // Tránh tràn mép dưới màn hình (hiển thị phía trên hình tròn)
-  if (rect.bottom + tipHeight + 10 > window.innerHeight) {
-    top = Math.max(10, rect.top - tipHeight - 6 + window.scrollY);
+  // Tránh tràn mép dưới màn hình (hiển thị phía trên hình tròn nếu bên dưới không đủ chỗ)
+  if (top + tipHeight > window.innerHeight - 10) {
+    top = Math.max(10, rect.top - tipHeight - 6);
   }
 
   tooltipEl.style.left = `${left}px`;
   tooltipEl.style.top = `${top}px`;
+  tooltipEl.style.visibility = 'visible';
   tooltipEl.style.opacity = '1';
 }
 
 function hidePassiveWarningTooltip() {
   const tooltipEl = document.getElementById('passiveWarningTooltip');
   if (tooltipEl) {
+    tooltipEl.classList.remove('is-visible');
     tooltipEl.style.display = 'none';
+    tooltipEl.style.visibility = 'hidden';
     tooltipEl.style.opacity = '0';
   }
 }
