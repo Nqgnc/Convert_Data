@@ -61,11 +61,6 @@ window.addEventListener('DOMContentLoaded', () => {
     updateHistoryStickyUI();
   }
 
-  // Khôi phục trạng thái Ghim dòng bảo vệ trên bảng
-  if (typeof updateProtectPinUI === 'function') {
-    updateProtectPinUI();
-  }
-
   // Khôi phục hiển thị số lượng cột bảo vệ thụ động
   if (typeof updatePassiveProtectButtonUI === 'function') {
     updatePassiveProtectButtonUI();

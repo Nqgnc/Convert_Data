@@ -525,11 +525,6 @@
             <span>📜</span> Lịch sử lọc (<span id="historyTableCount">0</span>)
           </button>
 
-          <!-- NÚT BẬT / TẮT GHIM BẢO VỆ KHI LỌC BẢNG -->
-          <button type="button" class="filter-select" id="btnToggleProtectPin" onclick="toggleProtectPinMode()" title="Khi BẬT: Các cơ sở có khiên bảo vệ 🛡️ sẽ luôn luôn hiển thị trên bảng, không bao giờ bị lọc ẩn" style="display: inline-flex; align-items: center; gap: 5px; font-weight: 600;">
-            <span>🛡️ Ghim bảo vệ: <strong id="protectPinStatusText" style="color: #10b981;">BẬT</strong></span>
-          </button>
-
           <!-- NÚT LỰA CHỌN KHIÊN CHỦ ĐỘNG -->
           <button type="button" class="filter-select btn-shield-choice" id="btnPassiveProtectConfig" onclick="openPassiveProtectModal()" title="Bấm để lựa chọn các cột được trao Khiên bảo vệ dữ liệu" style="cursor: pointer; display: inline-flex; align-items: center; gap: 6px; font-weight: 600;">
             <span>🛡️</span> Lựa chọn khiên chủ động (<span id="activeShieldColCount" style="color: #0284c7; font-weight: 700;">4</span>)
@@ -541,9 +536,6 @@
             <div class="filter-pill active" data-filter="all" onclick="setFilter('all')">Tất cả (<span id="countAll">0</span>)</div>
             <div class="filter-pill" data-filter="passive-protect" onclick="setFilter('passive-protect')">🛡️ Có khiên bảo vệ (<span id="countPassiveProtected">0</span>)</div>
             <div class="filter-pill" data-filter="duplicate" onclick="setFilter('duplicate')">Trùng (<span id="countDup">0</span>)</div>
-            <div class="filter-pill" data-filter="email-x" onclick="setFilter('email-x')">Gửi Email (<span id="countEmailX">0</span>)</div>
-            <div class="filter-pill" data-filter="zalo-x" onclick="setFilter('zalo-x')">Gửi Zalo (<span id="countZaloX">0</span>)</div>
-            <div class="filter-pill" data-filter="ai-read" onclick="setFilter('ai-read')">Đọc AI (<span id="countAiRead">0</span>)</div>
             <div class="filter-pill" data-filter="selected" id="pillSelected" onclick="setFilter('selected')">DL được chọn (<span id="countSelected">0</span>)</div>
           </div>
 

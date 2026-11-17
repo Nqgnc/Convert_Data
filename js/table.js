@@ -58,7 +58,6 @@ function saveWorkspaceState(wsKey) {
   ws.selectedProvinces = new Set(selectedProvinces);
   ws.currentPage = currentPage;
   ws.isStickyEnabled = isStickyEnabled;
-  ws.isProtectedPinned = isProtectedPinned;
 
   // 3. Smart Filter & Warning
   ws.smartFilterMode = smartFilterMode;
@@ -159,7 +158,6 @@ function restoreWorkspaceState(wsKey) {
   selectedProvinces = new Set(ws.selectedProvinces || []);
   currentPage = ws.currentPage || 1;
   isStickyEnabled = (ws.isStickyEnabled !== undefined) ? ws.isStickyEnabled : true;
-  isProtectedPinned = !!ws.isProtectedPinned;
 
   // 3. Phục hồi Smart Filter & Warning
   smartFilterMode = ws.smartFilterMode || 'exclude';
@@ -518,13 +516,23 @@ function updateGeneralStats() {
   const countPassiveElem = document.getElementById('countPassiveProtected');
   if (countPassiveElem) countPassiveElem.textContent = passiveProtectedCount.toLocaleString();
 
-  document.getElementById('countAll').textContent = total;
-  document.getElementById('countDup').textContent = dupCheckPerformed ? dupStats.total : 0;
-  document.getElementById('countEmailX').textContent = emailSendCount;
-  document.getElementById('countZaloX').textContent = zaloSendCount;
+  const countAllElem = document.getElementById('countAll');
+  if (countAllElem) countAllElem.textContent = total;
 
-  const aiReadCount = hotelDataset.filter(i => (i.cells[13] || i.cells[21])).length;
-  document.getElementById('countAiRead').textContent = aiReadCount;
+  const countDupElem = document.getElementById('countDup');
+  if (countDupElem) countDupElem.textContent = dupCheckPerformed ? dupStats.total : 0;
+
+  const countEmailElem = document.getElementById('countEmailX');
+  if (countEmailElem) countEmailElem.textContent = emailSendCount;
+
+  const countZaloElem = document.getElementById('countZaloX');
+  if (countZaloElem) countZaloElem.textContent = zaloSendCount;
+
+  const countAiReadElem = document.getElementById('countAiRead');
+  if (countAiReadElem) {
+    const aiReadCount = hotelDataset.filter(i => (i.cells[13] || i.cells[21])).length;
+    countAiReadElem.textContent = aiReadCount;
+  }
 
   const countSelectedElem = document.getElementById('countSelected');
   if (countSelectedElem) {

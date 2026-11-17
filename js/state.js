@@ -44,15 +44,6 @@ let dbInstance = null;
 // MULTI FILE MERGE STATE
 let mergeFilesArray = [];
 
-// PROTECTED RECORDS PINNING STATE (Mặc định TẮT để bộ lọc tỉnh/nhân viên hoạt động chuẩn xác)
-let isProtectedPinned = false;
-try {
-  const savedPin = localStorage.getItem('protect_pin_mode');
-  if (savedPin !== null) {
-    isProtectedPinned = savedPin === 'true';
-  }
-} catch (e) {}
-
 // FORMAT FILTER STATE (BỘ LỌC FORMAT - KIỂM TRA TÊN CHUẨN)
 const DEFAULT_FORMAT_KEYWORDS = [
   'hotel', 'khách sạn', 'khach san', 'resort', 'homestay', 'villa', 
@@ -157,7 +148,6 @@ function createDefaultWorkspaceState(type = 'hotel') {
     selectedProvinces: new Set(),
     currentPage: 1,
     isStickyEnabled: true,
-    isProtectedPinned: false,
 
     // Smart Filter & Warnings
     smartFilterMode: 'exclude',
