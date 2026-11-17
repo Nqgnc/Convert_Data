@@ -127,6 +127,18 @@ try {
 // ========================================================
 const DEFAULT_ACTIVE_DISPLAY_COL_IDS_RESTAURANT = Array.from({ length: 28 }, (_, i) => i);
 
+// ĐỘ RỘNG CỘT TÊN NHÀ HÀNG (CỘT 0) - CHỈ ÁP DỤNG TAB NHÀ HÀNG
+let restaurantCol0Width = 320;
+try {
+  const savedResCol0Width = localStorage.getItem('res_col0_width');
+  if (savedResCol0Width) {
+    const parsed = parseInt(savedResCol0Width, 10);
+    if (!isNaN(parsed) && parsed >= 180 && parsed <= 1200) {
+      restaurantCol0Width = parsed;
+    }
+  }
+} catch (e) {}
+
 function createDefaultWorkspaceState(type = 'hotel') {
   const isRes = (type === 'restaurant');
   const defaultDisplayCols = isRes ? DEFAULT_ACTIVE_DISPLAY_COL_IDS_RESTAURANT : DEFAULT_ACTIVE_DISPLAY_COL_IDS;
@@ -138,6 +150,10 @@ function createDefaultWorkspaceState(type = 'hotel') {
     currentFileName: '',
     originalDatasetSnapshot: null,
     originalDbSnapshot: null,
+
+    // Passive Filter & Column Resize (Tab Nhà hàng)
+    restaurantCol0Width: isRes ? restaurantCol0Width : 250,
+    isPassiveFilterRun: false,
 
     // Filters
     currentFilter: 'all',

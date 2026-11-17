@@ -108,6 +108,10 @@ function saveWorkspaceState(wsKey) {
   ws.activeDisplayColIds = new Set(activeDisplayColIds);
   ws.isTargetDataFilterEnabled = isTargetDataFilterEnabled;
   ws.activeTargetColIds = new Set(activeTargetColIds);
+  if (wsKey === 'restaurant') {
+    ws.restaurantCol0Width = restaurantCol0Width;
+  }
+  ws.isPassiveFilterRun = !!ws.isPassiveFilterRun;
 
   // 7. Bulk Selection & Scroll positions
   if (mainTableBulkManager) {
@@ -210,6 +214,9 @@ function restoreWorkspaceState(wsKey) {
   activeDisplayColIds = new Set(ws.activeDisplayColIds || defaultColIds);
   isTargetDataFilterEnabled = !!ws.isTargetDataFilterEnabled;
   activeTargetColIds = new Set(ws.activeTargetColIds || []);
+  if (wsKey === 'restaurant' && ws.restaurantCol0Width) {
+    restaurantCol0Width = ws.restaurantCol0Width;
+  }
 
   // 7. Phục hồi Bulk Selection & Sub-tab scroll states
   if (mainTableBulkManager) {
@@ -325,6 +332,25 @@ function updateWorkspaceThemeUI(wsKey) {
   // Cập nhật giao diện nút Hiển thị chủ động (28 cột ở Nhà hàng, 26 cột ở Khách sạn)
   if (typeof updateActiveDisplayButtonUI === 'function') {
     updateActiveDisplayButtonUI();
+  }
+
+  // Nút Lọc bị động và Tab Lọc bị động (Chỉ hiển thị riêng ở Tab Nhà hàng)
+  const btnPassiveFilter = document.getElementById('btnPassiveFilter');
+  if (btnPassiveFilter) {
+    btnPassiveFilter.style.display = isRestaurant ? 'inline-flex' : 'none';
+  }
+  const pillPassiveFilter = document.getElementById('pillPassiveFilter');
+  if (pillPassiveFilter) {
+    pillPassiveFilter.style.display = isRestaurant ? 'inline-flex' : 'none';
+  }
+
+  if (isRestaurant) {
+    document.documentElement.style.setProperty('--restaurant-name-width', `${restaurantCol0Width}px`);
+  } else {
+    // Nếu chuyển từ Nhà hàng sang Khách sạn mà đang ở tab passive-filter, reset về 'all'
+    if (currentFilter === 'passive-filter') {
+      currentFilter = 'all';
+    }
   }
 }
 
@@ -542,6 +568,12 @@ function updateGeneralStats() {
     countSelectedElem.textContent = selCount.toLocaleString();
   }
 
+  const countPassiveFilterElem = document.getElementById('countPassiveFilter');
+  if (countPassiveFilterElem) {
+    const passiveFilterCount = hotelDataset.filter(i => i.isPassiveFiltered).length;
+    countPassiveFilterElem.textContent = passiveFilterCount.toLocaleString();
+  }
+
   document.getElementById('statsGrid').style.display = total > 0 ? 'grid' : 'none';
   document.getElementById('filterBar').style.display = total > 0 ? 'flex' : 'none';
 }
@@ -576,7 +608,11 @@ function renderTable() {
   paginationBar.style.display = 'flex';
 
   const activeSchema = (typeof getActiveSchema === 'function') ? getActiveSchema() : SCHEMA_26;
+  const isRestaurant = (typeof currentWorkspace !== 'undefined' && currentWorkspace === 'restaurant');
   const col0Name = activeSchema[0].name;
+  const col0ResizeHandleHtml = isRestaurant
+    ? `<div class="col-resize-handle" onmousedown="initRestaurantColResize(event)" ondblclick="resetRestaurantColWidth(event)" title="Kéo để điều chỉnh độ rộng cột Tên nhà hàng (Nhấp đúp để đặt lại 320px)"></div>`
+    : '';
 
   let headerHtml = `
     <tr>
@@ -584,9 +620,10 @@ function renderTable() {
         <input type="checkbox" id="mainTableSelectAll" title="Chọn / Bỏ chọn tất cả các dòng trên trang này" onchange="mainTableBulkManager && mainTableBulkManager.toggleSelectAll(this.checked)">
       </th>
       <th class="col-stt" style="width: 60px; min-width: 60px; text-align: center;">STT</th>
-      <th class="col-hotel-name" style="width: 250px; min-width: 250px;">
+      <th class="col-hotel-name" style="${isRestaurant ? 'position: relative;' : 'width: 250px; min-width: 250px;'}">
         <span class="th-badge b-base">Cơ bản</span><br>
         ${col0Name}
+        ${col0ResizeHandleHtml}
       </th>
   `;
 
@@ -734,6 +771,14 @@ function renderTable() {
       dashGroupTag = `<span class="badge-dash-group" title="Cơ sở thuộc nhóm trùng tên #${row._dashGroupNum}">[Nhóm ${row._dashGroupNum}]</span>`;
     }
 
+    // Cảnh báo Lọc bị động (Chỉ dành riêng cho tab Nhà hàng, kích thước cố định 168px bên trái tên)
+    let passiveBadgesHtml = '';
+    if (isRestaurant && row.passiveFilterReasons && row.passiveFilterReasons.length > 0) {
+      passiveBadgesHtml = row.passiveFilterReasons.map(r => {
+        return `<span class="badge-passive-reason badge-reason-${r.type}" title="${escapeHtml(r.title || r.label)}">${escapeHtml(r.label)}</span>`;
+      }).join('');
+    }
+
     let rowHtml = `
       <tr class="${trClasses.join(' ')}" data-row-id="${row.id}" data-index="${idx}">
         <td class="col-checkbox" style="text-align: center;">
@@ -750,7 +795,8 @@ function renderTable() {
 
         <td class="col-hotel-name editable-cell" data-col-id="0">
           <div class="hotel-name-cell" title="${escapeHtml(hotelName)}">
-            <span class="hotel-icon-span">${(typeof currentWorkspace !== 'undefined' && currentWorkspace === 'restaurant') ? '🍽️' : '🏨'}</span>
+            ${passiveBadgesHtml}
+            <span class="hotel-icon-span">${isRestaurant ? '🍽️' : '🏨'}</span>
             ${dashGroupTag}
             <span class="hotel-name-text" style="overflow: hidden; text-overflow: ellipsis;">${escapeHtml(hotelName)}</span>
             ${nameDupTag}
@@ -759,7 +805,6 @@ function renderTable() {
         </td>
     `;
 
-    const isRestaurant = (typeof currentWorkspace !== 'undefined' && currentWorkspace === 'restaurant');
     const urlColId = isRestaurant ? 27 : 25;
 
     for (let colId = 1; colId < activeSchema.length; colId++) {
@@ -1209,6 +1254,84 @@ function clearCurrentData() {
     applyFilters();
     updateDupUIStats();
     showToast('Đã xóa dữ liệu trên bảng.', 'info');
+  }
+}
+
+// ========================================================
+// KÉO GIÃN ĐỘ RỘNG CỘT TÊN NHÀ HÀNG (CHỈ ÁP DỤNG TAB NHÀ HÀNG)
+// ========================================================
+function initRestaurantColResize(e) {
+  if (e) {
+    e.preventDefault();
+    e.stopPropagation();
+  }
+  const th = document.querySelector('th.col-hotel-name');
+  if (!th) return;
+
+  const startX = e.pageX;
+  const startWidth = th.offsetWidth || restaurantCol0Width || 320;
+  const resizer = e.target;
+  if (resizer) resizer.classList.add('resizing');
+  document.body.classList.add('is-resizing-column');
+
+  let tooltip = document.createElement('div');
+  tooltip.className = 'col-resize-tooltip';
+  tooltip.textContent = `Độ rộng: ${startWidth}px`;
+  tooltip.style.left = `${e.pageX + 12}px`;
+  tooltip.style.top = `${e.pageY + 12}px`;
+  document.body.appendChild(tooltip);
+
+  function onMouseMove(ev) {
+    const delta = ev.pageX - startX;
+    let newWidth = Math.round(startWidth + delta);
+    if (newWidth < 180) newWidth = 180;
+    if (newWidth > 1200) newWidth = 1200;
+
+    restaurantCol0Width = newWidth;
+    document.documentElement.style.setProperty('--restaurant-name-width', `${newWidth}px`);
+    if (tooltip) {
+      tooltip.textContent = `Độ rộng: ${newWidth}px`;
+      tooltip.style.left = `${ev.pageX + 12}px`;
+      tooltip.style.top = `${ev.pageY + 12}px`;
+    }
+  }
+
+  function onMouseUp() {
+    if (resizer) resizer.classList.remove('resizing');
+    document.body.classList.remove('is-resizing-column');
+    window.removeEventListener('mousemove', onMouseMove);
+    window.removeEventListener('mouseup', onMouseUp);
+    if (tooltip) {
+      tooltip.remove();
+      tooltip = null;
+    }
+    try {
+      localStorage.setItem('res_col0_width', String(restaurantCol0Width));
+    } catch (err) {}
+    if (typeof workspaces !== 'undefined' && workspaces.restaurant) {
+      workspaces.restaurant.restaurantCol0Width = restaurantCol0Width;
+    }
+  }
+
+  window.addEventListener('mousemove', onMouseMove);
+  window.addEventListener('mouseup', onMouseUp);
+}
+
+function resetRestaurantColWidth(e) {
+  if (e) {
+    e.preventDefault();
+    e.stopPropagation();
+  }
+  restaurantCol0Width = 320;
+  document.documentElement.style.setProperty('--restaurant-name-width', '320px');
+  try {
+    localStorage.setItem('res_col0_width', '320');
+  } catch (err) {}
+  if (typeof workspaces !== 'undefined' && workspaces.restaurant) {
+    workspaces.restaurant.restaurantCol0Width = 320;
+  }
+  if (typeof showToast === 'function') {
+    showToast('Đã đặt lại độ rộng cột Tên nhà hàng về mặc định (320px)', 'info');
   }
 }
 

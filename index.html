@@ -536,6 +536,7 @@
             <div class="filter-pill active" data-filter="all" onclick="setFilter('all')">Tất cả (<span id="countAll">0</span>)</div>
             <div class="filter-pill" data-filter="passive-protect" onclick="setFilter('passive-protect')">🛡️ Có khiên bảo vệ (<span id="countPassiveProtected">0</span>)</div>
             <div class="filter-pill" data-filter="duplicate" onclick="setFilter('duplicate')">Trùng (<span id="countDup">0</span>)</div>
+            <div class="filter-pill" data-filter="passive-filter" id="pillPassiveFilter" style="display: none;" onclick="setFilter('passive-filter')">Lọc bị động (<span id="countPassiveFilter">0</span>)</div>
             <div class="filter-pill" data-filter="selected" id="pillSelected" onclick="setFilter('selected')">DL được chọn (<span id="countSelected">0</span>)</div>
           </div>
 
@@ -549,6 +550,9 @@
             </button>
             <button type="button" class="btn btn-outline-green" id="btnCopyData" onclick="copyTableData()" title="Sao chép toàn bộ dữ liệu 26 cột đang hiển thị trong bảng chính vào Clipboard (dán trực tiếp vào Excel)" style="padding: 6px 14px; font-size: 0.82rem; font-weight: 600; display: inline-flex; align-items: center; gap: 6px;">
               <span>📋</span> Copy Dữ Liệu
+            </button>
+            <button type="button" class="btn btn-passive-filter" id="btnPassiveFilter" onclick="executePassiveFilter()" style="display: none;" title="Lọc dữ liệu theo bộ từ khóa bị động (Tên nhà hàng, Loại hình, Địa điểm)">
+              <span>⚡</span> Lọc bị động
             </button>
             <button type="button" class="btn btn-subtle" id="btnResetSort" onclick="resetSortOrder()" style="display: none; padding: 6px 12px; font-size: 0.8rem;" title="Khôi phục thứ tự dữ liệu ban đầu">
               🔄 Thứ tự gốc
@@ -1429,6 +1433,7 @@
 
   <!-- SCRIPTS & APPLICATION MODULES -->
   <script src="js/data-units.js?v=20261117_units34"></script>
+  <script src="js/data-passive-keywords.js?v=20261117_passive"></script>
   <script src="js/constants.js?v=20261116_restaurant_28col"></script>
   <script src="js/state.js?v=20261116_restaurant_28col"></script>
   <script src="js/utils.js?v=20261116_restaurant_28col"></script>

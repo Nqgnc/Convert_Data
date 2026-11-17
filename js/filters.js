@@ -1987,6 +1987,7 @@ const mainTableTabStates = {
   all: createDefaultMainTabState(),
   'passive-protect': createDefaultMainTabState(),
   duplicate: createDefaultMainTabState(),
+  'passive-filter': createDefaultMainTabState(),
   selected: createDefaultMainTabState()
 };
 
@@ -2350,6 +2351,162 @@ function resetSortOrder() {
 }
 
 // ========================================================
+// LỌC BỊ ĐỘNG DÀNH RIÊNG CHO TAB NHÀ HÀNG (PASSIVE FILTER)
+// ========================================================
+async function getPassiveFilterKeywordsConfig() {
+  if (typeof window !== 'undefined' && window.PASSIVE_FILTER_KEYWORDS) {
+    try {
+      const resp = await fetch('json/passive_filter_keywords.json?t=' + Date.now());
+      if (resp.ok) {
+        const data = await resp.json();
+        if (data && (data.restaurant_name || data.category || data.address)) {
+          window.PASSIVE_FILTER_KEYWORDS = data;
+          return data;
+        }
+      }
+    } catch (e) {}
+    return window.PASSIVE_FILTER_KEYWORDS;
+  }
+  if (typeof PASSIVE_FILTER_KEYWORDS !== 'undefined') {
+    return PASSIVE_FILTER_KEYWORDS;
+  }
+  try {
+    const resp = await fetch('json/passive_filter_keywords.json?t=' + Date.now());
+    if (resp.ok) {
+      const data = await resp.json();
+      if (typeof window !== 'undefined') window.PASSIVE_FILTER_KEYWORDS = data;
+      return data;
+    }
+  } catch (e) {}
+  return null;
+}
+
+async function executePassiveFilter() {
+  if (!hotelDataset || hotelDataset.length === 0) {
+    if (typeof showToast === 'function') {
+      showToast('Chưa có dữ liệu trong bảng để lọc bị động!', 'warning');
+    }
+    return;
+  }
+
+  const kwConfig = await getPassiveFilterKeywordsConfig();
+  if (!kwConfig) {
+    if (typeof showToast === 'function') {
+      showToast('Không thể nạp file cấu hình từ khóa lọc bị động!', 'error');
+    }
+    return;
+  }
+
+  const nameKeywords = (kwConfig.restaurant_name && Array.isArray(kwConfig.restaurant_name.keywords))
+    ? kwConfig.restaurant_name.keywords
+    : [];
+  const catKeywords = (kwConfig.category && Array.isArray(kwConfig.category.keywords))
+    ? kwConfig.category.keywords
+    : [];
+  const addrKeywords = (kwConfig.address && Array.isArray(kwConfig.address.keywords))
+    ? kwConfig.address.keywords
+    : [];
+
+  const nameWarnLabel = kwConfig.restaurant_name?.warning_label || 'nhà cung cấp không phù hợp';
+  const catWarnLabel = kwConfig.category?.warning_label || 'Loại hình không phù hợp';
+  const addrWarnLabel = kwConfig.address?.warning_label || 'Địa điểm không phù hợp';
+
+  let totalFiltered = 0;
+  let supplierMatchCount = 0;
+  let catMatchCount = 0;
+  let addrMatchCount = 0;
+
+  hotelDataset.forEach(item => {
+    item.passiveFilterReasons = [];
+    item.isPassiveFiltered = false;
+
+    const resName = String(item.cells[0] || '').trim();
+    const catName = String(item.cells[3] || '').trim();
+    const addrName = String(item.cells[24] || '').trim();
+
+    // 1. Kiểm tra Cột 0: Tên nhà hàng
+    let matchedNameKw = null;
+    if (resName && nameKeywords.length > 0) {
+      for (const kw of nameKeywords) {
+        if (matchExactVietnamese(resName, kw)) {
+          matchedNameKw = kw;
+          break;
+        }
+      }
+    }
+    if (matchedNameKw) {
+      supplierMatchCount++;
+      item.passiveFilterReasons.push({
+        type: 'supplier',
+        label: nameWarnLabel,
+        title: `Tên nhà hàng khớp từ khóa: "${matchedNameKw}"`,
+        keyword: matchedNameKw
+      });
+    }
+
+    // 2. Kiểm tra Cột 3: CategoryName
+    let matchedCatKw = null;
+    if (catName && catKeywords.length > 0) {
+      for (const kw of catKeywords) {
+        if (matchExactVietnamese(catName, kw)) {
+          matchedCatKw = kw;
+          break;
+        }
+      }
+    }
+    if (matchedCatKw) {
+      catMatchCount++;
+      item.passiveFilterReasons.push({
+        type: 'category',
+        label: catWarnLabel,
+        title: `Loại hình khớp từ khóa: "${matchedCatKw}"`,
+        keyword: matchedCatKw
+      });
+    }
+
+    // 3. Kiểm tra Cột 24: Address
+    let matchedAddrKw = null;
+    if (addrName && addrKeywords.length > 0) {
+      for (const kw of addrKeywords) {
+        if (matchExactVietnamese(addrName, kw)) {
+          matchedAddrKw = kw;
+          break;
+        }
+      }
+    }
+    if (matchedAddrKw) {
+      addrMatchCount++;
+      item.passiveFilterReasons.push({
+        type: 'address',
+        label: addrWarnLabel,
+        title: `Địa chỉ khớp từ khóa: "${matchedAddrKw}"`,
+        keyword: matchedAddrKw
+      });
+    }
+
+    if (item.passiveFilterReasons.length > 0) {
+      item.isPassiveFiltered = true;
+      totalFiltered++;
+    }
+  });
+
+  if (typeof workspaces !== 'undefined' && workspaces.restaurant) {
+    workspaces.restaurant.isPassiveFilterRun = true;
+  }
+
+  // Cập nhật số đếm trên pill Lọc bị động
+  const countEl = document.getElementById('countPassiveFilter');
+  if (countEl) countEl.textContent = totalFiltered.toLocaleString();
+
+  // Chuyển sang tab Lọc bị động để hiển thị toàn bộ dữ liệu cảnh báo
+  setFilter('passive-filter');
+
+  if (typeof showToast === 'function') {
+    showToast(`⚡ Đã lọc bị động: ${totalFiltered} cơ sở bị cảnh báo (${supplierMatchCount} nhà cung cấp, ${catMatchCount} loại hình, ${addrMatchCount} địa điểm)!`, 'success');
+  }
+}
+
+// ========================================================
 // ÁP DỤNG TẤT CẢ BỘ LỌC (SMART KEYWORDS + TỈNH THÀNH + PILLS)
 // ========================================================
 function applyFilters() {
@@ -2399,6 +2556,7 @@ function applyFilters() {
     // 2. BỘ LỌC THEO TAB TRẠNG THÁI (PILLS)
     if (currentFilter === 'passive-protect' && !item.isPassiveProtected) return false;
     if (currentFilter === 'duplicate' && !item.isDup && !item.isDupFirst) return false;
+    if (currentFilter === 'passive-filter' && !item.isPassiveFiltered) return false;
     if (currentFilter === 'selected') {
       const isSelected = (typeof mainTableBulkManager !== 'undefined' && mainTableBulkManager)
         ? mainTableBulkManager.isSelected(item.id)
