@@ -2558,6 +2558,22 @@ tbody tr.row-dup-group-start td {
   box-shadow: 0 -4px 14px rgba(0, 0, 0, 0.4);
 }
 
+/* PHÂN TRANG TRONG POPUP LỊCH SỬ LỌC */
+.history-pagination-bar {
+  flex-shrink: 0;
+  position: static;
+  border-radius: 0;
+  border-top: 1.5px solid var(--border-color);
+  padding: 8px 18px;
+  box-shadow: 0 -2px 8px rgba(0, 0, 0, 0.04);
+  z-index: 25;
+}
+
+[data-theme="dark"] .history-pagination-bar {
+  border-top-color: #1e293b;
+  box-shadow: 0 -2px 10px rgba(0, 0, 0, 0.35);
+}
+
 .pagination-left {
   display: flex;
   align-items: center;

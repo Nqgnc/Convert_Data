@@ -1,14 +1,31 @@
 
 // ========================================================
-// HIỆU NĂNG CAO: TÁCH BIỆT 2 BẢNG VÀ VIRTUAL SCROLLING
+// HIỆU NĂNG CAO: PHÂN TRANG CHUẨN + TÁCH BIỆT 2 BẢNG & VIRTUAL SCROLLING DỰ PHÒNG
 // ========================================================
 let isHistoryModalOpen = false;
 let hasPendingMainTableUpdate = false;
 let historySearchDebounceTimer = null;
 
+// CẤU HÌNH PHÂN TRANG CHO POPUP LỊCH SỬ LỌC (GIỐNG BẢNG CHÍNH BÊN NGOÀI)
+let historyCurrentPage = 1;
+let historyPageSize = 50;
+let currentHistoryPageItems = [];
+let currentHistoryPageStartIndex = 0;
+
+try {
+  const savedHistPageSize = localStorage.getItem('preferred_history_page_size');
+  if (savedHistPageSize === 'all') {
+    historyPageSize = 999999;
+  } else if (savedHistPageSize) {
+    const parsedSize = parseInt(savedHistPageSize, 10);
+    if (!isNaN(parsedSize) && parsedSize > 0) historyPageSize = parsedSize;
+  }
+} catch (e) {}
+
 function debounceHistorySearch() {
   if (historySearchDebounceTimer) clearTimeout(historySearchDebounceTimer);
   historySearchDebounceTimer = setTimeout(() => {
+    historyCurrentPage = 1;
     const container = document.getElementById('historyTableContainer');
     if (container) container.scrollTop = 0;
     renderFilterHistoryTable();
@@ -17,7 +34,7 @@ function debounceHistorySearch() {
 
 const VIRTUAL_ROW_HEIGHT = 44;
 const VIRTUAL_BUFFER = 20;
-const VIRTUAL_THRESHOLD = 50;
+const VIRTUAL_THRESHOLD = 200;
 
 let historyVirtualState = {
   scrollTop: 0,
@@ -54,6 +71,7 @@ function createDefaultHistoryTabState() {
     selectedHistoryProvinces: null,
     searchQuery: '',
     searchColumn: 'all',
+    currentPage: 1,
     scrollTop: 0,
     scrollLeft: 0,
     historyDashDupsChecked: false,
@@ -93,6 +111,7 @@ function saveCurrentTabState() {
   const searchInput = document.getElementById('historySearchInput');
   state.searchQuery = searchInput ? searchInput.value : '';
   state.searchColumn = currentHistorySearchColumn || 'all';
+  state.currentPage = historyCurrentPage || 1;
 
   const container = document.getElementById('historyTableContainer');
   if (container) {
@@ -160,8 +179,9 @@ function restoreTabState(targetTab) {
     historyBulkManager.selectedIds = new Set(state.selectedIds);
   }
 
-  // 4.1. Phục hồi trạng thái chỉ xem DL được chọn
+  // 4.1. Phục hồi trạng thái chỉ xem DL được chọn & số trang
   isHistoryShowSelectedOnly = !!state.showSelectedOnly;
+  historyCurrentPage = state.currentPage || 1;
   if (typeof updateHistoryShowSelectedOnlyUI === 'function') {
     updateHistoryShowSelectedOnlyUI();
   }
@@ -239,7 +259,7 @@ function initHistoryBulkManager() {
     buttonIds: ['btnHistoryBulkDelete', 'btnHistoryBulkDeleteToolbar'],
     restoreButtonIds: ['btnHistoryBulkRestore', 'btnHistoryBulkRestoreToolbar'],
     restoreBtnLabelTemplate: (count) => `↩️ Khôi phục đã chọn (${count})`,
-    getVisibleIds: () => (currentHistoryFilteredItems || []).map(entry => entry.id),
+    getVisibleIds: () => (currentHistoryPageItems || []).map(entry => entry.id),
     getAllItemIds: () => {
       const histIds = filterHistoryList.map(h => h.id);
       const tableIds = (typeof getTableFilteredOutItems === 'function') ? getTableFilteredOutItems().map(t => t.id) : [];
@@ -503,6 +523,10 @@ function toggleHistoryShowSelectedOnly() {
   const currentTab = currentHistorySource || 'all';
   const state = getHistoryTabState(currentTab);
   state.showSelectedOnly = isHistoryShowSelectedOnly;
+  historyCurrentPage = 1;
+  state.currentPage = 1;
+  const container = document.getElementById('historyTableContainer');
+  if (container) container.scrollTop = 0;
   updateHistoryShowSelectedOnlyUI();
   renderFilterHistoryTable();
 }
@@ -561,6 +585,9 @@ function selectHistorySearchCol(colKey, colLabel) {
   }
 
   closeHistorySearchColDropdown();
+  historyCurrentPage = 1;
+  const container = document.getElementById('historyTableContainer');
+  if (container) container.scrollTop = 0;
   renderFilterHistoryTable();
 }
 
@@ -649,6 +676,7 @@ function toggleProvinceFilter(prov, isChecked, event) {
     selectedHistoryReasons.add('Khác tỉnh thành');
   }
 
+  historyCurrentPage = 1;
   renderFilterHistoryTable();
 }
 
@@ -663,6 +691,7 @@ function selectAllHistoryProvinces(e) {
     selectedHistoryReasons = new Set(Object.keys(lastComputedReasonCounts));
   }
   selectedHistoryReasons.add('Khác tỉnh thành');
+  historyCurrentPage = 1;
   renderFilterHistoryTable();
 }
 
@@ -676,6 +705,7 @@ function deselectAllHistoryProvinces(e) {
     selectedHistoryReasons = new Set(Object.keys(lastComputedReasonCounts));
   }
   selectedHistoryReasons.delete('Khác tỉnh thành');
+  historyCurrentPage = 1;
   renderFilterHistoryTable();
 }
 
@@ -893,6 +923,7 @@ function toggleReasonFilter(key, isChecked, e) {
       selectedHistoryProvinces = new Set();
     }
   }
+  historyCurrentPage = 1;
   renderFilterHistoryTable();
 }
 
@@ -903,6 +934,7 @@ function selectAllHistoryReasons(e) {
   }
   selectedHistoryReasons = new Set(Object.keys(lastComputedReasonCounts));
   selectedHistoryProvinces = null;
+  historyCurrentPage = 1;
   renderFilterHistoryTable();
 }
 
@@ -913,6 +945,7 @@ function deselectAllHistoryReasons(e) {
   }
   selectedHistoryReasons = new Set();
   selectedHistoryProvinces = new Set();
+  historyCurrentPage = 1;
   renderFilterHistoryTable();
 }
 
@@ -1495,15 +1528,20 @@ function renderFilterHistoryTable() {
     });
   }
 
-  // LƯU LẠI DANH SÁCH DÒNG ĐANG HIỂN THỊ THỰC TẾ
+  // LƯU LẠI DANH SÁCH DÒNG ĐANG HIỂN THỊ THỰC TẾ (TOÀN BỘ SAU LỌC - DÙNG CHO COPY / KHÔI PHỤC TẤT CẢ)
   currentHistoryFilteredItems = activeItems;
 
   const showingCountElem = document.getElementById('historyShowingCount');
   if (showingCountElem) showingCountElem.textContent = activeItems.length.toLocaleString();
 
+  const historyPaginationBar = document.getElementById('historyPaginationBar');
+
   // Hiển thị trạng thái rỗng nếu không có dữ liệu
   if (activeItems.length === 0) {
+    currentHistoryPageItems = [];
+    currentHistoryPageStartIndex = 0;
     tbody.innerHTML = '';
+    if (historyPaginationBar) historyPaginationBar.style.display = 'none';
     if (emptyState) {
       emptyState.style.display = 'flex';
       const emptyTitle = emptyState.querySelector('div:nth-child(2)');
@@ -1517,11 +1555,63 @@ function renderFilterHistoryTable() {
       }
     }
     if (table) table.style.display = 'none';
+    if (!historyBulkManager) initHistoryBulkManager();
+    if (historyBulkManager) historyBulkManager.syncUI();
     return;
   }
 
   if (emptyState) emptyState.style.display = 'none';
   if (table) table.style.display = 'table';
+  if (historyPaginationBar) historyPaginationBar.style.display = 'flex';
+
+  // TÍNH TOÁN PHÂN TRANG GIỐNG HỆT BẢNG CHÍNH BÊN NGOÀI
+  const totalRows = activeItems.length;
+  const currentLimit = (historyPageSize === 'all' || historyPageSize >= 999999) ? (totalRows || 1) : historyPageSize;
+  const totalPages = Math.max(1, Math.ceil(totalRows / currentLimit));
+  if (historyCurrentPage > totalPages) historyCurrentPage = totalPages;
+  if (historyCurrentPage < 1) historyCurrentPage = 1;
+
+  const pageStartIndex = (historyCurrentPage - 1) * currentLimit;
+  const pageEndIndex = Math.min(pageStartIndex + currentLimit, totalRows);
+  currentHistoryPageStartIndex = pageStartIndex;
+  currentHistoryPageItems = activeItems.slice(pageStartIndex, pageEndIndex);
+
+  const curTabState = getHistoryTabState(currentHistorySource);
+  if (curTabState) curTabState.currentPage = historyCurrentPage;
+
+  // Cập nhật giao diện thanh phân trang popup
+  const histPageStartEl = document.getElementById('historyPageStart');
+  const histPageEndEl = document.getElementById('historyPageEnd');
+  const histPageTotalEl = document.getElementById('historyPageTotal');
+  const histPageEntityEl = document.getElementById('historyPageEntityLabel');
+  const histPageJumpInput = document.getElementById('historyPageJumpInput');
+  const histPageTotalPages = document.getElementById('historyPageTotalPages');
+  const histPageSizeSelect = document.getElementById('historyPageSizeSelect');
+  const btnHistFirst = document.getElementById('btnHistoryFirstPage');
+  const btnHistPrev = document.getElementById('btnHistoryPrevPage');
+  const btnHistNext = document.getElementById('btnHistoryNextPage');
+  const btnHistLast = document.getElementById('btnHistoryLastPage');
+
+  if (histPageStartEl) histPageStartEl.textContent = (pageStartIndex + 1).toLocaleString();
+  if (histPageEndEl) histPageEndEl.textContent = pageEndIndex.toLocaleString();
+  if (histPageTotalEl) histPageTotalEl.textContent = totalRows.toLocaleString();
+  if (histPageEntityEl) {
+    histPageEntityEl.textContent = (typeof currentWorkspace !== 'undefined' && currentWorkspace === 'restaurant')
+      ? 'nhà hàng'
+      : 'khách sạn';
+  }
+  if (histPageJumpInput) {
+    histPageJumpInput.value = historyCurrentPage;
+    histPageJumpInput.max = totalPages;
+  }
+  if (histPageTotalPages) histPageTotalPages.textContent = totalPages.toLocaleString();
+  if (histPageSizeSelect) {
+    histPageSizeSelect.value = (historyPageSize >= 999999) ? 'all' : String(historyPageSize);
+  }
+  if (btnHistFirst) btnHistFirst.disabled = historyCurrentPage <= 1;
+  if (btnHistPrev) btnHistPrev.disabled = historyCurrentPage <= 1;
+  if (btnHistNext) btnHistNext.disabled = historyCurrentPage >= totalPages;
+  if (btnHistLast) btnHistLast.disabled = historyCurrentPage >= totalPages;
 
   // Đồng bộ trạng thái ghim cột tên
   updateHistoryStickyUI();
@@ -1625,29 +1715,33 @@ function renderHistoryRowHtml(entry, index) {
   `;
 }
 
-// Hàm render lát cắt cuộn ảo (Virtual Scrolling) cho bảng popup
+// Hàm render lát cắt trang hiện tại (kết hợp Virtual Scrolling dự phòng khi người dùng chọn 500 hoặc Tất cả)
 function renderHistoryVirtualSlice(force = false) {
   const tbody = document.getElementById('historyTableBody');
   const container = document.getElementById('historyTableContainer');
   if (!tbody || !container) return;
 
-  const items = currentHistoryFilteredItems || [];
+  const items = currentHistoryPageItems || [];
   const totalRows = items.length;
+  const baseOffset = currentHistoryPageStartIndex || 0;
 
   if (totalRows === 0) {
     tbody.innerHTML = '';
     return;
   }
 
-  // Nếu số lượng nhỏ (<= VIRTUAL_THRESHOLD), render thông thường toàn bộ
+  // Nếu số lượng dòng trên trang hiện tại <= VIRTUAL_THRESHOLD (10, 25, 50, 100, 200): render trực tiếp 1 lần, KHÔNG vẽ lại khi cuộn!
   if (totalRows <= VIRTUAL_THRESHOLD) {
-    historyVirtualState = { scrollTop: 0, startIndex: 0, endIndex: totalRows };
-    tbody.innerHTML = items.map((entry, idx) => renderHistoryRowHtml(entry, idx)).join('');
+    if (!force && historyVirtualState.startIndex === 0 && historyVirtualState.endIndex === totalRows && historyVirtualState.baseOffset === baseOffset) {
+      return;
+    }
+    historyVirtualState = { scrollTop: 0, startIndex: 0, endIndex: totalRows, baseOffset };
+    tbody.innerHTML = items.map((entry, idx) => renderHistoryRowHtml(entry, baseOffset + idx)).join('');
     updateHistoryStickyUI();
     return;
   }
 
-  // Cuộn ảo khi danh sách lớn
+  // Cuộn ảo dự phòng khi chọn 500 hoặc Tất cả trên tập dữ liệu lớn
   const scrollTop = Math.max(0, container.scrollTop || 0);
   const clientHeight = container.clientHeight || 500;
 
@@ -1657,13 +1751,14 @@ function renderHistoryVirtualSlice(force = false) {
   const startIndex = Math.max(0, rawStart - VIRTUAL_BUFFER);
   const endIndex = Math.min(totalRows, rawEnd + VIRTUAL_BUFFER);
 
-  if (!force && startIndex === historyVirtualState.startIndex && endIndex === historyVirtualState.endIndex) {
+  if (!force && startIndex === historyVirtualState.startIndex && endIndex === historyVirtualState.endIndex && historyVirtualState.baseOffset === baseOffset) {
     return;
   }
 
   historyVirtualState.startIndex = startIndex;
   historyVirtualState.endIndex = endIndex;
   historyVirtualState.scrollTop = scrollTop;
+  historyVirtualState.baseOffset = baseOffset;
 
   const topHeight = startIndex * VIRTUAL_ROW_HEIGHT;
   const bottomHeight = Math.max(0, (totalRows - endIndex) * VIRTUAL_ROW_HEIGHT);
@@ -1673,7 +1768,7 @@ function renderHistoryVirtualSlice(force = false) {
     : '';
 
   const visibleSlice = items.slice(startIndex, endIndex);
-  const rowsHtml = visibleSlice.map((entry, idx) => renderHistoryRowHtml(entry, startIndex + idx)).join('');
+  const rowsHtml = visibleSlice.map((entry, idx) => renderHistoryRowHtml(entry, baseOffset + startIndex + idx)).join('');
 
   const bottomSpacer = bottomHeight > 0
     ? `<tr class="virtual-spacer" style="height: ${bottomHeight}px;"><td colspan="11" style="height: ${bottomHeight}px; padding: 0; border: none; background: transparent;"></td></tr>`
@@ -1683,7 +1778,7 @@ function renderHistoryVirtualSlice(force = false) {
   updateHistoryStickyUI();
 }
 
-  // Thiết lập lắng nghe cuộn ảo trên container (chỉ 1 lần)
+  // Thiết lập lắng nghe cuộn trên container (chỉ 1 lần)
   const container = document.getElementById('historyTableContainer');
   if (container && !container._hasVirtualScrollListener) {
     container._hasVirtualScrollListener = true;
@@ -1694,7 +1789,7 @@ function renderHistoryVirtualSlice(force = false) {
         state.scrollTop = container.scrollTop;
         state.scrollLeft = container.scrollLeft;
       }
-      if (!isScrollTicking) {
+      if ((currentHistoryPageItems || []).length > VIRTUAL_THRESHOLD && !isScrollTicking) {
         requestAnimationFrame(() => {
           renderHistoryVirtualSlice();
           isScrollTicking = false;
@@ -1704,12 +1799,70 @@ function renderHistoryVirtualSlice(force = false) {
     }, { passive: true });
   }
 
-  // Render lát cắt ảo
+  // Render trang hiện tại
   renderHistoryVirtualSlice(true);
 
-  // Đồng bộ trạng thái chọn hàng loạt & nút Xóa đã chọn
+  // Đồng bộ trạng thái chọn hàng loạt & nút Xóa đã chọn (theo trang hiện tại)
   if (!historyBulkManager) initHistoryBulkManager();
   if (historyBulkManager) historyBulkManager.syncUI();
+}
+
+// ========================================================
+// 4.5. ĐIỀU HƯỚNG PHÂN TRANG CHO POPUP LỊCH SỬ LỌC (GIỐNG BẢNG CHÍNH)
+// ========================================================
+function changeHistoryPage(delta) {
+  const totalRows = (currentHistoryFilteredItems || []).length;
+  if (totalRows === 0) return;
+  const currentLimit = (historyPageSize === 'all' || historyPageSize >= 999999) ? (totalRows || 1) : historyPageSize;
+  const totalPages = Math.max(1, Math.ceil(totalRows / currentLimit));
+  historyCurrentPage += delta;
+  if (historyCurrentPage < 1) historyCurrentPage = 1;
+  if (historyCurrentPage > totalPages) historyCurrentPage = totalPages;
+  renderFilterHistoryTable();
+  const container = document.getElementById('historyTableContainer');
+  if (container) container.scrollTop = 0;
+}
+
+function goToHistoryPage(targetPage) {
+  const totalRows = (currentHistoryFilteredItems || []).length;
+  if (totalRows === 0) return;
+  const currentLimit = (historyPageSize === 'all' || historyPageSize >= 999999) ? (totalRows || 1) : historyPageSize;
+  const totalPages = Math.max(1, Math.ceil(totalRows / currentLimit));
+  let p = parseInt(targetPage, 10);
+  if (isNaN(p)) {
+    const input = document.getElementById('historyPageJumpInput');
+    if (input) input.value = historyCurrentPage;
+    return;
+  }
+  if (p < 1) p = 1;
+  if (p > totalPages) p = totalPages;
+  historyCurrentPage = p;
+  renderFilterHistoryTable();
+  const container = document.getElementById('historyTableContainer');
+  if (container) container.scrollTop = 0;
+}
+
+function goToHistoryLastPage() {
+  const totalRows = (currentHistoryFilteredItems || []).length;
+  if (totalRows === 0) return;
+  const currentLimit = (historyPageSize === 'all' || historyPageSize >= 999999) ? (totalRows || 1) : historyPageSize;
+  const totalPages = Math.max(1, Math.ceil(totalRows / currentLimit));
+  goToHistoryPage(totalPages);
+}
+
+function changeHistoryPageSize(val) {
+  if (val === 'all') {
+    historyPageSize = 999999;
+  } else {
+    historyPageSize = parseInt(val, 10) || 50;
+  }
+  try {
+    localStorage.setItem('preferred_history_page_size', String(val));
+  } catch (e) {}
+  historyCurrentPage = 1;
+  renderFilterHistoryTable();
+  const container = document.getElementById('historyTableContainer');
+  if (container) container.scrollTop = 0;
 }
 
 // ========================================================

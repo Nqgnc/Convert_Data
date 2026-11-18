@@ -1047,7 +1047,7 @@
             <thead>
               <tr>
                 <th class="history-col-checkbox col-checkbox" id="historyThCheckbox" style="width: 44px; min-width: 44px; max-width: 44px; text-align: center;">
-                  <input type="checkbox" id="historySelectAll" title="Chọn / Bỏ chọn tất cả các dòng đang hiển thị" onchange="historyBulkManager.toggleSelectAll(this.checked)">
+                  <input type="checkbox" id="historySelectAll" title="Chọn / Bỏ chọn tất cả các dòng trên trang này" onchange="historyBulkManager.toggleSelectAll(this.checked)">
                 </th>
                 <th class="history-col-stt col-stt" id="historyThStt" style="width: 60px; min-width: 60px; max-width: 60px; text-align: center;">STT</th>
                 <th class="history-col-name col-hotel-name resizable-col" id="historyThHotelName">
@@ -1076,6 +1076,46 @@
             <span style="font-size: 2.2rem;">📂</span>
             <div style="font-weight: 700; color: var(--text-main); font-size: 1rem;">Không có dữ liệu trong lịch sử lọc.</div>
             <div style="font-size: 0.82rem; color: var(--text-muted);">Các dữ liệu đã bị xóa do trùng lặp hoặc ẩn bởi bộ lọc sẽ xuất hiện tại đây.</div>
+          </div>
+        </div>
+
+        <!-- CỐ ĐỊNH PAGINATION BAR CHO POPUP LỊCH SỬ LỌC (GIỐNG BẢNG CHÍNH) -->
+        <div class="pagination-bar history-pagination-bar" id="historyPaginationBar" style="display: none;">
+          <div class="pagination-left">
+            <span>Hiển thị</span>
+            <span id="historyPageStart" class="page-num-highlight">0</span>
+            <span>-</span>
+            <span id="historyPageEnd" class="page-num-highlight">0</span>
+            <span>trong</span>
+            <span id="historyPageTotal" class="page-num-total">0</span>
+            <span id="historyPageEntityLabel">khách sạn</span>
+          </div>
+
+          <div class="pagination-center">
+            <label class="pagination-size-label" for="historyPageSizeSelect">
+              <span>Số dòng / trang:</span>
+              <select id="historyPageSizeSelect" class="pagination-size-select" onchange="changeHistoryPageSize(this.value)">
+                <option value="10">10 dòng</option>
+                <option value="25">25 dòng</option>
+                <option value="50" selected>50 dòng</option>
+                <option value="100">100 dòng</option>
+                <option value="200">200 dòng</option>
+                <option value="500">500 dòng</option>
+                <option value="all">Tất cả</option>
+              </select>
+            </label>
+          </div>
+
+          <div class="pagination-controls">
+            <button type="button" class="page-btn page-btn-nav" id="btnHistoryFirstPage" onclick="goToHistoryPage(1)" title="Trang đầu">« Đầu</button>
+            <button type="button" class="page-btn page-btn-nav" id="btnHistoryPrevPage" onclick="changeHistoryPage(-1)" title="Trang trước">‹ Trước</button>
+            <div class="pagination-current-page">
+              <span>Trang</span>
+              <input type="number" id="historyPageJumpInput" class="page-jump-input" min="1" value="1" onchange="goToHistoryPage(this.value)" onkeydown="if(event.key==='Enter') goToHistoryPage(this.value)" title="Nhập số trang và bấm Enter để nhảy tới">
+              <span>/ <strong id="historyPageTotalPages">1</strong></span>
+            </div>
+            <button type="button" class="page-btn page-btn-nav" id="btnHistoryNextPage" onclick="changeHistoryPage(1)" title="Trang sau">Sau ›</button>
+            <button type="button" class="page-btn page-btn-nav" id="btnHistoryLastPage" onclick="goToHistoryLastPage()" title="Trang cuối">Cuối »</button>
           </div>
         </div>
       </div>
