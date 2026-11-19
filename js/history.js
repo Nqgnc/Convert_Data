@@ -1441,6 +1441,9 @@ function renderFilterHistoryTable() {
 
     function matchField(val) {
       if (!val) return false;
+      if (typeof matchVietnameseSearch === 'function') {
+        return matchVietnameseSearch(val, query, qDigits);
+      }
       const valStr = String(val);
       const lower = valStr.toLowerCase();
       if (lower.includes(query)) return true;

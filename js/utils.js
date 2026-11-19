@@ -647,22 +647,80 @@ function extractWardAndProvinceFromAddress(addressStr) {
  * - 'address': Địa chỉ (cells[24])
  * - 'url': Url (cells[25])
  */
+/**
+ * KIỂM TRA CHUỖI CÓ CHỨA DẤU TIẾNG VIỆT HAY KHÔNG
+ * Hỗ trợ nhận diện chính xác các nguyên âm có dấu và chữ đ/Đ
+ */
+function hasVietnameseDiacritics(str) {
+  if (!str) return false;
+  const norm = str.normalize ? str.normalize('NFC') : str;
+  return /[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ]/i.test(norm);
+}
+
+/**
+ * SO KHỚP CHUỖI TÌM KIẾM THEO PHƯƠNG ÁN PHÂN TẦNG TIẾNG VIỆT THÔNG MINH
+ * - Nhánh A (Có dấu): Khớp chính xác 100% theo dấu tiếng Việt (Accent-Sensitive), tuyệt đối không xóa dấu.
+ * - Nhánh B (Không dấu): Khớp không dấu có kiểm tra ranh giới âm tiết (Word Boundary), tránh lọt từ khác.
+ * - Hỗ trợ so khớp chuỗi số cho số điện thoại (qDigits).
+ */
+function matchVietnameseSearch(cellVal, searchQuery, qDigits) {
+  if (cellVal === null || cellVal === undefined) return false;
+  if (!searchQuery) return true;
+
+  const targetStr = (String(cellVal).normalize ? String(cellVal).normalize('NFC') : String(cellVal)).toLowerCase();
+  const qStr = (String(searchQuery).normalize ? String(searchQuery).normalize('NFC') : String(searchQuery)).toLowerCase().trim();
+  if (!qStr) return true;
+
+  // 1. So khớp chữ số (nếu có chuỗi số >= 3 ký tự, vd SĐT)
+  if (qDigits && qDigits.length >= 3) {
+    const cellDigits = targetStr.replace(/[^\d]/g, '');
+    if (cellDigits.includes(qDigits)) return true;
+  }
+
+  // 2. Kiểm tra từ khóa có dấu tiếng Việt hay không
+  const isAccented = hasVietnameseDiacritics(qStr);
+
+  if (isAccented) {
+    // NHÁNH A: TỪ KHÓA CÓ DẤU -> Bắt buộc khớp chính xác có dấu (Accent-Sensitive)
+    // Tuyệt đối không xóa dấu!
+    return targetStr.includes(qStr);
+  }
+
+  // NHÁNH B: TỪ KHÓA KHÔNG DẤU
+  const stripTones = (typeof removeVietnameseTones === 'function') ? removeVietnameseTones : (s => s);
+  const targetNoTone = stripTones(targetStr);
+  const qNoTone = stripTones(qStr);
+
+  // Nếu từ khóa có khoảng trắng hoặc có độ dài >= 5 ký tự (vd: "da nang", "pizza", "buffet", "lotteria")
+  if (qNoTone.includes(' ') || qNoTone.length >= 5) {
+    return targetNoTone.includes(qNoTone) || targetStr.includes(qStr);
+  }
+
+  // Với từ khóa ngắn (< 5 ký tự, vd: "pho", "ca", "ba", "an")
+  // Bắt buộc kiểm tra ranh giới từ để "pho" không dính sang "phong", "photo"
+  const escapedQNoTone = qNoTone.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const boundaryRegex = new RegExp('(^|[^a-z0-9])' + escapedQNoTone + '([^a-z0-9]|$)', 'i');
+  return boundaryRegex.test(targetNoTone);
+}
+
+/**
+ * TÌM KIẾM TRÊN CÁC CỘT DỮ LIỆU CỦA MỘT DÒNG
+ * - 'all': tìm trên tất cả các cột
+ * - 'name': Tên khách sạn (cells[0])
+ * - 'email': Email (cells[1])
+ * - 'phone': Phone (cells[2])
+ * - 'category': CategoryName (cells[3])
+ * - 'notes': Ghi Chú (cells[4])
+ * - 'mail_mark': email (cells[7])
+ * - 'address': Địa chỉ (cells[24])
+ * - 'url': Url (cells[25])
+ */
 function isItemMatchingSearch(item, qLower, qNoTone, qDigits, targetCol) {
   if (!qLower) return true;
   if (!item || !item.cells) return false;
 
   const testVal = (val) => {
-    if (val === null || val === undefined) return false;
-    const cellStr = String(val).toLowerCase();
-    if (cellStr.includes(qLower)) return true;
-    if (qNoTone && typeof removeVietnameseTones === 'function') {
-      if (removeVietnameseTones(cellStr).includes(qNoTone)) return true;
-    }
-    if (qDigits && qDigits.length >= 3) {
-      const cellDigits = cellStr.replace(/[^\d]/g, '');
-      if (cellDigits.includes(qDigits)) return true;
-    }
-    return false;
+    return matchVietnameseSearch(val, qLower, qDigits);
   };
 
   const col = targetCol || 'all';
@@ -800,5 +858,10 @@ function getPassiveCircleBackground(reasons) {
     return `conic-gradient(${colorList[0]} 0deg 120deg, ${colorList[1]} 120deg 240deg, ${colorList[2]} 240deg 360deg)`;
   }
   return '#FF0000';
+}
+
+if (typeof window !== 'undefined') {
+  window.hasVietnameseDiacritics = hasVietnameseDiacritics;
+  window.matchVietnameseSearch = matchVietnameseSearch;
 }
 

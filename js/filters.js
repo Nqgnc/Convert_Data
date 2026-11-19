@@ -996,8 +996,10 @@ function renderPassiveProtectColList(searchQuery = '') {
     const colsInGroup = activeSchema.filter(col => {
       if (col.group !== grp.key) return false;
       if (!q) return true;
-      const searchTarget = `${col.id + 1} ${col.name} ${col.badge} ${col.key}`.toLowerCase();
-      return searchTarget.includes(q);
+      const searchTarget = `${col.id + 1} ${col.name} ${col.badge} ${col.key}`;
+      return (typeof matchVietnameseSearch === 'function')
+        ? matchVietnameseSearch(searchTarget, q)
+        : searchTarget.toLowerCase().includes(q);
     });
 
     if (colsInGroup.length === 0) return;
@@ -1379,8 +1381,10 @@ function renderActiveDisplayColList(searchQuery = '') {
     const colsInGroup = fullSchema.filter(col => {
       if (col.group !== grp.key) return false;
       if (!q) return true;
-      const searchTarget = `${col.id + 1} ${col.name} ${col.badge} ${col.key} ${grp.title}`.toLowerCase();
-      return searchTarget.includes(q);
+      const searchTarget = `${col.id + 1} ${col.name} ${col.badge} ${col.key} ${grp.title}`;
+      return (typeof matchVietnameseSearch === 'function')
+        ? matchVietnameseSearch(searchTarget, q)
+        : searchTarget.toLowerCase().includes(q);
     });
 
     if (colsInGroup.length === 0) return;
@@ -1459,8 +1463,10 @@ function renderActiveTargetColList(searchQuery = '') {
     const colsInGroup = fullSchema.filter(col => {
       if (col.group !== grp.key) return false;
       if (!q) return true;
-      const searchTarget = `${col.id + 1} ${col.name} ${col.badge} ${col.key} ${grp.title}`.toLowerCase();
-      return searchTarget.includes(q);
+      const searchTarget = `${col.id + 1} ${col.name} ${col.badge} ${col.key} ${grp.title}`;
+      return (typeof matchVietnameseSearch === 'function')
+        ? matchVietnameseSearch(searchTarget, q)
+        : searchTarget.toLowerCase().includes(q);
     });
 
     if (colsInGroup.length === 0) return;
@@ -1950,7 +1956,10 @@ function filterProvinceCheckboxList() {
   const items = document.querySelectorAll('#provinceCheckboxList .province-item-label');
   items.forEach(item => {
     const pName = item.getAttribute('data-province-name') || '';
-    if (!q || pName.includes(q)) {
+    const match = (typeof matchVietnameseSearch === 'function')
+      ? matchVietnameseSearch(pName, q)
+      : (!q || pName.toLowerCase().includes(q));
+    if (!q || match) {
       item.style.display = 'flex';
     } else {
       item.style.display = 'none';
@@ -2619,16 +2628,11 @@ function applyFilters() {
       const match = (typeof isItemMatchingSearch === 'function')
         ? isItemMatchingSearch(item, qLower, qNoTone, qDigits, targetCol)
         : item.cells.some(c => {
+            if (typeof matchVietnameseSearch === 'function') {
+              return matchVietnameseSearch(c, qLower, qDigits);
+            }
             const cellStr = String(c || '').toLowerCase();
-            if (cellStr.includes(qLower)) return true;
-            if (qNoTone && typeof removeVietnameseTones === 'function') {
-              if (removeVietnameseTones(cellStr).includes(qNoTone)) return true;
-            }
-            if (qDigits.length >= 3) {
-              const cellDigits = cellStr.replace(/[^\d]/g, '');
-              if (cellDigits.includes(qDigits)) return true;
-            }
-            return false;
+            return cellStr.includes(qLower);
           });
       if (!match) return false;
     }
