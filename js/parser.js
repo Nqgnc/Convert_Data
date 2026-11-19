@@ -761,14 +761,14 @@ function updateExportSplitButtonUI() {
   const optActiveDesc = document.getElementById('optExportActiveDesc');
 
   if (label) {
-    label.textContent = (curMode === 'active') ? 'Xuất chủ động' : 'Xuất file excel';
+    label.textContent = 'Xuất file excel';
   }
   if (btn) {
     btn.classList.toggle('is-active-export-mode', curMode === 'active');
     if (curMode === 'active') {
-      btn.title = `Xuất chủ động: Xuất ${mainActiveCols.length} cột đang hiển thị trong Hiển thị chủ động ra Excel${isTargetOn ? ` (theo ${targetCount} cột mục tiêu)` : ''}`;
+      btn.title = `Xuất file excel (Chế độ Chủ động: Xuất ${mainActiveCols.length} cột đang hiển thị trong Hiển thị chủ động ra Excel${isTargetOn ? ` theo ${targetCount} cột mục tiêu` : ''})`;
     } else {
-      btn.title = `Xuất thường: Xuất dữ liệu theo ${mainColCount} cột đầy đủ của bảng ngoài ra tệp Excel (.xlsx)`;
+      btn.title = `Xuất file excel (Chế độ Thường: Xuất dữ liệu theo ${mainColCount} cột đầy đủ của bảng ngoài ra tệp Excel (.xlsx))`;
     }
   }
 
@@ -863,6 +863,7 @@ function toggleCopyDropdown(event, scope) {
 
   const otherMenu = document.getElementById(otherId);
   if (otherMenu) otherMenu.classList.remove('open');
+  if (typeof closeExportDropdown === 'function') closeExportDropdown();
 
   const menu = document.getElementById(targetId);
   const arrow = document.getElementById(arrowId);

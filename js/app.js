@@ -71,9 +71,12 @@ window.addEventListener('DOMContentLoaded', () => {
     updateDupDeleteDropdownUI();
   }
 
-  // Khôi phục hiển thị số lượng cột hiển thị chủ động
+  // Khôi phục hiển thị số lượng cột hiển thị chủ động & cập nhật split buttons
   if (typeof updateActiveDisplayButtonUI === 'function') {
     updateActiveDisplayButtonUI();
+  }
+  if (typeof updateExportSplitButtonUI === 'function') {
+    updateExportSplitButtonUI();
   }
 });
 

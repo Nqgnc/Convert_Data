@@ -1725,8 +1725,11 @@ function applyActiveDisplaySelection() {
     console.warn('Lỗi khi lưu cấu hình hiển thị chủ động vào localStorage:', e);
   }
 
-  // Cập nhật giao diện nút bên ngoài & trạng thái nút Copy thường / Copy chủ động
+  // Cập nhật giao diện nút bên ngoài & trạng thái nút Copy thường / Copy chủ động / Xuất file excel
   updateActiveDisplayButtonUI();
+  if (typeof updateExportSplitButtonUI === 'function') {
+    updateExportSplitButtonUI();
+  }
 
   // Áp dụng bộ lọc và render lại bảng chính
   if (typeof applyFilters === 'function') {
