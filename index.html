@@ -78,9 +78,32 @@
           <button class="btn btn-outline-blue" onclick="openDbModal()">
             📦 Kho DB <span class="badge-count" id="dbCountBadge">0</span>
           </button>
-          <button class="btn btn-primary" onclick="exportExcel()">
-            📤 Xuất File Excel (26 Cột Chuẩn)
-          </button>
+          <div class="export-split-group" id="mainExportSplitGroup">
+            <button type="button" class="btn btn-primary export-split-main" id="btnExportExcel" onclick="executeExportExcelByMode()" title="Xuất file excel: Xuất dữ liệu bảng ra tệp Excel (.xlsx)">
+              <span>📤</span> <span id="mainExportBtnLabel">Xuất file excel</span>
+            </button>
+            <button type="button" class="btn btn-primary export-split-arrow" id="btnExportExcelArrow" onclick="toggleExportDropdown(event)" title="Chọn hình thức xuất file Excel (Xuất thường / Xuất chủ động)" aria-haspopup="true" aria-expanded="false">
+              ▾
+            </button>
+            <div class="copy-dropdown-menu" id="mainExportDropdown">
+              <button type="button" class="copy-dropdown-item is-selected" id="optExportNormal" onclick="selectExportModeAndExecute('normal')">
+                <div class="copy-opt-header">
+                  <span class="copy-opt-icon">📤</span>
+                  <span class="copy-opt-title">Xuất thường</span>
+                  <span class="copy-opt-badge" id="optExportNormalBadge">28 cột</span>
+                </div>
+                <div class="copy-opt-desc" id="optExportNormalDesc">Xuất dữ liệu theo 28 cột đầy đủ của bảng ngoài</div>
+              </button>
+              <button type="button" class="copy-dropdown-item" id="optExportActive" onclick="selectExportModeAndExecute('active')" style="display: none;">
+                <div class="copy-opt-header">
+                  <span class="copy-opt-icon">👁️</span>
+                  <span class="copy-opt-title">Xuất chủ động</span>
+                  <span class="copy-opt-badge" id="optExportActiveBadge">0 cột</span>
+                </div>
+                <div class="copy-opt-desc" id="optExportActiveDesc">Xuất dữ liệu theo số cột được chỉ định trong Hiển thị chủ động</div>
+              </button>
+            </div>
+          </div>
           <button class="btn btn-subtle" id="stickyToggleBtn" onclick="toggleStickyMode()">
             📌 Ghim cột Tên: BẬT
           </button>

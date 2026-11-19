@@ -146,9 +146,10 @@ let activeDisplayColIds = _initHotelDisplay.colSet;
 let isTargetDataFilterEnabled = _initHotelDisplay.targetEnabled;
 let activeTargetColIds = _initHotelDisplay.targetCols;
 
-// CHẾ ĐỘ COPY DỮ LIỆU (normal = Copy thường | active = Copy chủ động)
+// CHẾ ĐỘ COPY & XUẤT DỮ LIỆU (normal = Thường | active = Chủ động)
 let mainCopyMode = 'normal';
 let historyCopyMode = 'normal';
+let mainExportMode = 'normal';
 
 // ========================================================
 // WORKSPACE MANAGEMENT (ĐA KHÔNG GIAN LÀM VIỆC: KHÁCH SẠN & NHÀ HÀNG)
@@ -223,6 +224,7 @@ function createDefaultWorkspaceState(type = 'hotel') {
     activeTargetColIds: savedDisplay.targetCols,
     mainCopyMode: 'normal',
     historyCopyMode: 'normal',
+    mainExportMode: 'normal',
 
     // Selections & Sub-tab scroll
     selectedIds: new Set(),

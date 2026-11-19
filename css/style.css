@@ -5404,6 +5404,52 @@ body[data-workspace="restaurant"] .badge-col-locked {
   min-width: 28px;
 }
 
+/* ========================================================
+   SPLIT BUTTON CHO NÚT XUẤT FILE EXCEL
+   ======================================================== */
+.export-split-group {
+  position: relative;
+  display: inline-flex;
+  align-items: stretch;
+  vertical-align: middle;
+}
+
+.export-split-main {
+  border-top-right-radius: 0 !important;
+  border-bottom-right-radius: 0 !important;
+  border-right: none !important;
+  padding: 8px 14px !important;
+  font-size: 0.85rem !important;
+  font-weight: 600 !important;
+  display: inline-flex !important;
+  align-items: center;
+  gap: 6px;
+}
+
+.export-split-arrow {
+  border-top-left-radius: 0 !important;
+  border-bottom-left-radius: 0 !important;
+  border-left: 1px solid rgba(255, 255, 255, 0.35) !important;
+  padding: 8px 10px !important;
+  font-size: 0.8rem !important;
+  font-weight: 700 !important;
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  min-width: 32px;
+  cursor: pointer;
+}
+
+.export-split-main:hover,
+.export-split-arrow:hover {
+  filter: brightness(1.08);
+}
+
+#mainExportDropdown {
+  left: 0;
+  right: auto;
+}
+
 [data-theme="dark"] .copy-split-arrow {
   border-left: 1px solid rgba(74, 222, 128, 0.35) !important;
 }

@@ -111,6 +111,7 @@ function saveWorkspaceState(wsKey) {
   ws.activeTargetColIds = new Set(activeTargetColIds);
   ws.mainCopyMode = (typeof mainCopyMode !== 'undefined') ? mainCopyMode : 'normal';
   ws.historyCopyMode = (typeof historyCopyMode !== 'undefined') ? historyCopyMode : 'normal';
+  ws.mainExportMode = (typeof mainExportMode !== 'undefined') ? mainExportMode : 'normal';
   if (wsKey === 'restaurant') {
     ws.restaurantCol0Width = restaurantCol0Width;
   }
@@ -227,6 +228,9 @@ function restoreWorkspaceState(wsKey) {
   if (typeof historyCopyMode !== 'undefined') {
     historyCopyMode = ws.historyCopyMode || 'normal';
   }
+  if (typeof mainExportMode !== 'undefined') {
+    mainExportMode = ws.mainExportMode || 'normal';
+  }
   if (wsKey === 'restaurant' && ws.restaurantCol0Width) {
     restaurantCol0Width = ws.restaurantCol0Width;
   }
@@ -276,6 +280,9 @@ function restoreWorkspaceState(wsKey) {
   }
   if (typeof updateCopySplitButtonsUI === 'function') {
     updateCopySplitButtonsUI();
+  }
+  if (typeof updateExportSplitButtonUI === 'function') {
+    updateExportSplitButtonUI();
   }
   if (typeof applyFilters === 'function') {
     applyFilters();

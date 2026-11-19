@@ -720,6 +720,126 @@ function updateCopySplitButtonsUI() {
       histOptActiveDesc.textContent = `Sao chép ${histActiveCols.length} cột đã chọn trong Hiển thị chủ động (gồm 2 cột Lịch sử)`;
     }
   }
+
+  if (typeof updateExportSplitButtonUI === 'function') {
+    updateExportSplitButtonUI();
+  }
+}
+
+// ========================================================
+// HỆ THỐNG CHỌN CHẾ ĐỘ XUẤT FILE EXCEL (XUẤT THƯỜNG / XUẤT CHỦ ĐỘNG)
+// ========================================================
+function isExportActiveAvailable() {
+  const isRes = (typeof currentWorkspace !== 'undefined' && currentWorkspace === 'restaurant');
+  const mainColCount = isRes ? 28 : 26;
+  const activeCols = getMainActiveCopyColIds();
+  return activeCols.length < mainColCount;
+}
+
+function updateExportSplitButtonUI() {
+  const isRes = (typeof currentWorkspace !== 'undefined' && currentWorkspace === 'restaurant');
+  const mainColCount = isRes ? 28 : 26;
+  const available = isExportActiveAvailable();
+
+  if (!available) {
+    if (typeof mainExportMode !== 'undefined') mainExportMode = 'normal';
+  }
+
+  const curMode = (typeof mainExportMode !== 'undefined' && mainExportMode === 'active' && available) ? 'active' : 'normal';
+  const mainActiveCols = getMainActiveCopyColIds();
+
+  const isTargetOn = (typeof isTargetDataFilterEnabled !== 'undefined' && isTargetDataFilterEnabled && typeof activeTargetColIds !== 'undefined' && activeTargetColIds && activeTargetColIds.size > 0);
+  const targetCount = isTargetOn ? activeTargetColIds.size : 0;
+
+  const btn = document.getElementById('btnExportExcel');
+  const label = document.getElementById('mainExportBtnLabel');
+  const optNormal = document.getElementById('optExportNormal');
+  const optNormalBadge = document.getElementById('optExportNormalBadge');
+  const optNormalDesc = document.getElementById('optExportNormalDesc');
+  const optActive = document.getElementById('optExportActive');
+  const optActiveBadge = document.getElementById('optExportActiveBadge');
+  const optActiveDesc = document.getElementById('optExportActiveDesc');
+
+  if (label) {
+    label.textContent = (curMode === 'active') ? 'Xuất chủ động' : 'Xuất file excel';
+  }
+  if (btn) {
+    btn.classList.toggle('is-active-export-mode', curMode === 'active');
+    if (curMode === 'active') {
+      btn.title = `Xuất chủ động: Xuất ${mainActiveCols.length} cột đang hiển thị trong Hiển thị chủ động ra Excel${isTargetOn ? ` (theo ${targetCount} cột mục tiêu)` : ''}`;
+    } else {
+      btn.title = `Xuất thường: Xuất dữ liệu theo ${mainColCount} cột đầy đủ của bảng ngoài ra tệp Excel (.xlsx)`;
+    }
+  }
+
+  if (optNormalBadge) optNormalBadge.textContent = `${mainColCount} cột`;
+  if (optNormalDesc) optNormalDesc.textContent = `Xuất dữ liệu theo ${mainColCount} cột đầy đủ của bảng ngoài`;
+  if (optNormal) {
+    optNormal.classList.toggle('is-selected', curMode === 'normal');
+  }
+
+  if (optActive) {
+    if (available) {
+      optActive.style.display = 'flex';
+      optActive.classList.remove('is-disabled');
+      optActive.classList.toggle('is-selected', curMode === 'active');
+      if (optActiveBadge) optActiveBadge.textContent = `${mainActiveCols.length} cột`;
+      if (optActiveDesc) {
+        optActiveDesc.textContent = isTargetOn
+          ? `Xuất ${mainActiveCols.length} cột theo dữ liệu hiển thị mục tiêu (${targetCount} cột)`
+          : `Xuất dữ liệu theo ${mainActiveCols.length} cột được chỉ định trong Hiển thị chủ động`;
+      }
+    } else {
+      optActive.style.display = 'none';
+      optActive.classList.remove('is-selected');
+    }
+  }
+}
+
+function closeExportDropdown() {
+  const menu = document.getElementById('mainExportDropdown');
+  const arrow = document.getElementById('btnExportExcelArrow');
+  if (menu) menu.classList.remove('open');
+  if (arrow) arrow.setAttribute('aria-expanded', 'false');
+}
+
+function toggleExportDropdown(event) {
+  if (event && event.stopPropagation) event.stopPropagation();
+  updateExportSplitButtonUI();
+  if (typeof closeAllCopyDropdowns === 'function') closeAllCopyDropdowns();
+
+  const menu = document.getElementById('mainExportDropdown');
+  const arrow = document.getElementById('btnExportExcelArrow');
+  if (!menu) return;
+
+  const willOpen = !menu.classList.contains('open');
+  menu.classList.toggle('open', willOpen);
+  if (arrow) arrow.setAttribute('aria-expanded', String(willOpen));
+}
+
+function selectExportModeAndExecute(mode) {
+  const isRes = (typeof currentWorkspace !== 'undefined' && currentWorkspace === 'restaurant');
+  const mainColCount = isRes ? 28 : 26;
+
+  if (mode === 'active' && !isExportActiveAvailable()) {
+    if (typeof showToast === 'function') {
+      showToast(`Xuất chủ động chỉ khả dụng khi số lượng cột không đủ ${mainColCount} cột (hiện đang hiển thị đủ ${mainColCount}/${mainColCount} cột)!`, 'warning');
+    }
+    return;
+  }
+
+  mainExportMode = mode;
+  updateExportSplitButtonUI();
+  closeExportDropdown();
+  exportExcel(mode);
+}
+
+function executeExportExcelByMode() {
+  const available = isExportActiveAvailable();
+  const effectiveMode = (typeof mainExportMode !== 'undefined' && mainExportMode === 'active' && available)
+    ? 'active'
+    : 'normal';
+  exportExcel(effectiveMode);
 }
 
 function closeAllCopyDropdowns() {
@@ -803,9 +923,15 @@ if (typeof document !== 'undefined') {
     if (!e.target.closest('.copy-split-group')) {
       closeAllCopyDropdowns();
     }
+    if (!e.target.closest('.export-split-group')) {
+      closeExportDropdown();
+    }
   });
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') closeAllCopyDropdowns();
+    if (e.key === 'Escape') {
+      closeAllCopyDropdowns();
+      closeExportDropdown();
+    }
   });
 }
 
@@ -907,37 +1033,92 @@ function copyDataUsingTextarea(text, count, colDesc = '26 cột') {
 }
 
 // ========================================================
-// XUẤT TỆP EXCEL (.XLSX) 26 HOẶC 28 CỘT CHUẨN
+// XUẤT TỆP EXCEL (.XLSX) - XUẤT THƯỜNG (26/28 CỘT) HOẶC XUẤT CHỦ ĐỘNG
 // ========================================================
-function exportExcel() {
+function exportExcel(requestedMode = null) {
   if (typeof commitActiveInlineEditor === 'function') commitActiveInlineEditor();
-  if (displayedDataset.length === 0) {
+  if (!displayedDataset || displayedDataset.length === 0) {
     showToast('Không có dữ liệu để xuất file!', 'warning');
     return;
   }
 
   const isRestaurant = (typeof currentWorkspace !== 'undefined' && currentWorkspace === 'restaurant');
+  const mainColCount = isRestaurant ? 28 : 26;
   const activeSchema = isRestaurant ? SCHEMA_28_RESTAURANT : SCHEMA_26;
   const activeHeaders = isRestaurant ? EXPORT_HEADERS_RESTAURANT : EXPORT_HEADERS;
-  const colCount = activeSchema.length;
 
-  showToast(`Đang tạo tệp Excel ${colCount} cột...`, 'info');
+  const isAvailable = isExportActiveAvailable();
+  let effectiveMode = requestedMode;
+  if (!effectiveMode) {
+    effectiveMode = (typeof mainExportMode !== 'undefined' && mainExportMode === 'active' && isAvailable)
+      ? 'active'
+      : 'normal';
+  }
 
-  const excelRows = [activeHeaders];
+  if (effectiveMode === 'active' && !isAvailable) {
+    if (typeof showToast === 'function') {
+      showToast(`Xuất chủ động chỉ khả dụng khi số lượng cột không đủ ${mainColCount} cột (hiện đang hiển thị đủ ${mainColCount}/${mainColCount} cột)!`, 'warning');
+    }
+    effectiveMode = 'normal';
+  }
 
-  displayedDataset.forEach(item => {
+  const colIdsToExport = (effectiveMode === 'active')
+    ? getMainActiveCopyColIds()
+    : Array.from({ length: mainColCount }, (_, i) => i);
+
+  const colCount = colIdsToExport.length;
+  const exportHeaders = colIdsToExport.map(idx => activeHeaders[idx] || (activeSchema[idx] ? activeSchema[idx].name : `Cột ${idx + 1}`));
+
+  // Nếu ở chế độ xuất chủ động VÀ "hiển thị mục tiêu dữ liệu" đang BẬT:
+  // Chỉ xuất những dữ liệu đang được hiển thị bởi "xuất dữ liệu chủ động"
+  let datasetToExport = displayedDataset;
+  const isTargetOn = (typeof isTargetDataFilterEnabled !== 'undefined' && isTargetDataFilterEnabled && typeof activeTargetColIds !== 'undefined' && activeTargetColIds && activeTargetColIds.size > 0);
+
+  if (effectiveMode === 'active' && isTargetOn) {
+    const applicableTargets = Array.from(activeTargetColIds).filter(colId =>
+      colId < mainColCount && (!activeDisplayColIds || activeDisplayColIds.has(colId))
+    );
+    if (applicableTargets.length > 0) {
+      datasetToExport = displayedDataset.filter(item => {
+        return applicableTargets.some(colId => {
+          const cellVal = item.cells ? item.cells[colId] : undefined;
+          if (cellVal !== undefined && cellVal !== null) {
+            const s = String(cellVal).trim();
+            return s !== '' && s !== '-';
+          }
+          return false;
+        });
+      });
+    }
+  }
+
+  if (datasetToExport.length === 0) {
+    showToast('Không có dữ liệu phù hợp để xuất file!', 'warning');
+    return;
+  }
+
+  const modeDesc = (effectiveMode === 'active')
+    ? `Xuất chủ động: ${colCount} cột${isTargetOn ? ` (theo ${activeTargetColIds.size} cột mục tiêu)` : ''}`
+    : `Xuất thường: ${colCount} cột`;
+
+  showToast(`Đang tạo tệp Excel (${modeDesc})...`, 'info');
+
+  const excelRows = [exportHeaders];
+
+  datasetToExport.forEach(item => {
     const rowData = [];
-    for (let idx = 0; idx < colCount; idx++) {
+    for (let k = 0; k < colIdsToExport.length; k++) {
+      const idx = colIdsToExport[k];
       const val = item.cells ? item.cells[idx] : '';
       const colDef = activeSchema[idx];
       if (colDef && colDef.type === 'phone') {
         rowData.push(formatPhoneNumber(val));
-      } else if (colDef && colDef.type === 'date') {
+      } else if (colDef && colDef.type === 'date' && typeof normalizeDateString === 'function') {
         rowData.push(normalizeDateString(val));
-      } else if (colDef && colDef.type === 'ai-r') {
+      } else if (colDef && colDef.type === 'ai-r' && typeof normalizeAiReadValue === 'function') {
         rowData.push(normalizeAiReadValue(val));
       } else {
-        rowData.push(val || '');
+        rowData.push(val !== undefined && val !== null ? val : '');
       }
     }
     excelRows.push(rowData);
@@ -945,22 +1126,31 @@ function exportExcel() {
 
   const worksheet = XLSX.utils.aoa_to_sheet(excelRows);
 
-  displayedDataset.forEach((item, rIdx) => {
-    const cellAddress = XLSX.utils.encode_cell({ r: rIdx + 1, c: 2 });
-    if (worksheet[cellAddress]) {
-      worksheet[cellAddress].t = 's';
+  colIdsToExport.forEach((origIdx, cIdx) => {
+    const colDef = activeSchema[origIdx];
+    if (colDef && colDef.type === 'phone') {
+      datasetToExport.forEach((item, rIdx) => {
+        const cellAddress = XLSX.utils.encode_cell({ r: rIdx + 1, c: cIdx });
+        if (worksheet[cellAddress]) {
+          worksheet[cellAddress].t = 's';
+        }
+      });
     }
   });
 
-  const sheetName = isRestaurant ? 'NhaHang_28Cot' : 'KhachSan_26Cot';
-  const filePrefix = isRestaurant ? 'NhaHang_Data28Cot' : 'KhachSan_Data26Cot';
+  const sheetName = isRestaurant
+    ? (effectiveMode === 'active' ? `NhaHang_${colCount}Cot` : 'NhaHang_28Cot')
+    : (effectiveMode === 'active' ? `KhachSan_${colCount}Cot` : 'KhachSan_26Cot');
+  const filePrefix = isRestaurant
+    ? (effectiveMode === 'active' ? `NhaHang_ChuDong_${colCount}Cot` : 'NhaHang_Data28Cot')
+    : (effectiveMode === 'active' ? `KhachSan_ChuDong_${colCount}Cot` : 'KhachSan_Data26Cot');
 
   const workbook = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(workbook, worksheet, sheetName);
 
   const fileName = `${filePrefix}_${new Date().toISOString().slice(0, 10)}.xlsx`;
   XLSX.writeFile(workbook, fileName);
-  showToast(`Đã xuất thành công: ${fileName}`, 'success');
+  showToast(`Đã xuất thành công: ${fileName} (${datasetToExport.length} hàng, ${colCount} cột)`, 'success');
 }
 
 
