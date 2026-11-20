@@ -179,26 +179,32 @@ function parseJsonTo26Columns(jsonContent, fileName) {
     cells[22] = String(item['Kiểm tra Dữ liệu AI (Zalo)'] || item['zalo_ai_chk'] || '').trim();
 
     // Col 23: Khác
-    cells[23] = String(item['Khác'] || item['other'] || '').trim();
+    cells[23] = String(item['Khác'] || item['khác'] || item['other'] || item['others'] || '').trim();
 
     // Col 24: Address
-    cells[24] = String(item['Address'] || item['address'] || '').trim();
+    cells[24] = String(item['Address'] || item['address'] || item['Địa chỉ'] || item['địa chỉ'] || item['dia_chi'] || item['location'] || '').trim();
 
     // Col 25/27: url (and fallback to source if url is empty)
-    let urlVal = item['url'] || item['Url'] || item['URL'] || '';
+    let urlVal = item['url'] || item['Url'] || item['URL'] || item['link'] || item['Link'] || item['maps'] || item['Maps'] || '';
     if (!urlVal && (item['source'] || item['Source'])) {
       urlVal = item['source'] || item['Source'];
     }
 
     if (isRes) {
-      let wardVal = String(item['Phường xã'] || item['Phường/Xã'] || item['phuong_xa'] || item['ward'] || '').trim();
-      let provVal = String(item['Tỉnh thành'] || item['Tỉnh/Thành'] || item['tinh_thanh'] || item['province'] || '').trim();
+      let wardVal = String(item['Phường xã'] || item['phường xã'] || item['Phường/Xã'] || item['phuong_xa'] || item['ward'] || '').trim();
+      let provVal = String(item['Tỉnh thành'] || item['tỉnh thành'] || item['Tỉnh/Thành'] || item['tinh_thanh'] || item['province'] || '').trim();
+
+      // Cứu hộ an toàn nếu wardVal vô tình chứa URL
+      if (!urlVal && wardVal && (wardVal.startsWith('http') || wardVal.includes('google.com/maps') || wardVal.includes('maps/place'))) {
+        urlVal = wardVal;
+        wardVal = '';
+      }
 
       if (cells[24]) {
         const ext = (typeof extractWardAndProvinceFromAddress === 'function')
           ? extractWardAndProvinceFromAddress(cells[24])
           : { ward: '', province: '' };
-        if (!wardVal) wardVal = ext.ward;
+        if (!wardVal || wardVal.startsWith('http') || wardVal.includes('google.com/maps')) wardVal = ext.ward;
         if (!provVal) provVal = ext.province;
       } else {
         wardVal = '';
@@ -248,6 +254,25 @@ function parseJsonTo26Columns(jsonContent, fileName) {
   if (typeof updateFormatUIStats === 'function') updateFormatUIStats();
 
   const isRestaurant = (typeof currentWorkspace !== 'undefined' && currentWorkspace === 'restaurant');
+  if (isRestaurant) {
+    hotelDataset.forEach(item => {
+      if (item.cells && item.cells.length === 26) {
+        const oldAddr = item.cells[24] || '';
+        const oldUrl = item.cells[25] || '';
+        const ext = (typeof extractWardAndProvinceFromAddress === 'function')
+          ? extractWardAndProvinceFromAddress(oldAddr)
+          : { ward: '', province: '' };
+        item.cells = [
+          ...item.cells.slice(0, 24),
+          oldAddr,
+          oldAddr ? ext.ward : '',
+          oldAddr ? ext.province : '',
+          oldUrl
+        ];
+      }
+    });
+  }
+
   const itemType = isRestaurant ? 'nhà hàng' : 'khách sạn';
   showToast(`Đã tải thành công ${hotelDataset.length} ${itemType} từ tệp JSON!`, 'success');
   switchTab(isRestaurant ? 'restaurant' : 'main');
@@ -270,7 +295,7 @@ function parseSheetTo26Columns(workbook, fileName) {
   let headerRowIndex = 0;
   for (let i = 0; i < Math.min(rows.length, 10); i++) {
     const rowStr = (rows[i] || []).join(' ').toLowerCase();
-    if (rowStr.includes('khách sạn') || rowStr.includes('hotel') || rowStr.includes('phone') || rowStr.includes('categoryname')) {
+    if (rowStr.includes('khách sạn') || rowStr.includes('hotel') || rowStr.includes('nhà hàng') || rowStr.includes('restaurant') || rowStr.includes('phone') || rowStr.includes('điện thoại') || rowStr.includes('categoryname') || rowStr.includes('địa chỉ') || rowStr.includes('address') || rowStr.includes('sđt')) {
       headerRowIndex = i;
       break;
     }
@@ -309,20 +334,28 @@ function parseSheetTo26Columns(workbook, fileName) {
       cells[colId] = val;
     }
 
-    // Với tab Nhà hàng (28 cột): Tự động trích xuất Phường xã (cells[25]) và Tỉnh thành (cells[26]) từ cột Address (cells[24])
+    // Với tab Nhà hàng (28 cột):
     if (isRestaurant) {
-      if (!cells[27] && colMap[25] !== undefined && colMap[25] < row.length && colMap[27] === undefined) {
-        cells[27] = String(row[colMap[25]] || '').trim();
+      // 1. Cứu hộ an toàn nếu cột 25 (Phường xã) lỡ chứa URL và cột 27 (Url) đang trống:
+      if (!cells[27] && cells[25] && (cells[25].startsWith('http') || cells[25].includes('google.com/maps') || cells[25].includes('maps/place') || cells[25].includes('goo.gl'))) {
+        cells[27] = cells[25];
+        cells[25] = '';
       }
 
+      // 2. Tự động xử lý Phường xã (cells[25]) và Tỉnh thành (cells[26]) dựa trên cột Address (cells[24]):
       const rawAddr = cells[24] || '';
-      if (rawAddr) {
-        const ext = (typeof extractWardAndProvinceFromAddress === 'function')
-          ? extractWardAndProvinceFromAddress(rawAddr)
-          : { ward: '', province: '' };
-        if (!cells[25]) cells[25] = ext.ward;
-        if (!cells[26]) cells[26] = ext.province;
+      if (rawAddr && typeof extractWardAndProvinceFromAddress === 'function') {
+        const ext = extractWardAndProvinceFromAddress(rawAddr);
+        // Nếu cột phường xã chưa có hoặc chứa URL thì gán bằng ext.ward
+        if (!cells[25] || cells[25].startsWith('http') || cells[25].includes('google.com/maps')) {
+          cells[25] = ext.ward || '';
+        }
+        // Nếu cột tỉnh thành chưa có thì gán bằng ext.province
+        if (!cells[26]) {
+          cells[26] = ext.province || '';
+        }
       } else {
+        // Cột địa chỉ trống -> phường xã và tỉnh thành cũng phải trống
         cells[25] = '';
         cells[26] = '';
       }
@@ -338,7 +371,7 @@ function parseSheetTo26Columns(workbook, fileName) {
   });
 
   if (parsedItems.length === 0) {
-    showToast('Không tìm thấy dữ liệu khách sạn hợp lệ!', 'warning');
+    showToast(`Không tìm thấy dữ liệu ${isRestaurant ? 'nhà hàng' : 'khách sạn'} hợp lệ!`, 'warning');
     return;
   }
 
@@ -375,13 +408,51 @@ function mapHeadersTo26(headers) {
   const activeSchema = isRestaurant ? SCHEMA_28_RESTAURANT : SCHEMA_26;
   const map = {};
   const usedIndices = new Set();
-  const cleanHeaders = headers.map(h => String(h || '').trim().toLowerCase());
+  
+  const rawHeaders = Array.isArray(headers) ? headers : [];
+  const cleanHeaders = rawHeaders.map(h => {
+    if (h === null || h === undefined) return '';
+    return String(h).trim().toLowerCase().normalize ? String(h).trim().toLowerCase().normalize('NFC') : String(h).trim().toLowerCase();
+  });
 
-  function findIndex(patterns) {
+  // Tìm vị trí cột Zalo (mốc phân chia nhóm Email và Zalo)
+  let zaloIdx = -1;
+  for (let i = 0; i < cleanHeaders.length; i++) {
+    const ch = cleanHeaders[i];
+    if (ch === 'zalo' || ch.startsWith('zalo ') || ch.includes('gửi zalo') || ch.includes('gui zalo')) {
+      zaloIdx = i;
+      break;
+    }
+  }
+
+  // Helper tìm cột theo danh sách pattern
+  function findCol(patterns, constraint = 'any') {
+    // Ưu tiên 1: So khớp chính xác hoàn toàn (exact match)
     for (let i = 0; i < cleanHeaders.length; i++) {
       if (usedIndices.has(i)) continue;
+      if (constraint === 'before_zalo' && zaloIdx !== -1 && i >= zaloIdx) continue;
+      if (constraint === 'after_zalo' && zaloIdx !== -1 && i < zaloIdx) continue;
+      const ch = cleanHeaders[i];
+      if (!ch) continue;
       for (const p of patterns) {
-        if (cleanHeaders[i].includes(p.toLowerCase())) {
+        const pNorm = p.toLowerCase().trim();
+        if (ch === pNorm) {
+          usedIndices.add(i);
+          return i;
+        }
+      }
+    }
+
+    // Ưu tiên 2: So khớp chứa chuỗi (contains)
+    for (let i = 0; i < cleanHeaders.length; i++) {
+      if (usedIndices.has(i)) continue;
+      if (constraint === 'before_zalo' && zaloIdx !== -1 && i >= zaloIdx) continue;
+      if (constraint === 'after_zalo' && zaloIdx !== -1 && i < zaloIdx) continue;
+      const ch = cleanHeaders[i];
+      if (!ch) continue;
+      for (const p of patterns) {
+        const pNorm = p.toLowerCase().trim();
+        if (ch.includes(pNorm)) {
           usedIndices.add(i);
           return i;
         }
@@ -390,36 +461,209 @@ function mapHeadersTo26(headers) {
     return -1;
   }
 
-  // Nếu file có đủ 28 cột khớp với schema 28
-  if (isRestaurant && headers.length >= 28) {
-    for (let i = 0; i < 28; i++) {
-      map[i] = i;
+  // 1. Map cột CƠ BẢN (0..6)
+  // Col 0: Tên nhà hàng / Tên khách sạn
+  const namePatterns = isRestaurant
+    ? ['tên nhà hàng', 'ten nha hang', 'nhà hàng', 'nha hang', 'tên quán', 'ten quan', 'quán', 'restaurant_name', 'restaurant name', 'restaurant', 'tên khách sạn', 'khách sạn', 'hotel_name', 'hotel name', 'hotel', 'title', 'tên', 'ten', 'name']
+    : ['tên khách sạn', 'ten khach san', 'khách sạn', 'khach san', 'hotel_name', 'hotel name', 'hotel', 'tên nhà hàng', 'nhà hàng', 'restaurant', 'title', 'tên', 'ten', 'name'];
+  const nameIdx = findCol(namePatterns);
+  if (nameIdx !== -1) map[0] = nameIdx;
+
+  // Col 2: Phone / Số điện thoại
+  const phoneIdx = findCol(['số điện thoại', 'so dien thoai', 'số đt', 'so dt', 'điện thoại', 'dien thoai', 'phone', 'sđt', 'sdt', 'tel', 'telephone', 'mobile', 'hotline']);
+  if (phoneIdx !== -1) map[2] = phoneIdx;
+
+  // Col 1: Email: (Địa chỉ email - phân biệt với cột đánh dấu Email)
+  let emailAddrIdx = -1;
+  for (let i = 0; i < cleanHeaders.length; i++) {
+    if (usedIndices.has(i)) continue;
+    const ch = cleanHeaders[i];
+    if (ch === 'email:' || ch.includes('địa chỉ email') || ch.includes('dia chi email') || ch === 'email address' || ch === 'email_addr' || ch === 'thư điện tử') {
+      emailAddrIdx = i;
+      usedIndices.add(i);
+      break;
     }
-    return map;
+  }
+  if (emailAddrIdx === -1) {
+    for (let i = 0; i < cleanHeaders.length; i++) {
+      if (usedIndices.has(i)) continue;
+      const ch = cleanHeaders[i];
+      if (ch === 'email' || ch.startsWith('email')) {
+        if ((phoneIdx !== -1 && i < phoneIdx) || (zaloIdx !== -1 && i < 4) || i <= 2) {
+          emailAddrIdx = i;
+          usedIndices.add(i);
+          break;
+        }
+      }
+    }
+  }
+  if (emailAddrIdx !== -1) map[1] = emailAddrIdx;
+
+  // Col 3: CategoryName
+  const catIdx = findCol(['categoryname', 'category name', 'category', 'danh mục', 'danh muc', 'loại hình', 'loai hinh', 'phân loại', 'cuisinetype', 'cuisine']);
+  if (catIdx !== -1) map[3] = catIdx;
+
+  // Col 4: Ghi chú
+  const notesIdx = findCol(['ghi chú', 'ghi chu', 'notes', 'note', 'chú thích', 'chu thich', 'remark', 'remarks']);
+  if (notesIdx !== -1) map[4] = notesIdx;
+
+  // Col 5: Ngày tương tác
+  const dateIdx = findCol(['ngày tương tác', 'ngay tuong tac', 'contact_date', 'contact date', 'ngày liên hệ', 'ngày gọi']);
+  if (dateIdx !== -1) map[5] = dateIdx;
+
+  // Col 6: Tên nv gọi
+  const staffIdx = findCol(['tên nv gọi', 'ten nv goi', 'nv gọi', 'nv goi', 'tên nhân viên', 'nhân viên gọi', 'staff_name', 'staff name', 'staff', 'caller', 'nhân viên']);
+  if (staffIdx !== -1) map[6] = staffIdx;
+
+  // 2. Map cột EMAIL (7..14)
+  // Col 7: Email mark (đánh dấu x)
+  const mailMarkIdx = findCol(['emai', 'email mark', 'mail_mark', 'đánh dấu email', 'email'], 'before_zalo');
+  if (mailMarkIdx !== -1) map[7] = mailMarkIdx;
+
+  // Col 8: Gửi email
+  const mailSendIdx = findCol(['gửi email', 'gui email', 'gửi emai', 'gui emai', 'mail_send', 'ngày gửi email'], 'before_zalo');
+  if (mailSendIdx !== -1) map[8] = mailSendIdx;
+
+  // Col 9: Nhắc L1 (Email)
+  const mailRem1Idx = findCol(['nhắc l1', 'nhac l1', 'nhắc lần 1', 'nhac lan 1', 'mail_rem1', 'nhắc 1', 'nhắc email 1'], 'before_zalo');
+  if (mailRem1Idx !== -1) map[9] = mailRem1Idx;
+
+  // Col 10: Nhắc lần 2 (Email)
+  const mailRem2Idx = findCol(['nhắc lần 2', 'nhac lan 2', 'nhắc l2', 'nhac l2', 'mail_rem2', 'nhắc 2', 'nhắc email 2'], 'before_zalo');
+  if (mailRem2Idx !== -1) map[10] = mailRem2Idx;
+
+  // Col 11: Ngày nhận Báo giá, Hợp đồng (Email)
+  const mailQuoteIdx = findCol(['ngày nhận báo giá, hợp đồng', 'ngay nhan bao gia, hop dong', 'ngày nhận báo giá', 'nhận báo giá, hợp đồng', 'báo giá, hợp đồng', 'mail_quote'], 'before_zalo');
+  if (mailQuoteIdx !== -1) map[11] = mailQuoteIdx;
+
+  // Col 12: Ngày up TT NCC (Email)
+  const mailUpNccIdx = findCol(['ngày up tt ncc', 'ngay up tt ncc', 'up tt ncc', 'tt ncc', 'mail_up_ncc'], 'before_zalo');
+  if (mailUpNccIdx !== -1) map[12] = mailUpNccIdx;
+
+  // Col 13: Đọc AI (Email)
+  const mailAiReadIdx = findCol(['đọc ai', 'doc ai', 'mail_ai_read', 'ai read', 'ai đọc'], 'before_zalo');
+  if (mailAiReadIdx !== -1) map[13] = mailAiReadIdx;
+
+  // Col 14: Kiểm tra dữ liệu AI (Email)
+  const mailAiChkIdx = findCol(['kiểm tra dữ liệu ai', 'kiem tra du lieu ai', 'kiểm tra ai', 'mail_ai_chk', 'ai check', 'check ai'], 'before_zalo');
+  if (mailAiChkIdx !== -1) map[14] = mailAiChkIdx;
+
+  // 3. Map cột ZALO (15..22)
+  // Col 15: Zalo mark
+  const zaloMarkIdx = findCol(['zalo', 'zalo mark', 'zalo_mark', 'đánh dấu zalo'], 'after_zalo');
+  if (zaloMarkIdx !== -1) map[15] = zaloMarkIdx;
+
+  // Col 16: Gửi Zalo
+  const zaloSendIdx = findCol(['gửi zalo', 'gui zalo', 'zalo_send', 'ngày gửi zalo'], 'after_zalo');
+  if (zaloSendIdx !== -1) map[16] = zaloSendIdx;
+
+  // Col 17: Nhắc L1 (Zalo)
+  const zaloRem1Idx = findCol(['nhắc l1', 'nhac l1', 'nhắc lần 1', 'nhac lan 1', 'zalo_rem1', 'nhắc 1', 'nhắc zalo 1'], 'after_zalo');
+  if (zaloRem1Idx !== -1) map[17] = zaloRem1Idx;
+
+  // Col 18: Nhắc lần 2 (Zalo)
+  const zaloRem2Idx = findCol(['nhắc lần 2', 'nhac lan 2', 'nhắc l2', 'nhac l2', 'zalo_rem2', 'nhắc 2', 'nhắc zalo 2'], 'after_zalo');
+  if (zaloRem2Idx !== -1) map[18] = zaloRem2Idx;
+
+  // Col 19: Ngày nhận Báo giá, Hợp đồng (Zalo)
+  const zaloQuoteIdx = findCol(['ngày nhận báo giá, hợp đồng', 'ngay nhan bao gia, hop dong', 'ngày nhận báo giá', 'nhận báo giá, hợp đồng', 'báo giá, hợp đồng', 'zalo_quote'], 'after_zalo');
+  if (zaloQuoteIdx !== -1) map[19] = zaloQuoteIdx;
+
+  // Col 20: Ngày up TT NCC (Zalo)
+  const zaloUpNccIdx = findCol(['ngày up tt ncc', 'ngay up tt ncc', 'up tt ncc', 'tt ncc', 'zalo_up_ncc'], 'after_zalo');
+  if (zaloUpNccIdx !== -1) map[20] = zaloUpNccIdx;
+
+  // Col 21: Đọc AI (Zalo)
+  const zaloAiReadIdx = findCol(['đọc ai', 'doc ai', 'zalo_ai_read'], 'after_zalo');
+  if (zaloAiReadIdx !== -1) map[21] = zaloAiReadIdx;
+
+  // Col 22: Kiểm tra dữ liệu AI (Zalo)
+  const zaloAiChkIdx = findCol(['kiểm tra dữ liệu ai', 'kiem tra du lieu ai', 'kiểm tra ai', 'zalo_ai_chk'], 'after_zalo');
+  if (zaloAiChkIdx !== -1) map[22] = zaloAiChkIdx;
+
+  // 4. Map cột BỔ SUNG (Khác, Address, Phường xã, Tỉnh thành, Url)
+  // Col 23: Khác
+  const otherIdx = findCol(['khác', 'khac', 'other', 'others', 'ghi chú khác']);
+  if (otherIdx !== -1) map[23] = otherIdx;
+
+  // Col 24: Address
+  const addrIdx = findCol(['address', 'địa chỉ', 'dia chi', 'địa chỉ cụ thể', 'dia chi cu the', 'đ/c', 'dc', 'full_address', 'location', 'địa chỉ nhà hàng', 'địa chỉ khách sạn']);
+  if (addrIdx !== -1) map[24] = addrIdx;
+
+  // URL Patterns
+  const urlPatterns = ['url', 'link', 'maps', 'map', 'google maps', 'google map', 'link maps', 'link map', 'website', 'web', 'source', 'vị trí', 'vi tri'];
+
+  if (isRestaurant) {
+    // Col 25: Phường xã (CHỈ tìm các từ khóa liên quan đến phường, xã, thị trấn, ward - TUYỆT ĐỐI KHÔNG nhận url/link/maps)
+    const wardIdx = findCol(['phường xã', 'phuong xa', 'phường/xã', 'phuong/xa', 'phường', 'phuong', 'xã', 'xa', 'thị trấn', 'thi tran', 'ward', 'subdistrict']);
+    if (wardIdx !== -1) {
+      const ch = cleanHeaders[wardIdx] || '';
+      if (!ch.includes('url') && !ch.includes('link') && !ch.includes('maps') && !ch.includes('map')) {
+        map[25] = wardIdx;
+      }
+    }
+
+    // Col 26: Tỉnh thành
+    const provIdx = findCol(['tỉnh thành', 'tinh thanh', 'tỉnh/thành', 'tinh/thanh', 'tỉnh/thành phố', 'tỉnh', 'tinh', 'thành phố', 'thanh pho', 'province', 'city', 'state']);
+    if (provIdx !== -1) {
+      const ch = cleanHeaders[provIdx] || '';
+      if (!ch.includes('url') && !ch.includes('link') && !ch.includes('maps') && !ch.includes('map')) {
+        map[26] = provIdx;
+      }
+    }
+
+    // Col 27: Url (Trên tab Nhà hàng 28 cột, URL luôn luôn là cột 27)
+    const urlIdx = findCol(urlPatterns);
+    if (urlIdx !== -1) {
+      map[27] = urlIdx;
+    }
+  } else {
+    // Hotel (26 cột): Url là cột 25
+    const urlIdx = findCol(urlPatterns);
+    if (urlIdx !== -1) {
+      map[25] = urlIdx;
+    }
   }
 
-  // Nếu là hotel và có >= 26 cột
-  if (!isRestaurant && headers.length >= 26) {
-    for (let i = 0; i < 26; i++) {
-      map[i] = i;
+  // 5. FALLBACK THÔNG MINH CHO CÁC BẢNG THEO THỨ TỰ CHUẨN (26 CỘT HOẶC 28 CỘT)
+  if (isRestaurant) {
+    // Nếu cột 27 (Url) chưa được map, nhưng trong file có cột url ở vị trí 25 (chuẩn 26 cột)
+    if (map[27] === undefined) {
+      if (cleanHeaders[25] && (cleanHeaders[25].includes('url') || cleanHeaders[25].includes('link') || cleanHeaders[25].includes('map'))) {
+        map[27] = 25;
+      } else if (cleanHeaders.length === 26 && map[24] === 24) {
+        map[27] = 25;
+      }
     }
-    return map;
+
+    // Đảm bảo cột 25 (Phường xã) KHÔNG BAO GIỜ nhận cột URL
+    if (map[25] !== undefined) {
+      const ch = cleanHeaders[map[25]] || '';
+      if (ch.includes('url') || ch.includes('link') || ch.includes('map') || map[25] === map[27]) {
+        delete map[25];
+      }
+    }
+
+    // Đảm bảo cột 26 (Tỉnh thành) KHÔNG BAO GIỜ nhận cột URL
+    if (map[26] !== undefined) {
+      const ch = cleanHeaders[map[26]] || '';
+      if (ch.includes('url') || ch.includes('link') || ch.includes('map') || map[26] === map[27]) {
+        delete map[26];
+      }
+    }
   }
 
-  activeSchema.forEach(col => {
-    let patterns = [col.name, col.key];
-    if (col.key === 'ward') patterns.push('phường', 'xã', 'phuong', 'ward');
-    if (col.key === 'province') patterns.push('tỉnh', 'thành phố', 'province', 'city');
-    if (col.key === 'url') patterns.push('url', 'link', 'maps', 'map', 'source');
-    if (col.key === 'restaurant_name') patterns.push('nhà hàng', 'quán', 'restaurant', 'khách sạn', 'hotel');
-
-    const found = findIndex(patterns);
-    if (found !== -1) {
-      map[col.id] = found;
-    } else if (!isRestaurant && col.id < headers.length) {
-      map[col.id] = col.id;
+  // Fallback theo chỉ số vị trí cho các cột chuẩn chưa được map
+  for (let c = 0; c < activeSchema.length; c++) {
+    if (map[c] === undefined) {
+      if (isRestaurant && cleanHeaders.length === 26) {
+        if (c === 24 && !usedIndices.has(24)) map[24] = 24;
+        if (c === 27 && !usedIndices.has(25)) map[27] = 25;
+      } else if (!isRestaurant && c < cleanHeaders.length && !usedIndices.has(c)) {
+        map[c] = c;
+      }
     }
-  });
+  }
 
   return map;
 }
@@ -1184,6 +1428,25 @@ function loadSampleIntoTable() {
   dupStats = { total: 0, name: 0, phone: 0, email: 0 };
 
   const isRestaurant = (typeof currentWorkspace !== 'undefined' && currentWorkspace === 'restaurant');
+  if (isRestaurant) {
+    hotelDataset.forEach(item => {
+      if (item.cells && item.cells.length === 26) {
+        const oldAddr = item.cells[24] || '';
+        const oldUrl = item.cells[25] || '';
+        const ext = (typeof extractWardAndProvinceFromAddress === 'function')
+          ? extractWardAndProvinceFromAddress(oldAddr)
+          : { ward: '', province: '' };
+        item.cells = [
+          ...item.cells.slice(0, 24),
+          oldAddr,
+          oldAddr ? ext.ward : '',
+          oldAddr ? ext.province : '',
+          oldUrl
+        ];
+      }
+    });
+  }
+
   const itemType = isRestaurant ? 'nhà hàng' : 'khách sạn';
   updateCurrentFileNameDisplay(isRestaurant ? 'Mau_26_Cot_NhaHang_Chuan.xlsx' : 'Mau_26_Cot_KhachSan_Chuan.xlsx');
   evaluatePassiveProtectionOnDataset();
@@ -1220,9 +1483,15 @@ function handleMergeFiles(event) {
 
 async function executeMergeFiles() {
   if (mergeFilesArray.length === 0) return;
-  showToast('Đang ghép các file theo chuẩn 26 cột...', 'info');
+  const isRestaurant = (typeof currentWorkspace !== 'undefined' && currentWorkspace === 'restaurant');
+  const activeSchema = isRestaurant ? SCHEMA_28_RESTAURANT : SCHEMA_26;
+  const exportHeaders = isRestaurant ? EXPORT_HEADERS_RESTAURANT : EXPORT_HEADERS;
+  const colCount = activeSchema.length;
+  const itemType = isRestaurant ? 'nhà hàng' : 'khách sạn';
 
-  const allMergedRows = [EXPORT_HEADERS];
+  showToast(`Đang ghép các file theo chuẩn ${colCount} cột...`, 'info');
+
+  const allMergedRows = [exportHeaders];
 
   for (const file of mergeFilesArray) {
     const buffer = await file.arrayBuffer();
@@ -1235,7 +1504,7 @@ async function executeMergeFiles() {
     let headerIdx = 0;
     for (let i = 0; i < Math.min(rows.length, 10); i++) {
       const rowStr = (rows[i] || []).join(' ').toLowerCase();
-      if (rowStr.includes('khách sạn') || rowStr.includes('hotel') || rowStr.includes('phone') || rowStr.includes('categoryname')) {
+      if (rowStr.includes('khách sạn') || rowStr.includes('hotel') || rowStr.includes('nhà hàng') || rowStr.includes('restaurant') || rowStr.includes('phone') || rowStr.includes('điện thoại') || rowStr.includes('categoryname') || rowStr.includes('địa chỉ') || rowStr.includes('address') || rowStr.includes('sđt')) {
         headerIdx = i;
         break;
       }
@@ -1246,17 +1515,34 @@ async function executeMergeFiles() {
 
     dataRows.forEach(row => {
       if (!row || row.every(c => String(c).trim() === '')) return;
-      const cells = new Array(26).fill('');
-      for (let colId = 0; colId < 26; colId++) {
+      const cells = new Array(colCount).fill('');
+      for (let colId = 0; colId < colCount; colId++) {
         const srcIdx = map[colId];
         let val = srcIdx !== undefined && srcIdx < row.length ? row[srcIdx] : '';
-        const colDef = SCHEMA_26[colId];
+        const colDef = activeSchema[colId];
         if (colDef.type === 'phone') val = formatPhoneNumber(val);
         else if (colDef.type === 'date') val = normalizeDateString(val);
         else if (colDef.type === 'ai-r') val = normalizeAiReadValue(val);
         else val = String(val || '').trim();
         cells[colId] = val;
       }
+
+      if (isRestaurant) {
+        if (!cells[27] && cells[25] && (cells[25].startsWith('http') || cells[25].includes('google.com/maps') || cells[25].includes('maps/place') || cells[25].includes('goo.gl'))) {
+          cells[27] = cells[25];
+          cells[25] = '';
+        }
+        const rawAddr = cells[24] || '';
+        if (rawAddr && typeof extractWardAndProvinceFromAddress === 'function') {
+          const ext = extractWardAndProvinceFromAddress(rawAddr);
+          if (!cells[25] || cells[25].startsWith('http') || cells[25].includes('google.com/maps')) cells[25] = ext.ward || '';
+          if (!cells[26]) cells[26] = ext.province || '';
+        } else {
+          cells[25] = '';
+          cells[26] = '';
+        }
+      }
+
       allMergedRows.push(cells);
     });
   }
@@ -1268,13 +1554,19 @@ async function executeMergeFiles() {
   }
 
   const workbook = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(workbook, worksheet, 'Merged_26_Cot');
-  XLSX.writeFile(workbook, `Merged_KhachSan_26Cot_${Date.now()}.xlsx`);
-  showToast(`Hợp nhất thành công ${allMergedRows.length - 1} khách sạn!`, 'success');
+  const sheetTitle = isRestaurant ? 'Merged_28_Cot_NhaHang' : 'Merged_26_Cot_KhachSan';
+  XLSX.utils.book_append_sheet(workbook, worksheet, sheetTitle);
+  XLSX.writeFile(workbook, `Merged_${isRestaurant ? 'NhaHang_28Cot' : 'KhachSan_26Cot'}_${Date.now()}.xlsx`);
+  showToast(`Hợp nhất thành công ${allMergedRows.length - 1} ${itemType}!`, 'success');
 }
 
 async function loadMergedIntoMain() {
   if (mergeFilesArray.length === 0) return;
+  const isRestaurant = (typeof currentWorkspace !== 'undefined' && currentWorkspace === 'restaurant');
+  const activeSchema = isRestaurant ? SCHEMA_28_RESTAURANT : SCHEMA_26;
+  const colCount = activeSchema.length;
+  const itemType = isRestaurant ? 'nhà hàng' : 'khách sạn';
+
   showToast('Đang nạp dữ liệu ghép vào bảng...', 'info');
 
   let combinedItems = [];
@@ -1291,7 +1583,7 @@ async function loadMergedIntoMain() {
     let headerIdx = 0;
     for (let i = 0; i < Math.min(rows.length, 10); i++) {
       const rowStr = (rows[i] || []).join(' ').toLowerCase();
-      if (rowStr.includes('khách sạn') || rowStr.includes('hotel') || rowStr.includes('phone') || rowStr.includes('categoryname')) {
+      if (rowStr.includes('khách sạn') || rowStr.includes('hotel') || rowStr.includes('nhà hàng') || rowStr.includes('restaurant') || rowStr.includes('phone') || rowStr.includes('điện thoại') || rowStr.includes('categoryname') || rowStr.includes('địa chỉ') || rowStr.includes('address') || rowStr.includes('sđt')) {
         headerIdx = i;
         break;
       }
@@ -1302,17 +1594,34 @@ async function loadMergedIntoMain() {
 
     dataRows.forEach(row => {
       if (!row || row.every(c => String(c).trim() === '')) return;
-      const cells = new Array(26).fill('');
-      for (let colId = 0; colId < 26; colId++) {
+      const cells = new Array(colCount).fill('');
+      for (let colId = 0; colId < colCount; colId++) {
         const srcIdx = map[colId];
         let val = srcIdx !== undefined && srcIdx < row.length ? row[srcIdx] : '';
-        const colDef = SCHEMA_26[colId];
+        const colDef = activeSchema[colId];
         if (colDef.type === 'phone') val = formatPhoneNumber(val);
         else if (colDef.type === 'date') val = normalizeDateString(val);
         else if (colDef.type === 'ai-r') val = normalizeAiReadValue(val);
         else val = String(val || '').trim();
         cells[colId] = val;
       }
+
+      if (isRestaurant) {
+        if (!cells[27] && cells[25] && (cells[25].startsWith('http') || cells[25].includes('google.com/maps') || cells[25].includes('maps/place') || cells[25].includes('goo.gl'))) {
+          cells[27] = cells[25];
+          cells[25] = '';
+        }
+        const rawAddr = cells[24] || '';
+        if (rawAddr && typeof extractWardAndProvinceFromAddress === 'function') {
+          const ext = extractWardAndProvinceFromAddress(rawAddr);
+          if (!cells[25] || cells[25].startsWith('http') || cells[25].includes('google.com/maps')) cells[25] = ext.ward || '';
+          if (!cells[26]) cells[26] = ext.province || '';
+        } else {
+          cells[25] = '';
+          cells[26] = '';
+        }
+      }
+
       combinedItems.push({
         id: itemCounter++,
         originalStt: itemCounter,
@@ -1339,8 +1648,6 @@ async function loadMergedIntoMain() {
   applyFilters();
   updateDupUIStats();
   if (typeof updateFormatUIStats === 'function') updateFormatUIStats();
-  const isRestaurant = (typeof currentWorkspace !== 'undefined' && currentWorkspace === 'restaurant');
-  const itemType = isRestaurant ? 'nhà hàng' : 'khách sạn';
   switchTab(isRestaurant ? 'restaurant' : 'main');
   showToast(`Đã nạp ${hotelDataset.length} ${itemType} đã ghép vào ${isRestaurant ? 'Nhà Hàng' : 'Trang Chủ'}!`, 'success');
   if (typeof saveWorkspaceState === 'function') {

@@ -2851,6 +2851,26 @@ async function handleHistoryFileImport(event) {
           cells[colId] = val;
         }
 
+        if (isRes) {
+          if (!cells[27] && cells[25] && (cells[25].startsWith('http') || cells[25].includes('google.com/maps') || cells[25].includes('maps/place') || cells[25].includes('goo.gl'))) {
+            cells[27] = cells[25];
+            cells[25] = '';
+          }
+          const rawAddr = cells[24] || '';
+          if (rawAddr && typeof extractWardAndProvinceFromAddress === 'function') {
+            const ext = extractWardAndProvinceFromAddress(rawAddr);
+            if (!cells[25] || cells[25].startsWith('http') || cells[25].includes('google.com/maps')) {
+              cells[25] = ext.ward || '';
+            }
+            if (!cells[26]) {
+              cells[26] = ext.province || '';
+            }
+          } else {
+            cells[25] = '';
+            cells[26] = '';
+          }
+        }
+
         let reasonVal = '';
         if (reasonColIdx !== -1 && reasonColIdx < row.length) {
           reasonVal = String(row[reasonColIdx] || '').trim();
