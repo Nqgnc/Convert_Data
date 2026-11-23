@@ -4011,6 +4011,12 @@ td.history-col-stt {
   border: 1px solid #fcd34d;
 }
 
+.badge-reason-address {
+  background: #f3e8ff;
+  color: #6b21a8;
+  border: 1px solid #d8b4fe;
+}
+
 .badge-reason-province {
   background: #e0e7ff;
   color: #3730a3;
@@ -4055,6 +4061,11 @@ td.history-col-stt {
   background: #451a03;
   color: #fcd34d;
   border-color: #78350f;
+}
+[data-theme="dark"] .badge-reason-address {
+  background: #3b0764;
+  color: #d8b4fe;
+  border-color: #6b21a8;
 }
 [data-theme="dark"] .badge-reason-province {
   background: #1e1b4b;

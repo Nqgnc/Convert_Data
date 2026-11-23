@@ -216,16 +216,16 @@
             </button>
             <!-- NÚT XÓA DỮ LIỆU CÓ DROPDOWN CHỌN XÓA THƯỜNG / XÓA THÔNG MINH -->
             <div class="dup-delete-btn-group" id="dupDeleteBtnGroup" style="position: relative; display: inline-flex;">
-              <button type="button" class="btn btn-danger" id="btnOpenDupDeleteDropdown" onclick="toggleDupDeleteDropdown(event)" title="Nhấn để chọn phương thức xóa dữ liệu trùng lặp" style="display: inline-flex; align-items: center; gap: 6px;">
+              <button type="button" class="btn btn-danger" id="btnOpenDupDeleteDropdown" onclick="openDupDeleteModal('normal')" title="Xóa các cơ sở trùng lặp (giữ lại cơ sở gốc)" style="display: inline-flex; align-items: center; gap: 6px;">
                 <span>🗑️ Xóa dữ liệu</span>
-                <span class="dup-delete-caret">▾</span>
+                <span class="dup-delete-caret" onclick="event.stopPropagation(); toggleDupDeleteDropdown(event);">▾</span>
               </button>
               <div class="dup-delete-dropdown-menu" id="dupDeleteDropdownMenu" style="display: none;" onclick="event.stopPropagation()">
                 <button type="button" class="dup-delete-item" id="optDupDeleteNormal" onclick="selectDupDeleteMode('normal')">
                   <div class="dup-delete-item-icon">🗑️</div>
                   <div class="dup-delete-item-info">
-                    <div class="dup-delete-item-title">Xóa thường</div>
-                    <div class="dup-delete-item-desc">Giữ lại cơ sở gốc đầu tiên, xóa các cơ sở trùng lặp và chuyển vào lịch sử lọc.</div>
+                    <div class="dup-delete-item-title">Xóa thường (Giữ gốc)</div>
+                    <div class="dup-delete-item-desc">Giữ lại toàn bộ cơ sở gốc, chỉ xóa các cơ sở bị đánh dấu trùng và chuyển vào lịch sử lọc.</div>
                   </div>
                 </button>
                 <button type="button" class="dup-delete-item" id="optDupDeleteSmart" onclick="selectDupDeleteMode('smart')">
@@ -247,16 +247,16 @@
         </div>
 
         <div class="dup-criteria-wrapper">
-          <div class="dup-criteria-title">
-            <span>🎯</span> Chọn tiêu chí kiểm tra trùng lặp (Chỉ chọn duy nhất 1 tiêu chí tại 1 thời điểm: Tên HOẶC Phone HOẶC Email):
+          <div class="dup-criteria-title" id="dupCriteriaTitle">
+            <span>🎯</span> <span id="dupCriteriaTitleText">Chọn tiêu chí kiểm tra trùng lặp (Chỉ chọn duy nhất 1 tiêu chí tại 1 thời điểm: Tên HOẶC Phone HOẶC Email):</span>
           </div>
           <div class="dup-checkbox-grid">
             <!-- Nút tích 1: Tên nhà cung cấp -->
             <label class="dup-checkbox-card active" id="labelDupName">
               <input type="checkbox" id="chkDupName" checked onchange="onDupCriteriaChange('name')">
               <div class="dup-checkbox-info">
-                <span class="dup-checkbox-name">🏨 Tên nhà cung cấp (Cột Tên khách sạn)</span>
-                <span class="dup-checkbox-desc">Đánh dấu số thứ tự [Trùng #STT] của cơ sở gốc đầu tiên sau tên các cơ sở trùng lặp</span>
+                <span class="dup-checkbox-name" id="labelDupNameTitle">🏨 Tên nhà cung cấp (Cột Tên khách sạn)</span>
+                <span class="dup-checkbox-desc" id="labelDupNameDesc">Đánh dấu số thứ tự [Trùng #STT] của cơ sở gốc đầu tiên sau tên các cơ sở trùng lặp</span>
               </div>
             </label>
 
@@ -264,17 +264,17 @@
             <label class="dup-checkbox-card" id="labelDupPhone">
               <input type="checkbox" id="chkDupPhone" onchange="onDupCriteriaChange('phone')">
               <div class="dup-checkbox-info">
-                <span class="dup-checkbox-name">📞 Số điện thoại (Cột Phone)</span>
-                <span class="dup-checkbox-desc">Đánh dấu số thứ tự [Trùng #STT] của cơ sở gốc đầu tiên sau các số điện thoại trùng lặp</span>
+                <span class="dup-checkbox-name" id="labelDupPhoneTitle">📞 Số điện thoại (Cột Phone)</span>
+                <span class="dup-checkbox-desc" id="labelDupPhoneDesc">Đánh dấu số thứ tự [Trùng #STT] của cơ sở gốc đầu tiên sau các số điện thoại trùng lặp</span>
               </div>
             </label>
 
-            <!-- Nút tích 3: Email -->
+            <!-- Nút tích 3: Email / Địa chỉ -->
             <label class="dup-checkbox-card" id="labelDupEmail">
               <input type="checkbox" id="chkDupEmail" onchange="onDupCriteriaChange('email')">
               <div class="dup-checkbox-info">
-                <span class="dup-checkbox-name">✉️ Email (Cột Email)</span>
-                <span class="dup-checkbox-desc">Đánh dấu số thứ tự [Trùng #STT] của cơ sở gốc đầu tiên sau các địa chỉ email trùng lặp</span>
+                <span class="dup-checkbox-name" id="labelDupEmailTitle">✉️ Email (Cột Email)</span>
+                <span class="dup-checkbox-desc" id="labelDupEmailDesc">Đánh dấu số thứ tự [Trùng #STT] của cơ sở gốc đầu tiên sau các địa chỉ email trùng lặp</span>
               </div>
             </label>
           </div>
@@ -1214,7 +1214,7 @@
 
       <div class="modal-body" style="padding: 18px 22px; display: flex; flex-direction: column; gap: 14px;">
         <div style="font-size: 0.86rem; color: var(--text-muted); line-height: 1.5;" id="dupDeleteRuleDesc">
-          Quy tắc xóa: Hệ thống sẽ <strong>giữ lại cơ sở đầu tiên tìm thấy</strong>, và loại bỏ toàn bộ các dòng bị trùng lặp đứng phía sau theo các tiêu chí đã chọn.
+          Quy tắc xóa: Hệ thống sẽ <strong>giữ lại toàn bộ cơ sở gốc (được đánh dấu ⭐ Gốc)</strong>, và <strong>chỉ xóa các dòng bị đánh dấu ⚠️ Trùng</strong>. Cơ sở gốc luôn được bảo tồn trên bảng chính để làm dữ liệu gốc.
         </div>
 
         <div style="display: flex; flex-direction: column; gap: 10px;">
@@ -1224,7 +1224,7 @@
             <div style="display: flex; flex-direction: column; gap: 2px;">
               <span style="font-weight: 700; color: var(--text-main); font-size: 0.88rem;">📄 1. Xóa theo tệp (Bảng hiện tại)</span>
               <span style="font-size: 0.78rem; color: var(--text-muted);">
-                Chỉ xóa các dòng trùng lặp trong tệp dữ liệu đang hiển thị. Giữ nguyên Kho DB.
+                Chỉ xóa các dòng bị đánh dấu [Trùng]. Cơ sở gốc [Gốc] luôn được giữ lại an toàn trên bảng chính.
                 (<strong id="dupDeleteFileCount" style="color: var(--danger);">0</strong> dòng trùng có thể xóa)
               </span>
             </div>

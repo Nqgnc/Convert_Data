@@ -95,12 +95,15 @@ function switchActiveWarningType(type) {
         item.dupNameFirstStt = null;
         item.dupPhoneFirstStt = null;
         item.dupEmailFirstStt = null;
+        item.dupAddressFirstStt = null;
         item.hasDupNameFollowers = false;
         item.hasDupPhoneFollowers = false;
         item.hasDupEmailFollowers = false;
+        item.hasDupAddressFollowers = false;
         item.dupDbName = false;
         item.dupDbPhone = false;
         item.dupDbEmail = false;
+        item.dupDbAddress = false;
 
         // Tắt cờ smart filter
         item.isSmartWarned = false;
@@ -150,19 +153,22 @@ function switchActiveWarningType(type) {
         item.dupNameFirstStt = null;
         item.dupPhoneFirstStt = null;
         item.dupEmailFirstStt = null;
+        item.dupAddressFirstStt = null;
         item.hasDupNameFollowers = false;
         item.hasDupPhoneFollowers = false;
         item.hasDupEmailFollowers = false;
+        item.hasDupAddressFollowers = false;
         item.dupDbName = false;
         item.dupDbPhone = false;
         item.dupDbEmail = false;
+        item.dupDbAddress = false;
       });
     }
     updateFormatUIStats();
 
     // 2. TẮT GIAO DIỆN TRÙNG LẶP
     dupCheckPerformed = false;
-    dupStats = { total: 0, name: 0, phone: 0, email: 0, mode: 'file' };
+    dupStats = { total: 0, name: 0, phone: 0, email: 0, address: 0, mode: 'file' };
     const btnToggleDup = document.getElementById('btnToggleDupFilter');
     if (btnToggleDup) btnToggleDup.textContent = '👁️ Chỉ xem các dòng trùng';
     const dupStatus = document.getElementById('dupCheckStatus');
@@ -2736,10 +2742,10 @@ function applyFilters() {
     displayedDataset.sort((a, b) => {
       const rootA = (typeof getDupRootStt === 'function')
         ? getDupRootStt(a)
-        : (a.dupPhoneFirstStt || a.dupEmailFirstStt || a.dupNameFirstStt || a.dupRootStt || (a.isDupFirst ? a.originalStt : a.originalStt));
+        : (a.dupPhoneFirstStt || a.dupEmailFirstStt || a.dupAddressFirstStt || a.dupNameFirstStt || a.dupRootStt || (a.isDupFirst ? a.originalStt : a.originalStt));
       const rootB = (typeof getDupRootStt === 'function')
         ? getDupRootStt(b)
-        : (b.dupPhoneFirstStt || b.dupEmailFirstStt || b.dupNameFirstStt || b.dupRootStt || (b.isDupFirst ? b.originalStt : b.originalStt));
+        : (b.dupPhoneFirstStt || b.dupEmailFirstStt || b.dupAddressFirstStt || b.dupNameFirstStt || b.dupRootStt || (b.isDupFirst ? b.originalStt : b.originalStt));
 
       if (rootA !== rootB) {
         return rootA - rootB;

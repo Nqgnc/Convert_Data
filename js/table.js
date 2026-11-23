@@ -76,6 +76,9 @@ function saveWorkspaceState(wsKey) {
   ws.dupCheckPerformed = dupCheckPerformed;
   ws.dupCheckMode = dupCheckMode;
   ws.dupStats = { ...dupStats };
+  ws.selectedDupCriteria = document.getElementById('chkDupName')?.checked
+    ? 'name'
+    : (document.getElementById('chkDupPhone')?.checked ? 'phone' : 'third');
 
   // 5. Filter History
   ws.filterHistoryList = filterHistoryList;
@@ -183,7 +186,11 @@ function restoreWorkspaceState(wsKey) {
   // 4. Phục hồi Duplicate Check
   dupCheckPerformed = !!ws.dupCheckPerformed;
   dupCheckMode = ws.dupCheckMode || 'file';
-  dupStats = { ...(ws.dupStats || { total: 0, name: 0, phone: 0, email: 0 }) };
+  dupStats = { ...(ws.dupStats || { total: 0, name: 0, phone: 0, email: 0, address: 0 }) };
+  const crit = ws.selectedDupCriteria || 'name';
+  if (typeof onDupCriteriaChange === 'function') {
+    onDupCriteriaChange(crit === 'third' ? 'email' : crit);
+  }
 
   // 5. Phục hồi Filter History
   filterHistoryList = ws.filterHistoryList || [];
@@ -368,6 +375,11 @@ function updateWorkspaceThemeUI(wsKey) {
   const pillPassiveFilter = document.getElementById('pillPassiveFilter');
   if (pillPassiveFilter) {
     pillPassiveFilter.style.display = isRestaurant ? 'inline-flex' : 'none';
+  }
+
+  // Cập nhật khối Quản lý trùng lặp theo Tab (Địa chỉ ở Nhà hàng, Email ở Khách sạn)
+  if (typeof updateDupCriteriaUI === 'function') {
+    updateDupCriteriaUI(isRestaurant);
   }
 
   if (isRestaurant) {
@@ -713,7 +725,7 @@ function renderTable() {
     if (currentFilter === 'duplicate') {
       const getRoot = (typeof getDupRootStt === 'function')
         ? getDupRootStt
-        : (item => (item ? (item.dupPhoneFirstStt || item.dupEmailFirstStt || item.dupNameFirstStt || item.dupRootStt || (item.isDupFirst ? item.originalStt : null)) : null));
+        : (item => (item ? (item.dupPhoneFirstStt || item.dupEmailFirstStt || item.dupAddressFirstStt || item.dupNameFirstStt || item.dupRootStt || (item.isDupFirst ? item.originalStt : null)) : null));
       const curRoot = getRoot(row);
       const prevRow = pageRows[idx - 1];
       const prevRoot = prevRow ? getRoot(prevRow) : null;
@@ -763,7 +775,7 @@ function renderTable() {
       if (row.isDupDb) {
         dupSttWarning = `<span class="stt-dup-warning stt-dup-db-warning" title="⚠️ Dữ liệu này bị trùng với bản ghi trong kho IndexedDB">⚠️ Trùng kho DB</span>`;
       } else {
-        const firstRef = row.dupNameFirstStt || row.dupPhoneFirstStt || row.dupEmailFirstStt || '';
+        const firstRef = row.dupNameFirstStt || row.dupPhoneFirstStt || row.dupEmailFirstStt || row.dupAddressFirstStt || '';
         dupSttWarning = `<span class="stt-dup-warning" title="Dòng trùng lặp (Đứng sau cơ sở gốc #${firstRef})">⚠️ Trùng${firstRef ? ' #' + firstRef : ''}</span>`;
       }
     } else if (isDupFirst) {
@@ -895,6 +907,16 @@ function renderTable() {
       } else if (colDef.type === 'url') {
         const linkHref = val.startsWith('http') ? val : `https://${val}`;
         rowHtml += `<td class="col-maps" data-col-id="${colId}" style="text-align: center;"><a class="cell-link" href="${escapeHtml(linkHref)}" target="_blank" rel="noreferrer">📍 Mở Maps</a></td>`;
+      } else if (colDef.key === 'address') {
+        let addrDupTag = '';
+        if (row.isDup && row.isDupDb && row.dupDbAddress) {
+          addrDupTag = ` <span class="badge-dup-tag badge-dup-db-tag" title="Trùng Địa chỉ với dữ liệu trong kho DB">[Trùng kho DB]</span>`;
+        } else if (row.dupAddressFirstStt && row.isDup) {
+          addrDupTag = ` <span class="badge-dup-tag" title="Trùng Địa chỉ với cơ sở gốc tại STT #${row.dupAddressFirstStt}">[Trùng #${row.dupAddressFirstStt}]</span>`;
+        } else if (row.hasDupAddressFollowers) {
+          addrDupTag = ` <span class="badge-dup-orig-tag" title="Địa chỉ gốc đầu tiên tại STT #${displayStt}">[Gốc #${displayStt}]</span>`;
+        }
+        rowHtml += `<td class="${editableClass}" data-col-id="${colId}"><div class="cell-text-truncated" title="${escapeHtml(val)}">${escapeHtml(val)}${addrDupTag}</div></td>`;
       } else if (colDef.key === 'ward') {
         rowHtml += `<td class="${editableClass}" data-col-id="${colId}"><span class="badge-cat-tag" style="background: var(--primary-light); color: var(--primary); font-weight: 600;" title="${escapeHtml(val)}">🏘️ ${escapeHtml(val)}</span></td>`;
       } else if (colDef.key === 'province') {

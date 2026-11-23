@@ -813,6 +813,7 @@ function getDupRootStt(item) {
   if (!item) return 999999;
   if (item.dupPhoneFirstStt) return item.dupPhoneFirstStt;
   if (item.dupEmailFirstStt) return item.dupEmailFirstStt;
+  if (item.dupAddressFirstStt) return item.dupAddressFirstStt;
   if (item.dupNameFirstStt) return item.dupNameFirstStt;
   if (item.dupRootStt) return item.dupRootStt;
   if (item.isDupFirst) return item.originalStt || 0;

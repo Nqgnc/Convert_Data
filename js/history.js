@@ -280,6 +280,7 @@ const REASON_METADATA = {
   'Trùng tên': { label: 'Trùng tên', icon: '🏷️' },
   'Trùng SĐT': { label: 'Trùng Số điện thoại', icon: '📞' },
   'Trùng Email': { label: 'Trùng Email', icon: '✉️' },
+  'Trùng địa chỉ': { label: 'Trùng Địa chỉ', icon: '📍' },
   'Trùng lặp': { label: 'Trùng lặp khác', icon: '📑' },
   'Khác tỉnh thành': { label: 'Khác tỉnh thành', icon: '📍' },
   'Từ khóa Smart Filter': { label: 'Từ khóa (Smart Filter)', icon: '🔍' },
@@ -299,6 +300,7 @@ function getHistoryReasonKey(reason) {
   if (r.includes('Trùng tên')) return 'Trùng tên';
   if (r.includes('Trùng SĐT')) return 'Trùng SĐT';
   if (r.includes('Trùng Email')) return 'Trùng Email';
+  if (r.includes('Trùng địa chỉ')) return 'Trùng địa chỉ';
   if (r.includes('Trùng lặp')) return 'Trùng lặp';
   if (r.includes('tỉnh thành')) return 'Khác tỉnh thành';
   if (r.includes('từ khóa') || r.includes('cảnh báo')) return 'Từ khóa Smart Filter';
@@ -1657,6 +1659,7 @@ function renderHistoryRowHtml(entry, index) {
   if (entry.reason && entry.reason.includes('Trùng tên')) reasonBadgeClass = 'badge-reason-name';
   else if (entry.reason && entry.reason.includes('Trùng SĐT')) reasonBadgeClass = 'badge-reason-phone';
   else if (entry.reason && entry.reason.includes('Trùng Email')) reasonBadgeClass = 'badge-reason-email';
+  else if (entry.reason && entry.reason.includes('Trùng địa chỉ')) reasonBadgeClass = 'badge-reason-address';
   else if (entry.reason && entry.reason.includes('tỉnh thành')) reasonBadgeClass = 'badge-reason-province';
   else if (entry.reason && entry.reason.includes('từ khóa')) reasonBadgeClass = 'badge-reason-smart';
   else if (entry.reason && (entry.reason.includes('dấu -') || entry.reason.includes('dấu (-)') || entry.reason.includes('Chứa dấu -') || entry.reason.includes('Tên chứa dấu (-)'))) reasonBadgeClass = 'badge-reason-dash';
