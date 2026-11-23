@@ -375,6 +375,11 @@ function getTableFilteredOutItems() {
         const extracted = (typeof extractProvinceFromAddress === 'function') ? extractProvinceFromAddress(address) : '';
         reason = extracted ? `Khác tỉnh thành (${extracted})` : 'Khác tỉnh thành';
       }
+    } else if (typeof selectedCategories !== 'undefined' && selectedCategories && selectedCategories.size > 0) {
+      const itemCat = String((item.cells && item.cells[3]) || '').trim();
+      if (!selectedCategories.has(itemCat)) {
+        reason = itemCat ? `Khác loại hình (${itemCat})` : 'Khác loại hình';
+      }
     } else if (filterCategoryVal && item.cells && item.cells[3] !== filterCategoryVal) {
       reason = `Khác phân loại (${filterCategoryVal})`;
     } else if (filterStaffVal && item.cells && item.cells[6] !== filterStaffVal) {

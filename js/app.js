@@ -36,6 +36,7 @@ function initDropzone() {
 window.addEventListener('DOMContentLoaded', () => {
   initIndexedDB();
   initProvinceList();
+  if (typeof populateCategoryDropdown === 'function') populateCategoryDropdown();
   initDropzone();
 
   // Khôi phục trạng thái Giao diện Sáng / Tối đã lưu

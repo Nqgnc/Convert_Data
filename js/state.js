@@ -11,6 +11,7 @@ let searchQuery = '';
 let currentMainSearchColumn = 'all';
 let filterStaffVal = '';
 let filterCategoryVal = '';
+let selectedCategories = new Set();
 let selectedProvinces = new Set();
 let currentPage = 1;
 let isStickyEnabled = true;
@@ -189,6 +190,7 @@ function createDefaultWorkspaceState(type = 'hotel') {
     currentMainSearchColumn: 'all',
     filterStaffVal: '',
     filterCategoryVal: '',
+    selectedCategories: new Set(),
     selectedProvinces: new Set(),
     currentPage: 1,
     isStickyEnabled: true,

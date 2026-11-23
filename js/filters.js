@@ -1929,6 +1929,7 @@ function initProvinceList() {
 
 function toggleProvinceDropdown(event) {
   event.stopPropagation();
+  if (typeof closeCategoryDropdown === 'function') closeCategoryDropdown();
   const panel = document.getElementById('provinceDropdownPanel');
   const isVisible = panel.style.display === 'flex';
   panel.style.display = isVisible ? 'none' : 'flex';
@@ -1949,6 +1950,11 @@ document.addEventListener('click', (e) => {
   const wrapper = document.getElementById('provincePickerWrapper');
   if (wrapper && !wrapper.contains(e.target)) {
     closeProvinceDropdown();
+  }
+
+  const catWrapper = document.getElementById('categoryPickerWrapper');
+  if (catWrapper && !catWrapper.contains(e.target)) {
+    closeCategoryDropdown();
   }
 
   const colWrapper = document.getElementById('mainSearchColSelector');
@@ -2006,48 +2012,247 @@ function updateProvinceTriggerButton() {
   const btn = document.getElementById('provincePickerBtn');
   const label = document.getElementById('provinceBtnLabel');
   const badge = document.getElementById('provinceSelectedCountBadge');
+  if (!btn || !label) return;
   const count = selectedProvinces.size;
 
-  badge.textContent = `${count}/63`;
+  if (badge) badge.textContent = `${count}/63`;
 
   if (count === 0) {
     label.textContent = `📍 Chọn Tỉnh thành (0)`;
     btn.classList.remove('has-selected');
+    btn.title = 'Chọn Tỉnh thành';
   } else if (count === 63) {
     label.textContent = `📍 Tỉnh thành: Tất cả (63)`;
     btn.classList.add('has-selected');
+    btn.title = 'Tất cả 63 tỉnh thành';
   } else if (count <= 2) {
     const names = Array.from(selectedProvinces).join(', ');
     label.textContent = `📍 ${names}`;
     btn.classList.add('has-selected');
+    btn.title = names;
   } else {
     const first = Array.from(selectedProvinces)[0];
     label.textContent = `📍 ${first} (+${count - 1})`;
     btn.classList.add('has-selected');
+    btn.title = Array.from(selectedProvinces).join(', ');
   }
 }
 
+// ========================================================
+// CATEGORY PICKER LOGIC (CHỌN LOẠI HÌNH CATEGORY)
+// ========================================================
+function populateCategoryDropdown() {
+  const container = document.getElementById('categoryCheckboxList');
+  if (!container) return;
+
+  const cats = new Set();
+  if (typeof hotelDataset !== 'undefined' && Array.isArray(hotelDataset)) {
+    hotelDataset.forEach(item => {
+      const val = (item.cells && item.cells[3]) ? String(item.cells[3]).trim() : '';
+      if (val) cats.add(val);
+    });
+  }
+
+  const catList = Array.from(cats).sort((a, b) => a.localeCompare(b, 'vi'));
+  const totalCats = catList.length;
+
+  if (typeof selectedCategories === 'undefined' || !selectedCategories) {
+    selectedCategories = new Set();
+  }
+
+  // Loại bỏ các category đã chọn nhưng không còn trong dataset mới
+  for (const c of Array.from(selectedCategories)) {
+    if (!cats.has(c)) {
+      selectedCategories.delete(c);
+    }
+  }
+
+  if (catList.length === 0) {
+    container.innerHTML = '<div style="padding: 10px; color: var(--text-muted); font-size: 0.8rem; text-align: center;">Chưa có dữ liệu loại hình</div>';
+  } else {
+    container.innerHTML = catList.map(cat => {
+      const isChecked = selectedCategories.has(cat);
+      return `
+        <label class="category-item-label" data-category-name="${escapeHtml(cat.toLowerCase())}" data-category-full="${escapeHtml(cat)}">
+          <input type="checkbox" value="${escapeHtml(cat)}" ${isChecked ? 'checked' : ''} onchange="onCategoryCheckboxChange(event)">
+          <span>${escapeHtml(cat)}</span>
+        </label>
+      `;
+    }).join('');
+  }
+
+  updateCategoryTriggerButton(totalCats);
+}
+
+function toggleCategoryDropdown(event) {
+  if (event) event.stopPropagation();
+  if (typeof closeProvinceDropdown === 'function') closeProvinceDropdown();
+  const panel = document.getElementById('categoryDropdownPanel');
+  if (!panel) return;
+  const isVisible = panel.style.display === 'flex';
+  panel.style.display = isVisible ? 'none' : 'flex';
+  if (!isVisible) {
+    const searchInput = document.getElementById('categorySearchInput');
+    if (searchInput) {
+      searchInput.value = '';
+      filterCategoryCheckboxList();
+      searchInput.focus();
+    }
+  }
+}
+
+function closeCategoryDropdown() {
+  const panel = document.getElementById('categoryDropdownPanel');
+  if (panel && panel.style.display !== 'none') {
+    panel.style.display = 'none';
+    applyFilters();
+  }
+}
+
+let categorySearchDebounceTimer = null;
+
+function onCategorySearchInput(event) {
+  if (categorySearchDebounceTimer) {
+    clearTimeout(categorySearchDebounceTimer);
+  }
+  categorySearchDebounceTimer = setTimeout(() => {
+    filterCategoryCheckboxList();
+  }, 100);
+}
+
+function filterCategoryCheckboxList() {
+  const input = document.getElementById('categorySearchInput');
+  const rawQ = input ? input.value : '';
+  const q = rawQ.trim().toLowerCase();
+  const items = document.querySelectorAll('#categoryCheckboxList .category-item-label');
+  const stripTones = (typeof removeVietnameseTones === 'function') ? removeVietnameseTones : (s => s);
+  const qNoTone = stripTones(q);
+
+  items.forEach(item => {
+    if (!q) {
+      item.style.display = 'flex';
+      return;
+    }
+    const catFull = item.getAttribute('data-category-full') || item.getAttribute('data-category-name') || '';
+    const catTrim = catFull.trim().toLowerCase();
+    const catTrimNoTone = stripTones(catTrim);
+
+    let match = false;
+    if (q.length === 1) {
+      // 1 ký tự: hiện lên toàn bộ những category có chữ đó đứng ở đầu câu, không phân định hoa thường
+      match = catTrim.startsWith(q) || catTrimNoTone.startsWith(qNoTone);
+    } else {
+      // Từ 2 ký tự trở lên: các category bao gồm các ký tự được viết dính liền nhau giống ô tìm kiếm
+      match = catTrim.includes(q) || catTrimNoTone.includes(qNoTone);
+    }
+
+    if (match) {
+      item.style.display = 'flex';
+    } else {
+      item.style.display = 'none';
+    }
+  });
+}
+
+function onCategoryCheckboxChange(event) {
+  clearForceVisibleFlags();
+  const catName = event.target.value;
+  if (typeof selectedCategories === 'undefined' || !selectedCategories) {
+    selectedCategories = new Set();
+  }
+  if (event.target.checked) {
+    selectedCategories.add(catName);
+  } else {
+    selectedCategories.delete(catName);
+  }
+  currentPage = 1;
+  updateCategoryTriggerButton();
+  applyFilters();
+}
+
+function selectAllCategories(select) {
+  clearForceVisibleFlags();
+  const checkboxes = document.querySelectorAll('#categoryCheckboxList input[type="checkbox"]');
+  if (typeof selectedCategories === 'undefined' || !selectedCategories) {
+    selectedCategories = new Set();
+  }
+  selectedCategories.clear();
+  checkboxes.forEach(cb => {
+    cb.checked = select;
+    if (select) selectedCategories.add(cb.value);
+  });
+  currentPage = 1;
+  updateCategoryTriggerButton();
+  applyFilters();
+}
+
+function updateCategoryTriggerButton(totalCats) {
+  const btn = document.getElementById('categoryPickerBtn');
+  const label = document.getElementById('categoryBtnLabel');
+  const badge = document.getElementById('categorySelectedCountBadge');
+  if (!btn || !label) return;
+
+  const count = (typeof selectedCategories !== 'undefined' && selectedCategories) ? selectedCategories.size : 0;
+
+  if (typeof totalCats === 'undefined') {
+    const checkboxes = document.querySelectorAll('#categoryCheckboxList input[type="checkbox"]');
+    totalCats = checkboxes.length;
+  }
+
+  if (badge) {
+    badge.textContent = `${count}/${totalCats}`;
+  }
+
+  const selectedArray = (typeof selectedCategories !== 'undefined' && selectedCategories) ? Array.from(selectedCategories) : [];
+
+  if (count === 0) {
+    label.innerHTML = '<span class="cat-text">Chọn loại hình Category</span>';
+    btn.classList.remove('has-selected');
+    btn.title = 'Chọn loại hình Category';
+  } else if (totalCats > 0 && count === totalCats) {
+    label.innerHTML = `<span class="cat-text">Category: Tất cả (${count})</span>`;
+    btn.classList.add('has-selected');
+    btn.title = `Đã chọn tất cả ${count} loại hình Category: ${selectedArray.join(', ')}`;
+  } else if (count === 1) {
+    const name = selectedArray[0];
+    label.innerHTML = `<span class="cat-text">${escapeHtml(name)}</span>`;
+    btn.classList.add('has-selected');
+    btn.title = name;
+  } else if (count === 2) {
+    const name1 = selectedArray[0];
+    const name2 = selectedArray[1];
+    label.innerHTML = `<span class="cat-text">${escapeHtml(name1)}, ${escapeHtml(name2)}</span>`;
+    btn.classList.add('has-selected');
+    btn.title = `${name1}, ${name2}`;
+  } else {
+    // Nhiều hơn 2 category: ký hiệu (+n) với n là số lượng category ở đằng sau
+    const first = selectedArray[0];
+    const remainCount = count - 1;
+    label.innerHTML = `<span class="cat-text">${escapeHtml(first)}</span><span class="cat-suffix"> (+${remainCount})</span>`;
+    btn.classList.add('has-selected');
+    btn.title = selectedArray.join(', ');
+  }
+}
 
 // ========================================================
 // DROPDOWN FILTERS & TÌM KIẾM
 // ========================================================
 function populateDropdownFilters() {
   const staffSelect = document.getElementById('filterStaff');
-  const catSelect = document.getElementById('filterCategory');
-
   const staffs = new Set();
-  const cats = new Set();
 
   hotelDataset.forEach(item => {
-    if (item.cells[6]) staffs.add(item.cells[6]);
-    if (item.cells[3]) cats.add(item.cells[3]);
+    if (item.cells && item.cells[6]) staffs.add(item.cells[6]);
   });
 
-  staffSelect.innerHTML = '<option value="">-- Tất cả NV gọi --</option>' + 
-    Array.from(staffs).sort().map(s => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join('');
+  if (staffSelect) {
+    staffSelect.innerHTML = '<option value="">-- Tất cả NV gọi --</option>' + 
+      Array.from(staffs).sort().map(s => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join('');
+    if (filterStaffVal) staffSelect.value = filterStaffVal;
+  }
 
-  catSelect.innerHTML = '<option value="">-- Loại hình Category --</option>' + 
-    Array.from(cats).sort().map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
+  // Cập nhật danh sách loại hình Category theo dữ liệu mới
+  populateCategoryDropdown();
 }
 
 // ========================================================
@@ -2692,7 +2897,12 @@ function applyFilters() {
 
     // 5. BỘ LỌC NHÂN VIÊN & LOẠI HÌNH (Staff & Category filter)
     if (filterStaffVal && item.cells[6] !== filterStaffVal) return false;
-    if (filterCategoryVal && item.cells[3] !== filterCategoryVal) return false;
+    if (typeof selectedCategories !== 'undefined' && selectedCategories && selectedCategories.size > 0) {
+      const itemCat = String((item.cells && item.cells[3]) || '').trim();
+      if (!selectedCategories.has(itemCat)) return false;
+    } else if (filterCategoryVal && item.cells[3] !== filterCategoryVal) {
+      return false;
+    }
 
     // 5.1 BỘ LỌC DỮ LIỆU MỤC TIÊU (HIỂN THỊ DỮ LIỆU MỤC TIÊU)
     // Chỉ hiển thị lên các cơ sở có dữ liệu hợp lệ tại ít nhất một trong các cột mục tiêu thuộc bảng chính

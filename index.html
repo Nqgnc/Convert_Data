@@ -510,9 +510,34 @@
             <option value="">-- Tất cả NV gọi --</option>
           </select>
 
-          <select id="filterCategory" class="filter-select" onchange="onDropdownFilterChange()">
-            <option value="">-- Loại hình Category --</option>
-          </select>
+          <!-- CATEGORY MULTI-SELECT DROPDOWN -->
+          <div class="category-picker-wrapper" id="categoryPickerWrapper">
+            <button type="button" class="filter-select category-btn" id="categoryPickerBtn" onclick="toggleCategoryDropdown(event)">
+              <span id="categoryBtnLabel" class="category-btn-label"><span class="cat-text">Chọn loại hình Category</span></span>
+              <span class="category-btn-arrow" style="font-size: 0.7rem; margin-left: 4px; flex-shrink: 0;">▼</span>
+            </button>
+
+            <!-- DROPDOWN PANEL -->
+            <div class="category-dropdown-panel" id="categoryDropdownPanel" style="display: none;">
+              <div class="category-dropdown-header">
+                <input type="text" id="categorySearchInput" placeholder="🔍 Tìm kiếm loại hình Category..." oninput="onCategorySearchInput(event)">
+                <div class="category-quick-actions">
+                  <button type="button" class="btn-link" onclick="selectAllCategories(true)">Chọn tất cả</button>
+                  <span style="color: var(--border-color);">•</span>
+                  <button type="button" class="btn-link" onclick="selectAllCategories(false)">Bỏ chọn</button>
+                  <span style="margin-left: auto; font-size: 0.76rem; color: var(--text-muted); font-weight: 700;" id="categorySelectedCountBadge">0/0</span>
+                </div>
+              </div>
+              <div class="category-checkbox-list" id="categoryCheckboxList">
+                <!-- CATEGORIES INJECTED HERE VIA JS -->
+              </div>
+              <div style="margin-top: 4px; padding-top: 6px; border-top: 1px solid var(--border-color);">
+                <button type="button" class="btn btn-primary" style="padding: 5px 12px; font-size: 0.8rem; width: 100%; border-radius: var(--radius-sm);" onclick="closeCategoryDropdown()">
+                  Hoàn tất (Áp dụng bộ lọc)
+                </button>
+              </div>
+            </div>
+          </div>
 
           <!-- PROVINCE MULTI-SELECT DROPDOWN (63 TỈNH THÀNH VIỆT NAM) -->
           <div class="province-picker-wrapper" id="provincePickerWrapper">

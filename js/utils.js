@@ -768,7 +768,12 @@ function isItemHiddenByTableFilters(item) {
   }
 
   // 2. Lọc theo Phân loại (Category - cells[3])
-  if (typeof filterCategoryVal !== 'undefined' && filterCategoryVal && item.cells && item.cells[3] !== filterCategoryVal) {
+  if (typeof selectedCategories !== 'undefined' && selectedCategories && selectedCategories.size > 0) {
+    const catVal = String((item.cells && item.cells[3]) || '').trim();
+    if (!selectedCategories.has(catVal)) {
+      return true;
+    }
+  } else if (typeof filterCategoryVal !== 'undefined' && filterCategoryVal && item.cells && item.cells[3] !== filterCategoryVal) {
     return true;
   }
 

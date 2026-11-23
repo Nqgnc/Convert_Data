@@ -55,6 +55,7 @@ function saveWorkspaceState(wsKey) {
   ws.currentMainSearchColumn = currentMainSearchColumn;
   ws.filterStaffVal = document.getElementById('filterStaff')?.value || filterStaffVal;
   ws.filterCategoryVal = document.getElementById('filterCategory')?.value || filterCategoryVal;
+  ws.selectedCategories = new Set(selectedCategories || []);
   ws.selectedProvinces = new Set(selectedProvinces);
   ws.currentPage = currentPage;
   ws.isStickyEnabled = isStickyEnabled;
@@ -166,6 +167,7 @@ function restoreWorkspaceState(wsKey) {
 
   filterStaffVal = ws.filterStaffVal || '';
   filterCategoryVal = ws.filterCategoryVal || '';
+  selectedCategories = new Set(ws.selectedCategories || []);
   selectedProvinces = new Set(ws.selectedProvinces || []);
   currentPage = ws.currentPage || 1;
   isStickyEnabled = (ws.isStickyEnabled !== undefined) ? ws.isStickyEnabled : true;
@@ -266,6 +268,12 @@ function restoreWorkspaceState(wsKey) {
   }
   if (typeof populateDropdownFilters === 'function') {
     populateDropdownFilters();
+  }
+  if (typeof updateProvinceTriggerButton === 'function') {
+    updateProvinceTriggerButton();
+  }
+  if (typeof updateCategoryTriggerButton === 'function') {
+    updateCategoryTriggerButton();
   }
   if (typeof evaluatePassiveProtectionOnDataset === 'function') {
     evaluatePassiveProtectionOnDataset();
