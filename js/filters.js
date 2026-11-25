@@ -2080,16 +2080,24 @@ function populateCategoryDropdown() {
   const container = document.getElementById('categoryCheckboxList');
   if (!container) return;
 
-  const cats = new Set();
+  const catCountMap = new Map();
+  let emptyCount = 0;
+
   if (typeof hotelDataset !== 'undefined' && Array.isArray(hotelDataset)) {
     hotelDataset.forEach(item => {
-      const val = (item.cells && item.cells[3]) ? String(item.cells[3]).trim() : '';
-      if (val) cats.add(val);
+      const val = (item.cells && item.cells[3] !== undefined && item.cells[3] !== null) 
+        ? String(item.cells[3]).trim() 
+        : '';
+      if (!val || val === '-' || val === '') {
+        emptyCount++;
+      } else {
+        catCountMap.set(val, (catCountMap.get(val) || 0) + 1);
+      }
     });
   }
 
-  const catList = Array.from(cats).sort((a, b) => a.localeCompare(b, 'vi'));
-  const totalCats = catList.length;
+  const catList = Array.from(catCountMap.keys()).sort((a, b) => a.localeCompare(b, 'vi'));
+  const totalCats = catList.length + (emptyCount > 0 ? 1 : 0);
 
   if (typeof selectedCategories === 'undefined' || !selectedCategories) {
     selectedCategories = new Set();
@@ -2097,23 +2105,48 @@ function populateCategoryDropdown() {
 
   // Loại bỏ các category đã chọn nhưng không còn trong dataset mới
   for (const c of Array.from(selectedCategories)) {
-    if (!cats.has(c)) {
+    if (c === '__EMPTY__') {
+      if (emptyCount === 0) selectedCategories.delete('__EMPTY__');
+    } else if (!catCountMap.has(c)) {
       selectedCategories.delete(c);
     }
   }
 
-  if (catList.length === 0) {
+  if (totalCats === 0) {
     container.innerHTML = '<div style="padding: 10px; color: var(--text-muted); font-size: 0.8rem; text-align: center;">Chưa có dữ liệu loại hình</div>';
   } else {
-    container.innerHTML = catList.map(cat => {
-      const isChecked = selectedCategories.has(cat);
-      return `
-        <label class="category-item-label" data-category-name="${escapeHtml(cat.toLowerCase())}" data-category-full="${escapeHtml(cat)}">
-          <input type="checkbox" value="${escapeHtml(cat)}" ${isChecked ? 'checked' : ''} onchange="onCategoryCheckboxChange(event)">
-          <span>${escapeHtml(cat)}</span>
+    let html = '';
+
+    // 1. Thêm lựa chọn "Rỗng" nếu có dữ liệu không có category
+    if (emptyCount > 0) {
+      const isChecked = selectedCategories.has('__EMPTY__');
+      html += `
+        <label class="category-item-label category-item-empty" data-category-name="rỗng" data-category-full="Rỗng">
+          <div class="category-item-content">
+            <input type="checkbox" value="__EMPTY__" ${isChecked ? 'checked' : ''} onchange="onCategoryCheckboxChange(event)">
+            <span class="category-name-text" style="font-style: italic; color: var(--text-muted);">Rỗng</span>
+          </div>
+          <span class="category-count-badge">(${emptyCount})</span>
         </label>
       `;
-    }).join('');
+    }
+
+    // 2. Thêm các category thực tế có dữ liệu kèm con số đếm cố định bên phải "(n)"
+    catList.forEach(cat => {
+      const isChecked = selectedCategories.has(cat);
+      const count = catCountMap.get(cat) || 0;
+      html += `
+        <label class="category-item-label" data-category-name="${escapeHtml(cat.toLowerCase())}" data-category-full="${escapeHtml(cat)}">
+          <div class="category-item-content">
+            <input type="checkbox" value="${escapeHtml(cat)}" ${isChecked ? 'checked' : ''} onchange="onCategoryCheckboxChange(event)">
+            <span class="category-name-text">${escapeHtml(cat)}</span>
+          </div>
+          <span class="category-count-badge">(${count})</span>
+        </label>
+      `;
+    });
+
+    container.innerHTML = html;
   }
 
   updateCategoryTriggerButton(totalCats);
@@ -2239,6 +2272,7 @@ function updateCategoryTriggerButton(totalCats) {
   }
 
   const selectedArray = (typeof selectedCategories !== 'undefined' && selectedCategories) ? Array.from(selectedCategories) : [];
+  const displaySelectedNames = selectedArray.map(c => c === '__EMPTY__' ? 'Rỗng' : c);
 
   if (count === 0) {
     label.innerHTML = '<span class="cat-text">Chọn loại hình Category</span>';
@@ -2247,25 +2281,25 @@ function updateCategoryTriggerButton(totalCats) {
   } else if (totalCats > 0 && count === totalCats) {
     label.innerHTML = `<span class="cat-text">Category: Tất cả (${count})</span>`;
     btn.classList.add('has-selected');
-    btn.title = `Đã chọn tất cả ${count} loại hình Category: ${selectedArray.join(', ')}`;
+    btn.title = `Đã chọn tất cả ${count} loại hình Category: ${displaySelectedNames.join(', ')}`;
   } else if (count === 1) {
-    const name = selectedArray[0];
+    const name = displaySelectedNames[0];
     label.innerHTML = `<span class="cat-text">${escapeHtml(name)}</span>`;
     btn.classList.add('has-selected');
     btn.title = name;
   } else if (count === 2) {
-    const name1 = selectedArray[0];
-    const name2 = selectedArray[1];
+    const name1 = displaySelectedNames[0];
+    const name2 = displaySelectedNames[1];
     label.innerHTML = `<span class="cat-text">${escapeHtml(name1)}, ${escapeHtml(name2)}</span>`;
     btn.classList.add('has-selected');
     btn.title = `${name1}, ${name2}`;
   } else {
     // Nhiều hơn 2 category: ký hiệu (+n) với n là số lượng category ở đằng sau
-    const first = selectedArray[0];
+    const first = displaySelectedNames[0];
     const remainCount = count - 1;
     label.innerHTML = `<span class="cat-text">${escapeHtml(first)}</span><span class="cat-suffix"> (+${remainCount})</span>`;
     btn.classList.add('has-selected');
-    btn.title = selectedArray.join(', ');
+    btn.title = displaySelectedNames.join(', ');
   }
 }
 
@@ -2934,7 +2968,9 @@ function applyFilters() {
     if (filterStaffVal && item.cells[6] !== filterStaffVal) return false;
     if (typeof selectedCategories !== 'undefined' && selectedCategories && selectedCategories.size > 0) {
       const itemCat = String((item.cells && item.cells[3]) || '').trim();
-      if (!selectedCategories.has(itemCat)) return false;
+      const isEmpty = (!itemCat || itemCat === '-' || itemCat === '');
+      const matched = (isEmpty && selectedCategories.has('__EMPTY__')) || (!isEmpty && selectedCategories.has(itemCat));
+      if (!matched) return false;
     } else if (filterCategoryVal && item.cells[3] !== filterCategoryVal) {
       return false;
     }

@@ -1788,6 +1788,7 @@ tbody tr.is-passive-protected td.col-stt {
 .category-item-label {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 8px;
   padding: 5px 8px;
   border-radius: var(--radius-sm);
@@ -1796,6 +1797,36 @@ tbody tr.is-passive-protected td.col-stt {
   color: var(--text-main);
   user-select: none;
   transition: background 0.15s;
+}
+
+.category-item-content {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.category-name-text {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.category-count-badge {
+  flex-shrink: 0;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  font-weight: 600;
+  margin-left: auto;
+  padding-left: 6px;
+}
+
+.category-item-empty {
+  border-bottom: 1px dashed var(--border-color);
+  padding-bottom: 6px;
+  margin-bottom: 4px;
 }
 .province-item-label:hover,
 .category-item-label:hover {

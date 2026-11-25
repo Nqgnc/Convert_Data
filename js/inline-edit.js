@@ -144,6 +144,9 @@ function handleMainTableContextMenu(e) {
       });
 
       // 2. Cập nhật số liệu thống kê & áp dụng lại bộ lọc nếu cần
+      if (typeof populateCategoryDropdown === 'function') {
+        populateCategoryDropdown();
+      }
       if (typeof dupCheckPerformed !== 'undefined' && dupCheckPerformed && typeof runDuplicateCheckFile === 'function') {
         runDuplicateCheckFile();
       } else {

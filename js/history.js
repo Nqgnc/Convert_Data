@@ -425,8 +425,10 @@ function getTableFilteredOutItems() {
       }
     } else if (typeof selectedCategories !== 'undefined' && selectedCategories && selectedCategories.size > 0) {
       const itemCat = String((item.cells && item.cells[3]) || '').trim();
-      if (!selectedCategories.has(itemCat)) {
-        reason = itemCat ? `Khác loại hình (${itemCat})` : 'Khác loại hình';
+      const isEmpty = (!itemCat || itemCat === '-' || itemCat === '');
+      const matched = (isEmpty && selectedCategories.has('__EMPTY__')) || (!isEmpty && selectedCategories.has(itemCat));
+      if (!matched) {
+        reason = isEmpty ? 'Khác loại hình (Rỗng)' : (itemCat ? `Khác loại hình (${itemCat})` : 'Khác loại hình');
       }
     } else if (filterCategoryVal && item.cells && item.cells[3] !== filterCategoryVal) {
       reason = `Khác phân loại (${filterCategoryVal})`;
