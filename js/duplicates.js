@@ -11,6 +11,115 @@ function analyzeAndCheckDuplicates() {
 // ========================================================
 // DUPLICATE MANAGEMENT FUNCTIONS (KHỐI QUẢN LÝ TRÙNG LẶP)
 // ========================================================
+let dupCriteriaMode = 1; // 1 | 2 | 3
+
+function toggleDupCriteriaModeDropdown(e) {
+  if (e) e.stopPropagation();
+  const dropdown = document.getElementById('dupCriteriaModeDropdown');
+  if (!dropdown) return;
+  const isShown = dropdown.style.display === 'flex' || dropdown.style.display === 'block';
+  dropdown.style.display = isShown ? 'none' : 'flex';
+}
+
+function closeDupCriteriaModeDropdown() {
+  const dropdown = document.getElementById('dupCriteriaModeDropdown');
+  if (dropdown) dropdown.style.display = 'none';
+}
+
+// Đóng dropdown tiêu chí lọc khi click ra ngoài
+document.addEventListener('click', function(e) {
+  const wrapper = document.getElementById('dupCriteriaModeWrapper');
+  if (wrapper && !wrapper.contains(e.target)) {
+    closeDupCriteriaModeDropdown();
+  }
+});
+
+function setDupCriteriaMode(mode, triggerToast = true) {
+  dupCriteriaMode = mode;
+  closeDupCriteriaModeDropdown();
+
+  // Cập nhật giao diện dropdown items
+  [1, 2, 3].forEach(m => {
+    const opt = document.getElementById(`optDupMode${m}`);
+    if (opt) opt.classList.toggle('active', m === mode);
+  });
+
+  const labelElem = document.getElementById('labelDupCriteriaMode');
+  if (labelElem) {
+    labelElem.textContent = `⚙️ Tiêu chí lọc: ${mode} điều kiện`;
+  }
+
+  // Tùy chỉnh checkbox tương ứng theo chế độ
+  const chkName = document.getElementById('chkDupName');
+  const chkPhone = document.getElementById('chkDupPhone');
+  const chkThird = document.getElementById('chkDupEmail');
+
+  if (mode === 1) {
+    // 1 điều kiện: nếu đang chọn nhiều hơn 1 thì giữ lại cái đầu tiên
+    const selected = [];
+    if (chkName && chkName.checked) selected.push('name');
+    if (chkPhone && chkPhone.checked) selected.push('phone');
+    if (chkThird && chkThird.checked) selected.push('third');
+
+    if (selected.length === 0) {
+      if (chkName) chkName.checked = true;
+      if (chkPhone) chkPhone.checked = false;
+      if (chkThird) chkThird.checked = false;
+    } else if (selected.length > 1) {
+      const keep = selected[0];
+      if (chkName) chkName.checked = (keep === 'name');
+      if (chkPhone) chkPhone.checked = (keep === 'phone');
+      if (chkThird) chkThird.checked = (keep === 'third');
+    }
+  } else if (mode === 2) {
+    // 2 điều kiện: nếu đang chọn khác 2 thì mặc định chọn Tên + SĐT
+    const selected = [];
+    if (chkName && chkName.checked) selected.push('name');
+    if (chkPhone && chkPhone.checked) selected.push('phone');
+    if (chkThird && chkThird.checked) selected.push('third');
+
+    if (selected.length !== 2) {
+      if (chkName) chkName.checked = true;
+      if (chkPhone) chkPhone.checked = true;
+      if (chkThird) chkThird.checked = false;
+    }
+  } else if (mode === 3) {
+    // 3 điều kiện: chọn toàn bộ cả 3
+    if (chkName) chkName.checked = true;
+    if (chkPhone) chkPhone.checked = true;
+    if (chkThird) chkThird.checked = true;
+  }
+
+  // Cập nhật class active cho checkbox cards
+  ['chkDupName', 'chkDupPhone', 'chkDupEmail'].forEach(id => {
+    const chk = document.getElementById(id);
+    if (!chk) return;
+    const card = chk.closest('.dup-checkbox-card');
+    if (card) {
+      card.classList.toggle('active', chk.checked);
+    }
+  });
+
+  const isRes = (typeof currentWorkspace !== 'undefined' && currentWorkspace === 'restaurant');
+  updateDupCriteriaUI(isRes);
+
+  if (triggerToast) {
+    const thirdLabel = isRes ? 'Địa chỉ' : 'Email';
+    if (mode === 1) {
+      showToast('Đã chọn chế độ Lọc 1 điều kiện (Chỉ chọn 1 tiêu chí duy nhất)', 'info');
+    } else if (mode === 2) {
+      showToast(`Đã chọn chế độ Lọc 2 điều kiện (Khớp đồng thời cả 2 tiêu chí đã chọn)`, 'info');
+    } else if (mode === 3) {
+      showToast(`Đã chọn chế độ Lọc 3 điều kiện (Khớp toàn bộ Tên + SĐT + ${thirdLabel})`, 'info');
+    }
+  }
+
+  if (dupCheckPerformed) {
+    const statusElem = document.getElementById('dupCheckStatus');
+    if (statusElem) statusElem.textContent = 'Đã đổi tiêu chí (Bấm "Kiểm tra trong tệp" hoặc "Kiểm tra trong DB" để áp dụng lại)';
+  }
+}
+
 function updateDupCriteriaUI(isRestaurant) {
   const isRes = (isRestaurant !== undefined) 
     ? !!isRestaurant 
@@ -22,10 +131,21 @@ function updateDupCriteriaUI(isRestaurant) {
   const emailDesc = document.getElementById('labelDupEmailDesc');
   const emailNumElem = document.getElementById('statDupEmailNum');
 
+  const thirdName = isRes ? 'Địa chỉ' : 'Email';
+
   if (titleText) {
-    titleText.textContent = isRes
-      ? 'Chọn tiêu chí kiểm tra trùng lặp (Chỉ chọn duy nhất 1 tiêu chí tại 1 thời điểm: Tên HOẶC Phone HOẶC Địa chỉ):'
-      : 'Chọn tiêu chí kiểm tra trùng lặp (Chỉ chọn duy nhất 1 tiêu chí tại 1 thời điểm: Tên HOẶC Phone HOẶC Email):';
+    if (dupCriteriaMode === 1) {
+      titleText.textContent = `Chọn tiêu chí kiểm tra trùng lặp (Chế độ 1 điều kiện: Chỉ chọn duy nhất 1 tiêu chí: Tên HOẶC Phone HOẶC ${thirdName}):`;
+    } else if (dupCriteriaMode === 2) {
+      titleText.textContent = `Chọn tiêu chí kiểm tra trùng lặp (Chế độ 2 điều kiện: Chọn đồng thời 2 tiêu chí, dữ liệu trùng khi khớp CẢ 2 cùng lúc):`;
+    } else {
+      titleText.textContent = `Chọn tiêu chí kiểm tra trùng lặp (Chế độ 3 điều kiện: Dữ liệu chỉ trùng khi khớp CẢ 3: Tên + Phone + ${thirdName}):`;
+    }
+  }
+
+  const labelElem = document.getElementById('labelDupCriteriaMode');
+  if (labelElem) {
+    labelElem.textContent = `⚙️ Tiêu chí lọc: ${dupCriteriaMode} điều kiện`;
   }
 
   if (nameTitle) {
@@ -62,16 +182,49 @@ function onDupCriteriaChange(selectedKey) {
   };
   const targetId = map[selectedKey] || selectedKey;
   const targetChk = targetId ? document.getElementById(targetId) : null;
+  const isRes = (typeof currentWorkspace !== 'undefined' && currentWorkspace === 'restaurant');
+  const thirdLabel = isRes ? 'Địa chỉ' : 'Email';
 
-  if (targetChk) {
-    targetChk.checked = true;
-    // Chỉ cho phép chọn duy nhất 1 tiêu chí: bỏ chọn các tiêu chí còn lại
-    ['chkDupName', 'chkDupPhone', 'chkDupEmail'].forEach(id => {
-      if (id !== targetId) {
-        const el = document.getElementById(id);
-        if (el) el.checked = false;
+  if (dupCriteriaMode === 1) {
+    // Chế độ 1 điều kiện: bấm vào đâu thì chọn duy nhất cái đó
+    if (targetChk) {
+      targetChk.checked = true;
+      ['chkDupName', 'chkDupPhone', 'chkDupEmail'].forEach(id => {
+        if (id !== targetId) {
+          const el = document.getElementById(id);
+          if (el) el.checked = false;
+        }
+      });
+    }
+  } else if (dupCriteriaMode === 2) {
+    // Chế độ 2 điều kiện: luôn duy trì đúng 2 tiêu chí được chọn
+    const chkName = document.getElementById('chkDupName');
+    const chkPhone = document.getElementById('chkDupPhone');
+    const chkThird = document.getElementById('chkDupEmail');
+
+    const currentlyChecked = [];
+    if (chkName && chkName.checked) currentlyChecked.push('chkDupName');
+    if (chkPhone && chkPhone.checked) currentlyChecked.push('chkDupPhone');
+    if (chkThird && chkThird.checked) currentlyChecked.push('chkDupEmail');
+
+    if (currentlyChecked.length > 2) {
+      // Vừa tích thêm tiêu chí thứ 3 -> Bỏ chọn tiêu chí cũ không phải targetId
+      const otherOld = currentlyChecked.filter(id => id !== targetId);
+      if (otherOld.length > 0) {
+        const toUncheck = document.getElementById(otherOld[0]);
+        if (toUncheck) toUncheck.checked = false;
       }
-    });
+    } else if (currentlyChecked.length < 2) {
+      // Vừa bỏ tích khiến chỉ còn 1 tiêu chí -> Giữ nguyên (không cho bỏ tích)
+      if (targetChk) targetChk.checked = true;
+      showToast('Chế độ 2 điều kiện yêu cầu chọn đúng 2 tiêu chí đồng thời!', 'info');
+    }
+  } else if (dupCriteriaMode === 3) {
+    // Chế độ 3 điều kiện: bắt buộc chọn cả 3
+    if (targetChk && !targetChk.checked) {
+      targetChk.checked = true;
+      showToast(`Chế độ 3 điều kiện yêu cầu chọn đồng thời cả 3 tiêu chí: Tên, SĐT và ${thirdLabel}!`, 'info');
+    }
   }
 
   // Cập nhật giao diện card active
@@ -136,149 +289,260 @@ function runDuplicateCheckFile() {
     item.dupDbPhone = false;
     item.dupDbEmail = false;
     item.dupDbAddress = false;
+    item.dupCriteriaReason = null;
+    item.dupMatchKey = null;
   });
 
-  // 2. Build maps of first occurrence and counts trong tệp (CHỈ trên bảng chính hiện tại)
-  const nameMap = new Map();
-  const phoneMap = new Map();
-  const emailMap = new Map();
-  const addrMap = new Map();
-
-  targetItems.forEach((item, idx) => {
-    const stt = item.originalStt || (idx + 1);
-    const name = String(item.cells[0] || '').trim().toLowerCase();
-    const phone = String(item.cells[2] || '').replace(/[^\d]/g, '');
-    const email = String(item.cells[1] || '').trim().toLowerCase();
-    // Địa chỉ: toàn bộ địa chỉ của 2 địa điểm phải giống nhau hoàn toàn
-    const addr = String(item.cells[24] || item.address || '').trim().toLowerCase().replace(/\s+/g, ' ');
-
-    if (checkName && name) {
-      if (!nameMap.has(name)) {
-        nameMap.set(name, { firstStt: stt, firstIdx: idx, count: 1, indices: [idx] });
-      } else {
-        const entry = nameMap.get(name);
-        entry.count++;
-        entry.indices.push(idx);
-      }
-    }
-
-    if (checkPhone && phone && phone.length >= 4) {
-      if (!phoneMap.has(phone)) {
-        phoneMap.set(phone, { firstStt: stt, firstIdx: idx, count: 1, indices: [idx] });
-      } else {
-        const entry = phoneMap.get(phone);
-        entry.count++;
-        entry.indices.push(idx);
-      }
-    }
-
-    if (checkThird && !isRestaurant && email && email.includes('@')) {
-      if (!emailMap.has(email)) {
-        emailMap.set(email, { firstStt: stt, firstIdx: idx, count: 1, indices: [idx] });
-      } else {
-        const entry = emailMap.get(email);
-        entry.count++;
-        entry.indices.push(idx);
-      }
-    }
-
-    if (checkThird && isRestaurant && addr && addr !== '-') {
-      if (!addrMap.has(addr)) {
-        addrMap.set(addr, { firstStt: stt, firstIdx: idx, count: 1, indices: [idx] });
-      } else {
-        const entry = addrMap.get(addr);
-        entry.count++;
-        entry.indices.push(idx);
-      }
-    }
-  });
-
-  // 3. Mark duplicate rows and first occurrence rows (CHỈ trên bảng chính hiện tại)
   let dupNameCount = 0;
   let dupPhoneCount = 0;
   let dupEmailCount = 0;
   let dupAddressCount = 0;
   let totalDupRows = 0;
 
-  targetItems.forEach((item, idx) => {
-    const name = String(item.cells[0] || '').trim().toLowerCase();
-    const phone = String(item.cells[2] || '').replace(/[^\d]/g, '');
-    const email = String(item.cells[1] || '').trim().toLowerCase();
-    const addr = String(item.cells[24] || item.address || '').trim().toLowerCase().replace(/\s+/g, ' ');
+  if (dupCriteriaMode === 1) {
+    // ----------------------------------------------------
+    // CHẾ ĐỘ 1 ĐIỀU KIỆN (Chỉ chọn 1 tiêu chí duy nhất)
+    // ----------------------------------------------------
+    const nameMap = new Map();
+    const phoneMap = new Map();
+    const emailMap = new Map();
+    const addrMap = new Map();
 
-    let isRowDup = false;
+    targetItems.forEach((item, idx) => {
+      const stt = item.originalStt || (idx + 1);
+      const name = String(item.cells[0] || '').trim().toLowerCase();
+      const phone = String(item.cells[2] || '').replace(/[^\d]/g, '');
+      const email = String(item.cells[1] || '').trim().toLowerCase();
+      const addr = String(item.cells[24] || item.address || '').trim().toLowerCase().replace(/\s+/g, ' ');
 
-    // Check Name
-    if (checkName && name && nameMap.has(name)) {
-      const entry = nameMap.get(name);
-      if (entry.count > 1) {
-        if (idx === entry.firstIdx) {
-          item.isDupFirst = true;
-          item.hasDupNameFollowers = true;
-          item.dupRootStt = item.originalStt || (idx + 1);
+      if (checkName && name) {
+        if (!nameMap.has(name)) {
+          nameMap.set(name, { firstStt: stt, firstIdx: idx, count: 1, indices: [idx] });
         } else {
-          item.dupNameFirstStt = entry.firstStt;
-          item.dupRootStt = entry.firstStt;
-          isRowDup = true;
-          dupNameCount++;
+          const entry = nameMap.get(name);
+          entry.count++;
+          entry.indices.push(idx);
         }
       }
-    }
 
-    // Check Phone
-    if (checkPhone && phone && phoneMap.has(phone)) {
-      const entry = phoneMap.get(phone);
-      if (entry.count > 1) {
-        if (idx === entry.firstIdx) {
-          item.isDupFirst = true;
-          item.hasDupPhoneFollowers = true;
-          item.dupRootStt = item.originalStt || (idx + 1);
+      if (checkPhone && phone && phone.length >= 4) {
+        if (!phoneMap.has(phone)) {
+          phoneMap.set(phone, { firstStt: stt, firstIdx: idx, count: 1, indices: [idx] });
         } else {
-          item.dupPhoneFirstStt = entry.firstStt;
-          item.dupRootStt = entry.firstStt;
-          isRowDup = true;
-          dupPhoneCount++;
+          const entry = phoneMap.get(phone);
+          entry.count++;
+          entry.indices.push(idx);
         }
       }
-    }
 
-    // Check Email (Khách sạn)
-    if (checkThird && !isRestaurant && email && emailMap.has(email)) {
-      const entry = emailMap.get(email);
-      if (entry.count > 1) {
-        if (idx === entry.firstIdx) {
-          item.isDupFirst = true;
-          item.hasDupEmailFollowers = true;
-          item.dupRootStt = item.originalStt || (idx + 1);
+      if (checkThird && !isRestaurant && email && email.includes('@')) {
+        if (!emailMap.has(email)) {
+          emailMap.set(email, { firstStt: stt, firstIdx: idx, count: 1, indices: [idx] });
         } else {
-          item.dupEmailFirstStt = entry.firstStt;
-          item.dupRootStt = entry.firstStt;
-          isRowDup = true;
-          dupEmailCount++;
+          const entry = emailMap.get(email);
+          entry.count++;
+          entry.indices.push(idx);
         }
       }
-    }
 
-    // Check Địa chỉ (Nhà hàng)
-    if (checkThird && isRestaurant && addr && addr !== '-' && addrMap.has(addr)) {
-      const entry = addrMap.get(addr);
-      if (entry.count > 1) {
-        if (idx === entry.firstIdx) {
-          item.isDupFirst = true;
-          item.hasDupAddressFollowers = true;
-          item.dupRootStt = item.originalStt || (idx + 1);
+      if (checkThird && isRestaurant && addr && addr !== '-') {
+        if (!addrMap.has(addr)) {
+          addrMap.set(addr, { firstStt: stt, firstIdx: idx, count: 1, indices: [idx] });
         } else {
-          item.dupAddressFirstStt = entry.firstStt;
-          item.dupRootStt = entry.firstStt;
-          isRowDup = true;
-          dupAddressCount++;
+          const entry = addrMap.get(addr);
+          entry.count++;
+          entry.indices.push(idx);
         }
       }
+    });
+
+    targetItems.forEach((item, idx) => {
+      const name = String(item.cells[0] || '').trim().toLowerCase();
+      const phone = String(item.cells[2] || '').replace(/[^\d]/g, '');
+      const email = String(item.cells[1] || '').trim().toLowerCase();
+      const addr = String(item.cells[24] || item.address || '').trim().toLowerCase().replace(/\s+/g, ' ');
+
+      let isRowDup = false;
+
+      // Check Name
+      if (checkName && name && nameMap.has(name)) {
+        const entry = nameMap.get(name);
+        if (entry.count > 1) {
+          if (idx === entry.firstIdx) {
+            item.isDupFirst = true;
+            item.hasDupNameFollowers = true;
+            item.dupRootStt = item.originalStt || (idx + 1);
+          } else {
+            item.dupNameFirstStt = entry.firstStt;
+            item.dupRootStt = entry.firstStt;
+            item.dupCriteriaReason = 'Trùng tên';
+            item.dupMatchKey = 'name:' + name;
+            isRowDup = true;
+            dupNameCount++;
+          }
+        }
+      }
+
+      // Check Phone
+      if (checkPhone && phone && phoneMap.has(phone)) {
+        const entry = phoneMap.get(phone);
+        if (entry.count > 1) {
+          if (idx === entry.firstIdx) {
+            item.isDupFirst = true;
+            item.hasDupPhoneFollowers = true;
+            item.dupRootStt = item.originalStt || (idx + 1);
+          } else {
+            item.dupPhoneFirstStt = entry.firstStt;
+            item.dupRootStt = entry.firstStt;
+            item.dupCriteriaReason = 'Trùng SĐT';
+            item.dupMatchKey = 'phone:' + phone;
+            isRowDup = true;
+            dupPhoneCount++;
+          }
+        }
+      }
+
+      // Check Email (Khách sạn)
+      if (checkThird && !isRestaurant && email && emailMap.has(email)) {
+        const entry = emailMap.get(email);
+        if (entry.count > 1) {
+          if (idx === entry.firstIdx) {
+            item.isDupFirst = true;
+            item.hasDupEmailFollowers = true;
+            item.dupRootStt = item.originalStt || (idx + 1);
+          } else {
+            item.dupEmailFirstStt = entry.firstStt;
+            item.dupRootStt = entry.firstStt;
+            item.dupCriteriaReason = 'Trùng Email';
+            item.dupMatchKey = 'email:' + email;
+            isRowDup = true;
+            dupEmailCount++;
+          }
+        }
+      }
+
+      // Check Địa chỉ (Nhà hàng)
+      if (checkThird && isRestaurant && addr && addr !== '-' && addrMap.has(addr)) {
+        const entry = addrMap.get(addr);
+        if (entry.count > 1) {
+          if (idx === entry.firstIdx) {
+            item.isDupFirst = true;
+            item.hasDupAddressFollowers = true;
+            item.dupRootStt = item.originalStt || (idx + 1);
+          } else {
+            item.dupAddressFirstStt = entry.firstStt;
+            item.dupRootStt = entry.firstStt;
+            item.dupCriteriaReason = 'Trùng địa chỉ';
+            item.dupMatchKey = 'addr:' + addr;
+            isRowDup = true;
+            dupAddressCount++;
+          }
+        }
+      }
+
+      item.isDup = isRowDup;
+      if (isRowDup) totalDupRows++;
+    });
+
+  } else {
+    // ----------------------------------------------------
+    // CHẾ ĐỘ NHIỀU ĐIỀU KIỆN (Lọc 2 điều kiện HOẶC 3 điều kiện)
+    // ----------------------------------------------------
+    // Xác định tên lý do tổng hợp chuẩn
+    let compositeReason = '';
+    if (dupCriteriaMode === 2) {
+      if (checkPhone && checkThird) {
+        compositeReason = isRestaurant ? 'Trùng số điện thoại, địa chỉ' : 'Trùng số điện thoại, email';
+      } else if (checkName && checkPhone) {
+        compositeReason = 'Trùng tên nhà cung cấp, số điện thoại';
+      } else if (checkName && checkThird) {
+        compositeReason = isRestaurant ? 'Trùng tên nhà cung cấp, địa chỉ' : 'Trùng tên nhà cung cấp, email';
+      }
+    } else if (dupCriteriaMode === 3) {
+      compositeReason = isRestaurant 
+        ? 'Trùng tên nhà cung cấp, số điện thoại, địa chỉ' 
+        : 'Trùng tên nhà cung cấp, số điện thoại, email';
     }
 
-    item.isDup = isRowDup;
-    if (isRowDup) totalDupRows++;
-  });
+    const compMap = new Map();
+
+    targetItems.forEach((item, idx) => {
+      const stt = item.originalStt || (idx + 1);
+      const name = String(item.cells[0] || '').trim().toLowerCase();
+      const phone = String(item.cells[2] || '').replace(/[^\d]/g, '');
+      const email = String(item.cells[1] || '').trim().toLowerCase();
+      const addr = String(item.cells[24] || item.address || '').trim().toLowerCase().replace(/\s+/g, ' ');
+
+      // Kiểm tra tính hợp lệ của từng tiêu chí được chọn
+      const isNameValid = !checkName || !!name;
+      const isPhoneValid = !checkPhone || (!!phone && phone.length >= 4);
+      const isThirdValid = !checkThird || (isRestaurant ? (!!addr && addr !== '-') : (!!email && email.includes('@')));
+
+      // CHỈ xem xét khi CẢ TẤT CẢ các tiêu chí được chọn đều có dữ liệu hợp lệ
+      if (isNameValid && isPhoneValid && isThirdValid) {
+        const parts = [];
+        if (checkName) parts.push('n:' + name);
+        if (checkPhone) parts.push('p:' + phone);
+        if (checkThird) parts.push(isRestaurant ? ('a:' + addr) : ('e:' + email));
+
+        const compKey = parts.join('|||');
+        if (!compMap.has(compKey)) {
+          compMap.set(compKey, { firstStt: stt, firstIdx: idx, count: 1, indices: [idx] });
+        } else {
+          const entry = compMap.get(compKey);
+          entry.count++;
+          entry.indices.push(idx);
+        }
+      }
+    });
+
+    targetItems.forEach((item, idx) => {
+      const name = String(item.cells[0] || '').trim().toLowerCase();
+      const phone = String(item.cells[2] || '').replace(/[^\d]/g, '');
+      const email = String(item.cells[1] || '').trim().toLowerCase();
+      const addr = String(item.cells[24] || item.address || '').trim().toLowerCase().replace(/\s+/g, ' ');
+
+      const isNameValid = !checkName || !!name;
+      const isPhoneValid = !checkPhone || (!!phone && phone.length >= 4);
+      const isThirdValid = !checkThird || (isRestaurant ? (!!addr && addr !== '-') : (!!email && email.includes('@')));
+
+      if (isNameValid && isPhoneValid && isThirdValid) {
+        const parts = [];
+        if (checkName) parts.push('n:' + name);
+        if (checkPhone) parts.push('p:' + phone);
+        if (checkThird) parts.push(isRestaurant ? ('a:' + addr) : ('e:' + email));
+        const compKey = parts.join('|||');
+
+        if (compMap.has(compKey)) {
+          const entry = compMap.get(compKey);
+          if (entry.count > 1) {
+            if (idx === entry.firstIdx) {
+              item.isDupFirst = true;
+              item.hasDupNameFollowers = checkName;
+              item.hasDupPhoneFollowers = checkPhone;
+              item.hasDupEmailFollowers = (checkThird && !isRestaurant);
+              item.hasDupAddressFollowers = (checkThird && isRestaurant);
+              item.dupRootStt = item.originalStt || (idx + 1);
+            } else {
+              item.isDup = true;
+              item.dupRootStt = entry.firstStt;
+              if (checkName) item.dupNameFirstStt = entry.firstStt;
+              if (checkPhone) item.dupPhoneFirstStt = entry.firstStt;
+              if (checkThird && !isRestaurant) item.dupEmailFirstStt = entry.firstStt;
+              if (checkThird && isRestaurant) item.dupAddressFirstStt = entry.firstStt;
+              item.dupCriteriaReason = compositeReason;
+              item.dupMatchKey = compKey;
+              totalDupRows++;
+              if (checkName) dupNameCount++;
+              if (checkPhone) dupPhoneCount++;
+              if (checkThird && isRestaurant) dupAddressCount++;
+              if (checkThird && !isRestaurant) dupEmailCount++;
+            }
+          }
+        }
+      }
+    });
+  }
 
   dupCheckPerformed = true;
   dupStats = {
@@ -296,7 +560,8 @@ function runDuplicateCheckFile() {
   const thirdCount = isRestaurant ? dupAddressCount : dupEmailCount;
   if (totalDupRows > 0) {
     setFilter('duplicate');
-    showToast(`Đã phát hiện ${totalDupRows} dòng trùng lặp trong tệp! (Tên: ${dupNameCount}, Phone: ${dupPhoneCount}, ${thirdLabel}: ${thirdCount})`, 'warning');
+    const modeDesc = dupCriteriaMode === 1 ? '1 điều kiện' : (dupCriteriaMode === 2 ? '2 điều kiện' : '3 điều kiện');
+    showToast(`Đã phát hiện ${totalDupRows} dòng trùng lặp trong tệp theo chế độ Lọc ${modeDesc}!`, 'warning');
   } else {
     applyFilters();
     showToast('Tuyệt vời! Không phát hiện dữ liệu trùng lặp nào trong tệp theo các tiêu chí đã chọn.', 'success');
@@ -368,78 +633,160 @@ async function runDuplicateCheckDb() {
       item.dupDbPhone = false;
       item.dupDbEmail = false;
       item.dupDbAddress = false;
-    });
-
-    // 2. Build Set tra cứu từ các bản ghi kho DB
-    const dbNameSet = new Set();
-    const dbPhoneSet = new Set();
-    const dbEmailSet = new Set();
-    const dbAddressSet = new Set();
-
-    dbRecords.forEach(rec => {
-      const name = String((rec.cells && rec.cells[0]) || rec.hotelName || '').trim().toLowerCase();
-      const phone = String((rec.cells && rec.cells[2]) || rec.phone || '').replace(/[^\d]/g, '');
-      const email = String((rec.cells && rec.cells[1]) || rec.email || '').trim().toLowerCase();
-      const addr = String((rec.cells && rec.cells[24]) || rec.address || '').trim().toLowerCase().replace(/\s+/g, ' ');
-
-      if (name) dbNameSet.add(name);
-      if (phone && phone.length >= 4) dbPhoneSet.add(phone);
-      if (email && email.includes('@')) dbEmailSet.add(email);
-      if (addr && addr !== '-') dbAddressSet.add(addr);
+      item.dupCriteriaReason = null;
+      item.dupMatchKey = null;
     });
 
     const targetItems = (typeof getMainActiveDataset === 'function') ? getMainActiveDataset() : hotelDataset;
     const targetSet = new Set(targetItems);
 
-    // 3. So khớp tệp hiện tại với kho DB (CHỈ áp dụng cho bảng chính hiện tại)
     let dupNameCount = 0;
     let dupPhoneCount = 0;
     let dupEmailCount = 0;
     let dupAddressCount = 0;
     let totalDupRows = 0;
 
-    targetItems.forEach(item => {
-      const name = String(item.cells[0] || '').trim().toLowerCase();
-      const phone = String(item.cells[2] || '').replace(/[^\d]/g, '');
-      const email = String(item.cells[1] || '').trim().toLowerCase();
-      const addr = String(item.cells[24] || item.address || '').trim().toLowerCase().replace(/\s+/g, ' ');
+    if (dupCriteriaMode === 1) {
+      // 2. Build Set tra cứu từ các bản ghi kho DB (1 điều kiện)
+      const dbNameSet = new Set();
+      const dbPhoneSet = new Set();
+      const dbEmailSet = new Set();
+      const dbAddressSet = new Set();
 
-      let isRowDup = false;
+      dbRecords.forEach(rec => {
+        const name = String((rec.cells && rec.cells[0]) || rec.hotelName || '').trim().toLowerCase();
+        const phone = String((rec.cells && rec.cells[2]) || rec.phone || '').replace(/[^\d]/g, '');
+        const email = String((rec.cells && rec.cells[1]) || rec.email || '').trim().toLowerCase();
+        const addr = String((rec.cells && rec.cells[24]) || rec.address || '').trim().toLowerCase().replace(/\s+/g, ' ');
 
-      // So Tên với kho DB
-      if (checkName && name && dbNameSet.has(name)) {
-        item.dupDbName = true;
-        isRowDup = true;
-        dupNameCount++;
+        if (name) dbNameSet.add(name);
+        if (phone && phone.length >= 4) dbPhoneSet.add(phone);
+        if (email && email.includes('@')) dbEmailSet.add(email);
+        if (addr && addr !== '-') dbAddressSet.add(addr);
+      });
+
+      // 3. So khớp tệp hiện tại với kho DB (1 điều kiện)
+      targetItems.forEach(item => {
+        const name = String(item.cells[0] || '').trim().toLowerCase();
+        const phone = String(item.cells[2] || '').replace(/[^\d]/g, '');
+        const email = String(item.cells[1] || '').trim().toLowerCase();
+        const addr = String(item.cells[24] || item.address || '').trim().toLowerCase().replace(/\s+/g, ' ');
+
+        let isRowDup = false;
+
+        // So Tên với kho DB
+        if (checkName && name && dbNameSet.has(name)) {
+          item.dupDbName = true;
+          item.dupCriteriaReason = 'Trùng tên (DB)';
+          isRowDup = true;
+          dupNameCount++;
+        }
+
+        // So Phone với kho DB
+        if (checkPhone && phone && phone.length >= 4 && dbPhoneSet.has(phone)) {
+          item.dupDbPhone = true;
+          item.dupCriteriaReason = 'Trùng SĐT (DB)';
+          isRowDup = true;
+          dupPhoneCount++;
+        }
+
+        // So Email với kho DB (Khách sạn)
+        if (checkThird && !isRestaurant && email && email.includes('@') && dbEmailSet.has(email)) {
+          item.dupDbEmail = true;
+          item.dupCriteriaReason = 'Trùng Email (DB)';
+          isRowDup = true;
+          dupEmailCount++;
+        }
+
+        // So Địa chỉ với kho DB (Nhà hàng)
+        if (checkThird && isRestaurant && addr && addr !== '-' && dbAddressSet.has(addr)) {
+          item.dupDbAddress = true;
+          item.dupCriteriaReason = 'Trùng địa chỉ (DB)';
+          isRowDup = true;
+          dupAddressCount++;
+        }
+
+        if (isRowDup) {
+          item.isDup = true;
+          item.isDupDb = true;
+          totalDupRows++;
+        }
+      });
+
+    } else {
+      // ----------------------------------------------------
+      // CHẾ ĐỘ NHIỀU ĐIỀU KIỆN VỚI KHO DB (2 hoặc 3 điều kiện)
+      // ----------------------------------------------------
+      let compositeReason = '';
+      if (dupCriteriaMode === 2) {
+        if (checkPhone && checkThird) {
+          compositeReason = isRestaurant ? 'Trùng số điện thoại, địa chỉ (DB)' : 'Trùng số điện thoại, email (DB)';
+        } else if (checkName && checkPhone) {
+          compositeReason = 'Trùng tên nhà cung cấp, số điện thoại (DB)';
+        } else if (checkName && checkThird) {
+          compositeReason = isRestaurant ? 'Trùng tên nhà cung cấp, địa chỉ (DB)' : 'Trùng tên nhà cung cấp, email (DB)';
+        }
+      } else if (dupCriteriaMode === 3) {
+        compositeReason = isRestaurant 
+          ? 'Trùng tên nhà cung cấp, số điện thoại, địa chỉ (DB)' 
+          : 'Trùng tên nhà cung cấp, số điện thoại, email (DB)';
       }
 
-      // So Phone với kho DB
-      if (checkPhone && phone && phone.length >= 4 && dbPhoneSet.has(phone)) {
-        item.dupDbPhone = true;
-        isRowDup = true;
-        dupPhoneCount++;
-      }
+      const dbCompSet = new Set();
+      dbRecords.forEach(rec => {
+        const name = String((rec.cells && rec.cells[0]) || rec.hotelName || '').trim().toLowerCase();
+        const phone = String((rec.cells && rec.cells[2]) || rec.phone || '').replace(/[^\d]/g, '');
+        const email = String((rec.cells && rec.cells[1]) || rec.email || '').trim().toLowerCase();
+        const addr = String((rec.cells && rec.cells[24]) || rec.address || '').trim().toLowerCase().replace(/\s+/g, ' ');
 
-      // So Email với kho DB (Khách sạn)
-      if (checkThird && !isRestaurant && email && email.includes('@') && dbEmailSet.has(email)) {
-        item.dupDbEmail = true;
-        isRowDup = true;
-        dupEmailCount++;
-      }
+        const isNameValid = !checkName || !!name;
+        const isPhoneValid = !checkPhone || (!!phone && phone.length >= 4);
+        const isThirdValid = !checkThird || (isRestaurant ? (!!addr && addr !== '-') : (!!email && email.includes('@')));
 
-      // So Địa chỉ với kho DB (Nhà hàng)
-      if (checkThird && isRestaurant && addr && addr !== '-' && dbAddressSet.has(addr)) {
-        item.dupDbAddress = true;
-        isRowDup = true;
-        dupAddressCount++;
-      }
+        if (isNameValid && isPhoneValid && isThirdValid) {
+          const parts = [];
+          if (checkName) parts.push('n:' + name);
+          if (checkPhone) parts.push('p:' + phone);
+          if (checkThird) parts.push(isRestaurant ? ('a:' + addr) : ('e:' + email));
+          dbCompSet.add(parts.join('|||'));
+        }
+      });
 
-      if (isRowDup) {
-        item.isDup = true;
-        item.isDupDb = true;
-        totalDupRows++;
-      }
-    });
+      targetItems.forEach(item => {
+        const name = String(item.cells[0] || '').trim().toLowerCase();
+        const phone = String(item.cells[2] || '').replace(/[^\d]/g, '');
+        const email = String(item.cells[1] || '').trim().toLowerCase();
+        const addr = String(item.cells[24] || item.address || '').trim().toLowerCase().replace(/\s+/g, ' ');
+
+        const isNameValid = !checkName || !!name;
+        const isPhoneValid = !checkPhone || (!!phone && phone.length >= 4);
+        const isThirdValid = !checkThird || (isRestaurant ? (!!addr && addr !== '-') : (!!email && email.includes('@')));
+
+        if (isNameValid && isPhoneValid && isThirdValid) {
+          const parts = [];
+          if (checkName) parts.push('n:' + name);
+          if (checkPhone) parts.push('p:' + phone);
+          if (checkThird) parts.push(isRestaurant ? ('a:' + addr) : ('e:' + email));
+          const compKey = parts.join('|||');
+
+          if (dbCompSet.has(compKey)) {
+            item.isDup = true;
+            item.isDupDb = true;
+            if (checkName) item.dupDbName = true;
+            if (checkPhone) item.dupDbPhone = true;
+            if (checkThird && !isRestaurant) item.dupDbEmail = true;
+            if (checkThird && isRestaurant) item.dupDbAddress = true;
+            item.dupCriteriaReason = compositeReason;
+            item.dupMatchKey = compKey;
+            totalDupRows++;
+            if (checkName) dupNameCount++;
+            if (checkPhone) dupPhoneCount++;
+            if (checkThird && isRestaurant) dupAddressCount++;
+            if (checkThird && !isRestaurant) dupEmailCount++;
+          }
+        }
+      });
+    }
 
     dupCheckPerformed = true;
     dupStats = {
@@ -1259,15 +1606,23 @@ async function executeNormalDuplicateDeletion(target) {
     const isRestaurant = (typeof currentWorkspace !== 'undefined' && currentWorkspace === 'restaurant');
     const timestamp = new Date().toLocaleTimeString('vi-VN');
     itemsToDelete.forEach(item => {
-      let reason = 'Trùng lặp';
-      if (item.dupDbName) reason = 'Trùng tên (DB)';
-      else if (item.dupDbPhone) reason = 'Trùng SĐT (DB)';
-      else if (item.dupDbEmail) reason = 'Trùng Email (DB)';
-      else if (item.dupDbAddress) reason = 'Trùng địa chỉ (DB)';
-      else if (checkName) reason = 'Trùng tên';
-      else if (checkPhone) reason = 'Trùng SĐT';
-      else if (checkEmail) {
-        reason = isRestaurant ? 'Trùng địa chỉ' : 'Trùng Email';
+      let reason = item.dupCriteriaReason || 'Trùng lặp';
+      if (!item.dupCriteriaReason) {
+        if (item.dupDbName) reason = 'Trùng tên (DB)';
+        else if (item.dupDbPhone) reason = 'Trùng SĐT (DB)';
+        else if (item.dupDbEmail) reason = 'Trùng Email (DB)';
+        else if (item.dupDbAddress) reason = 'Trùng địa chỉ (DB)';
+        else if (dupCriteriaMode === 2) {
+          if (checkPhone && checkThird) reason = isRestaurant ? 'Trùng số điện thoại, địa chỉ' : 'Trùng số điện thoại, email';
+          else if (checkName && checkPhone) reason = 'Trùng tên nhà cung cấp, số điện thoại';
+          else if (checkName && checkThird) reason = isRestaurant ? 'Trùng tên nhà cung cấp, địa chỉ' : 'Trùng tên nhà cung cấp, email';
+        } else if (dupCriteriaMode === 3) {
+          reason = isRestaurant ? 'Trùng tên nhà cung cấp, số điện thoại, địa chỉ' : 'Trùng tên nhà cung cấp, số điện thoại, email';
+        } else if (checkName) reason = 'Trùng tên';
+        else if (checkPhone) reason = 'Trùng SĐT';
+        else if (checkEmail) {
+          reason = isRestaurant ? 'Trùng địa chỉ' : 'Trùng Email';
+        }
       }
 
       const name = String(item.cells[0] || '').trim().toLowerCase();
@@ -1275,11 +1630,22 @@ async function executeNormalDuplicateDeletion(target) {
       const email = String(item.cells[1] || '').trim().toLowerCase();
       const addr = String(item.cells[24] || item.address || '').trim().toLowerCase().replace(/\s+/g, ' ');
 
-      let groupKey = '';
-      if (checkPhone && phone && phone.length >= 4) groupKey = 'phone:' + phone;
-      else if (checkEmail && isRestaurant && addr) groupKey = 'addr:' + addr;
-      else if (checkEmail && !isRestaurant && email && email.includes('@')) groupKey = 'email:' + email;
-      else if (checkName && name) groupKey = 'name:' + name;
+      let groupKey = item.dupMatchKey || '';
+      if (!groupKey) {
+        if (dupCriteriaMode === 2 || dupCriteriaMode === 3) {
+          const parts = [];
+          if (checkName && name) parts.push('n:' + name);
+          if (checkPhone && phone && phone.length >= 4) parts.push('p:' + phone);
+          if (checkThird && isRestaurant && addr && addr !== '-') parts.push('a:' + addr);
+          if (checkThird && !isRestaurant && email && email.includes('@')) parts.push('e:' + email);
+          groupKey = parts.join('|||');
+        } else {
+          if (checkPhone && phone && phone.length >= 4) groupKey = 'phone:' + phone;
+          else if (checkThird && isRestaurant && addr && addr !== '-') groupKey = 'addr:' + addr;
+          else if (checkThird && !isRestaurant && email && email.includes('@')) groupKey = 'email:' + email;
+          else if (checkName && name) groupKey = 'name:' + name;
+        }
+      }
 
       filterHistoryList.push({
         id: 'hist_' + Date.now() + '_' + Math.random().toString(36).substr(2, 7),

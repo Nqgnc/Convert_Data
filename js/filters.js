@@ -1934,7 +1934,12 @@ function toggleProvinceDropdown(event) {
   const isVisible = panel.style.display === 'flex';
   panel.style.display = isVisible ? 'none' : 'flex';
   if (!isVisible) {
-    document.getElementById('provinceSearchInput').focus();
+    const searchInput = document.getElementById('provinceSearchInput');
+    if (searchInput) {
+      searchInput.value = '';
+      filterProvinceCheckboxList();
+      searchInput.focus();
+    }
   }
 }
 
@@ -1966,15 +1971,45 @@ document.addEventListener('click', (e) => {
   }
 });
 
+let provinceSearchDebounceTimer = null;
+
+function onProvinceSearchInput(event) {
+  if (provinceSearchDebounceTimer) {
+    clearTimeout(provinceSearchDebounceTimer);
+  }
+  provinceSearchDebounceTimer = setTimeout(() => {
+    filterProvinceCheckboxList();
+  }, 100);
+}
+
 function filterProvinceCheckboxList() {
-  const q = document.getElementById('provinceSearchInput').value.trim().toLowerCase();
+  const input = document.getElementById('provinceSearchInput');
+  const rawQ = input ? input.value : '';
+  const q = rawQ.trim().toLowerCase();
   const items = document.querySelectorAll('#provinceCheckboxList .province-item-label');
+  const stripTones = (typeof removeVietnameseTones === 'function') ? removeVietnameseTones : (s => s);
+  const qNoTone = stripTones(q);
+
   items.forEach(item => {
-    const pName = item.getAttribute('data-province-name') || '';
-    const match = (typeof matchVietnameseSearch === 'function')
-      ? matchVietnameseSearch(pName, q)
-      : (!q || pName.toLowerCase().includes(q));
-    if (!q || match) {
+    if (!q) {
+      item.style.display = 'flex';
+      return;
+    }
+    const pFull = item.getAttribute('data-province-full') || item.getAttribute('data-province-name') || '';
+    const pTrim = pFull.trim().toLowerCase();
+    const pTrimNoTone = stripTones(pTrim);
+
+    let match = false;
+    if (q.length === 1) {
+      // 1 ký tự: hiện lên toàn bộ những tỉnh thành có chữ đó đứng ở đầu câu, không phân biệt hoa thường
+      match = pTrim.startsWith(q) || pTrimNoTone.startsWith(qNoTone) ||
+              pTrim.replace(/^tp\.\s*/i, '').startsWith(q) || pTrimNoTone.replace(/^tp\.\s*/i, '').startsWith(qNoTone);
+    } else {
+      // Từ 2 ký tự trở lên: các tỉnh thành bao gồm các ký tự được viết dính liền nhau giống ô tìm kiếm
+      match = pTrim.includes(q) || pTrimNoTone.includes(qNoTone);
+    }
+
+    if (match) {
       item.style.display = 'flex';
     } else {
       item.style.display = 'none';

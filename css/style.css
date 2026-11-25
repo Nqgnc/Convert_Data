@@ -3807,9 +3807,90 @@ textarea.form-control {
   overflow: hidden !important;
   text-overflow: ellipsis !important;
   white-space: nowrap !important;
-  display: inline-block !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 4px;
   box-sizing: border-box !important;
   vertical-align: middle;
+}
+
+.history-table td.history-col-reason .badge-reason .reason-text {
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+  flex: 1 1 auto;
+}
+
+.history-table td.history-col-reason .badge-reason .reason-multi-badge {
+  flex-shrink: 0;
+  font-weight: 700;
+  font-size: 0.72rem;
+  opacity: 0.9;
+}
+
+/* ========================================================
+   DROPDOWN TIÊU CHÍ LỌC (1 ĐIỀU KIỆN / 2 ĐIỀU KIỆN / 3 ĐIỀU KIỆN)
+   ======================================================== */
+.dup-criteria-mode-dropdown {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 0;
+  z-index: 1050;
+  background: var(--bg-card, #ffffff);
+  border: 1px solid var(--border-color, #e2e8f0);
+  border-radius: var(--radius-md, 8px);
+  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.15), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
+  min-width: 290px;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.dup-criteria-mode-item {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm, 6px);
+  padding: 8px 10px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  color: var(--text-main, #1e293b);
+  box-sizing: border-box;
+}
+
+.dup-criteria-mode-item:hover {
+  background: var(--bg-subtle, #f1f5f9);
+  border-color: var(--border-color, #cbd5e1);
+}
+
+.dup-criteria-mode-item.active {
+  background: rgba(224, 86, 36, 0.08);
+  border-color: var(--primary, #e05624);
+  color: var(--primary, #e05624);
+}
+
+.dup-criteria-mode-item .dup-mode-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.84rem;
+  font-weight: 700;
+}
+
+.dup-criteria-mode-item .dup-mode-desc {
+  font-size: 0.73rem;
+  color: var(--text-muted, #64748b);
+  margin-top: 3px;
+  line-height: 1.35;
+}
+
+.dup-criteria-mode-item.active .dup-mode-desc {
+  color: var(--text-main, #334155);
 }
 
 .history-table td.history-col-category .badge-cat-tag {

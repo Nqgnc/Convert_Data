@@ -289,7 +289,38 @@
             <span class="badge-dup-detail" id="statDupEmailNum">Email: 0</span>
           </div>
 
-          <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+          <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
+            <!-- NÚT CHỌN CHẾ ĐỘ TIÊU CHÍ LỌC (1 ĐIỀU KIỆN / 2 ĐIỀU KIỆN / 3 ĐIỀU KIỆN) -->
+            <div class="dup-criteria-mode-wrapper" id="dupCriteriaModeWrapper" style="position: relative; display: inline-block;">
+              <button type="button" class="btn btn-outline-primary" id="btnDupCriteriaMode" onclick="toggleDupCriteriaModeDropdown(event)" style="font-size: 0.8rem; padding: 5px 12px; display: inline-flex; align-items: center; gap: 6px; font-weight: 600;" title="Chọn chế độ lọc: 1 điều kiện, 2 điều kiện hoặc 3 điều kiện">
+                <span id="labelDupCriteriaMode">⚙️ Tiêu chí lọc: 1 điều kiện</span>
+                <span style="font-size: 0.7rem;">▼</span>
+              </button>
+              <div class="dup-criteria-mode-dropdown" id="dupCriteriaModeDropdown" style="display: none;" onclick="event.stopPropagation()">
+                <button type="button" class="dup-criteria-mode-item active" id="optDupMode1" onclick="setDupCriteriaMode(1)">
+                  <div class="dup-mode-header">
+                    <span class="dup-mode-icon">1️⃣</span>
+                    <strong>Lọc 1 điều kiện</strong>
+                  </div>
+                  <span class="dup-mode-desc">Chỉ chọn 1 tiêu chí duy nhất tại 1 thời điểm (Tên HOẶC Phone HOẶC Email/Địa chỉ).</span>
+                </button>
+                <button type="button" class="dup-criteria-mode-item" id="optDupMode2" onclick="setDupCriteriaMode(2)">
+                  <div class="dup-mode-header">
+                    <span class="dup-mode-icon">2️⃣</span>
+                    <strong>Lọc 2 điều kiện</strong>
+                  </div>
+                  <span class="dup-mode-desc">Chọn đồng thời 2 tiêu chí. Dữ liệu chỉ tính là trùng khi khớp CẢ 2 tiêu chí cùng lúc.</span>
+                </button>
+                <button type="button" class="dup-criteria-mode-item" id="optDupMode3" onclick="setDupCriteriaMode(3)">
+                  <div class="dup-mode-header">
+                    <span class="dup-mode-icon">3️⃣</span>
+                    <strong>Lọc 3 điều kiện</strong>
+                  </div>
+                  <span class="dup-mode-desc">Chọn đồng thời cả 3 tiêu chí. Dữ liệu chỉ tính là trùng khi khớp CẢ 3 tiêu chí cùng lúc.</span>
+                </button>
+              </div>
+            </div>
+
             <button type="button" class="btn btn-outline-blue" id="btnToggleDupFilter" style="font-size: 0.8rem; padding: 5px 12px;" onclick="toggleShowOnlyDuplicates()">
               👁️ Chỉ xem các dòng trùng
             </button>
@@ -549,7 +580,7 @@
             <!-- DROPDOWN PANEL -->
             <div class="province-dropdown-panel" id="provinceDropdownPanel" style="display: none;">
               <div class="province-dropdown-header">
-                <input type="text" id="provinceSearchInput" placeholder="🔍 Tìm kiếm trong 63 tỉnh thành..." oninput="filterProvinceCheckboxList()">
+                <input type="text" id="provinceSearchInput" placeholder="🔍 Tìm kiếm trong 63 tỉnh thành..." oninput="onProvinceSearchInput(event)">
                 <div class="province-quick-actions">
                   <button type="button" class="btn-link" onclick="selectAllProvinces(true)">Chọn tất cả</button>
                   <span style="color: var(--border-color);">•</span>

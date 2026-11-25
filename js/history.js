@@ -281,6 +281,24 @@ const REASON_METADATA = {
   'Trùng SĐT': { label: 'Trùng Số điện thoại', icon: '📞' },
   'Trùng Email': { label: 'Trùng Email', icon: '✉️' },
   'Trùng địa chỉ': { label: 'Trùng Địa chỉ', icon: '📍' },
+  'Trùng tên nhà cung cấp, số điện thoại': { label: 'Trùng tên, SĐT', icon: '👥' },
+  'Trùng số điện thoại, địa chỉ': { label: 'Trùng SĐT, địa chỉ', icon: '📞📍' },
+  'Trùng số điện thoại, email': { label: 'Trùng SĐT, email', icon: '📞✉️' },
+  'Trùng tên nhà cung cấp, địa chỉ': { label: 'Trùng tên, địa chỉ', icon: '👥📍' },
+  'Trùng tên nhà cung cấp, email': { label: 'Trùng tên, email', icon: '👥✉️' },
+  'Trùng tên nhà cung cấp, số điện thoại, địa chỉ': { label: 'Trùng tên, SĐT, địa chỉ', icon: '⚡' },
+  'Trùng tên nhà cung cấp, số điện thoại, email': { label: 'Trùng tên, SĐT, email', icon: '⚡' },
+  'Trùng tên nhà cung cấp, số điện thoại (DB)': { label: 'Trùng tên, SĐT (DB)', icon: '🗄️' },
+  'Trùng số điện thoại, địa chỉ (DB)': { label: 'Trùng SĐT, địa chỉ (DB)', icon: '🗄️' },
+  'Trùng số điện thoại, email (DB)': { label: 'Trùng SĐT, email (DB)', icon: '🗄️' },
+  'Trùng tên nhà cung cấp, địa chỉ (DB)': { label: 'Trùng tên, địa chỉ (DB)', icon: '🗄️' },
+  'Trùng tên nhà cung cấp, email (DB)': { label: 'Trùng tên, email (DB)', icon: '🗄️' },
+  'Trùng tên nhà cung cấp, số điện thoại, địa chỉ (DB)': { label: 'Trùng tên, SĐT, địa chỉ (DB)', icon: '🗄️' },
+  'Trùng tên nhà cung cấp, số điện thoại, email (DB)': { label: 'Trùng tên, SĐT, email (DB)', icon: '🗄️' },
+  'Trùng tên (DB)': { label: 'Trùng tên (DB)', icon: '🗄️' },
+  'Trùng SĐT (DB)': { label: 'Trùng SĐT (DB)', icon: '🗄️' },
+  'Trùng Email (DB)': { label: 'Trùng Email (DB)', icon: '🗄️' },
+  'Trùng địa chỉ (DB)': { label: 'Trùng địa chỉ (DB)', icon: '🗄️' },
   'Trùng lặp': { label: 'Trùng lặp khác', icon: '📑' },
   'Khác tỉnh thành': { label: 'Khác tỉnh thành', icon: '📍' },
   'Từ khóa Smart Filter': { label: 'Từ khóa (Smart Filter)', icon: '🔍' },
@@ -297,6 +315,36 @@ const REASON_METADATA = {
 
 function getHistoryReasonKey(reason) {
   const r = String(reason || '').trim();
+  // Khớp chính xác các lý do đa điều kiện trước
+  if (r.includes('Trùng tên nhà cung cấp, số điện thoại, địa chỉ')) {
+    return r.includes('(DB)') ? 'Trùng tên nhà cung cấp, số điện thoại, địa chỉ (DB)' : 'Trùng tên nhà cung cấp, số điện thoại, địa chỉ';
+  }
+  if (r.includes('Trùng tên nhà cung cấp, số điện thoại, email')) {
+    return r.includes('(DB)') ? 'Trùng tên nhà cung cấp, số điện thoại, email (DB)' : 'Trùng tên nhà cung cấp, số điện thoại, email';
+  }
+  if (r.includes('Trùng số điện thoại, địa chỉ')) {
+    return r.includes('(DB)') ? 'Trùng số điện thoại, địa chỉ (DB)' : 'Trùng số điện thoại, địa chỉ';
+  }
+  if (r.includes('Trùng số điện thoại, email')) {
+    return r.includes('(DB)') ? 'Trùng số điện thoại, email (DB)' : 'Trùng số điện thoại, email';
+  }
+  if (r.includes('Trùng tên nhà cung cấp, số điện thoại')) {
+    return r.includes('(DB)') ? 'Trùng tên nhà cung cấp, số điện thoại (DB)' : 'Trùng tên nhà cung cấp, số điện thoại';
+  }
+  if (r.includes('Trùng tên nhà cung cấp, địa chỉ')) {
+    return r.includes('(DB)') ? 'Trùng tên nhà cung cấp, địa chỉ (DB)' : 'Trùng tên nhà cung cấp, địa chỉ';
+  }
+  if (r.includes('Trùng tên nhà cung cấp, email')) {
+    return r.includes('(DB)') ? 'Trùng tên nhà cung cấp, email (DB)' : 'Trùng tên nhà cung cấp, email';
+  }
+
+  // Khớp DB đơn điều kiện
+  if (r.includes('Trùng tên (DB)')) return 'Trùng tên (DB)';
+  if (r.includes('Trùng SĐT (DB)')) return 'Trùng SĐT (DB)';
+  if (r.includes('Trùng Email (DB)')) return 'Trùng Email (DB)';
+  if (r.includes('Trùng địa chỉ (DB)')) return 'Trùng địa chỉ (DB)';
+
+  // Khớp các lý do đơn điều kiện thông thường
   if (r.includes('Trùng tên')) return 'Trùng tên';
   if (r.includes('Trùng SĐT')) return 'Trùng SĐT';
   if (r.includes('Trùng Email')) return 'Trùng Email';
@@ -1219,7 +1267,104 @@ function initHistoryColumnResize() {
 }
 
 // ========================================================
-// 3.9. SẮP XẾP VÀ ĐÁNH SỐ NHÓM CÁC DỮ LIỆU TRÙNG CẠNH NHAU (CHỈ ĐẶT NHÓM KHI CÓ TỪ 2 DỮ LIỆU TRỞ LÊN)
+// 3.9. TRÍCH XUẤT KHÓA ĐIỀU KIỆN TRÙNG LẶP / LỌC THEO TỪNG TAB
+// ========================================================
+function getHistoryEntryConditionKey(entry) {
+  if (!entry || !entry.item) return '';
+  const it = entry.item;
+  const cells = it.cells || [];
+  const isRestaurant = (typeof currentWorkspace !== 'undefined' && currentWorkspace === 'restaurant');
+
+  // Mục từ bảng chính (bị ẩn bởi bảng hoặc xóa tại bảng) -> TUYỆT ĐỐI KHÔNG phân nhóm
+  if (entry.sourceType === 'table' || entry.isTableHidden) {
+    return '';
+  }
+
+  // 1. Ưu tiên dupGroupKey / dupMatchKey đã được lưu
+  if (entry.dupGroupKey) return 'dup:' + entry.dupGroupKey;
+  if (it.dupGroupKey) return 'dup:' + it.dupGroupKey;
+  if (it.dupMatchKey) return 'dup:' + it.dupMatchKey;
+
+  const name = String(cells[0] || it.hotelName || '').trim().toLowerCase();
+  const phone = String(cells[2] || it.phone || '').replace(/[^\d]/g, '');
+  const email = String(cells[1] || it.email || '').trim().toLowerCase();
+  const addr = String(cells[24] || it.address || '').trim().toLowerCase().replace(/\s+/g, ' ');
+  const reason = String(entry.reason || '').trim();
+
+  // 2. Tab Trùng lặp (sourceType === 'dup' hoặc reason có chữ 'Trùng')
+  if (entry.sourceType === 'dup' || reason.startsWith('Trùng')) {
+    // A. 3 điều kiện:
+    if (reason.includes('Trùng tên') && reason.includes('số điện thoại') && (reason.includes('địa chỉ') || reason.includes('email'))) {
+      const third = isRestaurant ? ('a:' + addr) : ('e:' + email);
+      if (name && phone && phone.length >= 4 && (isRestaurant ? (addr && addr !== '-') : (email && email.includes('@')))) {
+        return `dup3:n:${name}|||p:${phone}|||${third}`;
+      }
+    }
+    // B. 2 điều kiện:
+    if (reason.includes('số điện thoại') && (reason.includes('địa chỉ') || reason.includes('email'))) {
+      const third = isRestaurant ? ('a:' + addr) : ('e:' + email);
+      if (phone && phone.length >= 4 && (isRestaurant ? (addr && addr !== '-') : (email && email.includes('@')))) {
+        return `dup2:p:${phone}|||${third}`;
+      }
+    }
+    if (reason.includes('Trùng tên') && reason.includes('số điện thoại')) {
+      if (name && phone && phone.length >= 4) {
+        return `dup2:n:${name}|||p:${phone}`;
+      }
+    }
+    if (reason.includes('Trùng tên') && (reason.includes('địa chỉ') || reason.includes('email'))) {
+      const third = isRestaurant ? ('a:' + addr) : ('e:' + email);
+      if (name && (isRestaurant ? (addr && addr !== '-') : (email && email.includes('@')))) {
+        return `dup2:n:${name}|||${third}`;
+      }
+    }
+    // C. 1 điều kiện:
+    if (reason.includes('Trùng SĐT') || reason.includes('số điện thoại')) {
+      if (phone && phone.length >= 4) return 'dup:phone:' + phone;
+    }
+    if (reason.includes('Trùng địa chỉ') || reason.includes('địa chỉ')) {
+      if (addr && addr !== '-') return 'dup:addr:' + addr;
+    }
+    if (reason.includes('Trùng Email') || reason.includes('email')) {
+      if (email && email.includes('@')) return 'dup:email:' + email;
+    }
+    if (reason.includes('Trùng tên')) {
+      if (name) return 'dup:name:' + name;
+    }
+    // Fallback cho trùng lặp
+    if (phone && phone.length >= 4) return 'dup:phone:' + phone;
+    if (isRestaurant && addr && addr !== '-') return 'dup:addr:' + addr;
+    if (!isRestaurant && email && email.includes('@')) return 'dup:email:' + email;
+    if (name) return 'dup:name:' + name;
+  }
+
+  // 3. Tab Format (sourceType === 'format')
+  if (entry.sourceType === 'format') {
+    if (reason.includes('Tên chứa dấu (-)')) {
+      const parsed = (typeof parseDashHotelName === 'function') ? parseDashHotelName(name) : { baseName: name };
+      const baseKey = (typeof getNormalizedDashBaseKey === 'function') ? getNormalizedDashBaseKey(parsed.baseName) : parsed.baseName;
+      if (baseKey) return 'fmt_dash:' + baseKey;
+    }
+    if (reason.includes('Sai loại hình')) {
+      const cat = String(cells[3] || it.category || '').trim().toLowerCase();
+      if (cat) return 'fmt_cat:' + cat;
+    }
+  }
+
+  // 4. Tab Smart Filter (sourceType === 'smart')
+  if (entry.sourceType === 'smart') {
+    const kw = it.matchedWarnKw || '';
+    if (kw) return 'smart_kw:' + kw.toLowerCase();
+    const match = reason.match(/Khớp từ khóa:\s*"([^"]+)"/i);
+    if (match) return 'smart_kw:' + match[1].toLowerCase();
+    if (phone && phone.length >= 4) return 'smart_phone:' + phone;
+  }
+
+  return '';
+}
+
+// ========================================================
+// 3.9. SẮP XẾP VÀ ĐÁNH SỐ NHÓM CHO CÁC DỮ LIỆU TRÙNG CẠNH NHAU (CHỈ ĐẶT NHÓM KHI CÓ TỪ 2 DỮ LIỆU TRỞ LÊN)
 // ========================================================
 function groupDuplicateHistoryEntries(list) {
   if (!list || list.length === 0) return list || [];
@@ -1232,18 +1377,13 @@ function groupDuplicateHistoryEntries(list) {
     entry._dupGroupNum = null;
     entry._dupGroupKey = null;
 
-    const it = entry.item || {};
-    const cells = it.cells || [];
-    let key = entry.dupGroupKey || it.dupGroupKey || '';
-    if (!key) {
-      const phone = String(cells[2] || it.phone || '').replace(/[^\d]/g, '');
-      const email = String(cells[1] || it.email || '').trim().toLowerCase();
-      const name = String(cells[0] || it.hotelName || '').trim().toLowerCase();
-      if (phone && phone.length >= 4) key = 'phone:' + phone;
-      else if (email && email.includes('@')) key = 'email:' + email;
-      else if (name) key = 'name:' + name;
+    // Nếu là mục thuộc table -> Tuyệt đối không phân nhóm
+    if (entry.sourceType === 'table' || entry.isTableHidden) {
+      otherItems.push(entry);
+      return;
     }
 
+    const key = getHistoryEntryConditionKey(entry);
     if (key) {
       if (!groupMap.has(key)) {
         groupMap.set(key, []);
@@ -1275,7 +1415,7 @@ function groupDuplicateHistoryEntries(list) {
       groupCounter++;
       grouped.push(...members);
     } else {
-      // Dữ liệu trùng trong lịch sử lọc chỉ có 1 dữ liệu: không cần đặt nhóm
+      // Dữ liệu chỉ có 1 dòng theo điều kiện: TUYỆT ĐỐI KHÔNG ĐẶT NHÓM
       members.forEach(member => {
         member._dupGroupNum = null;
         member._dupGroupKey = k;
@@ -1284,7 +1424,7 @@ function groupDuplicateHistoryEntries(list) {
     }
   });
 
-  // Các mục không có key rõ ràng cũng không đặt nhóm
+  // Các mục không có key rõ ràng hoặc thuộc table
   otherItems.forEach(entry => {
     entry._dupGroupNum = null;
     singleItems.push(entry);
@@ -1335,10 +1475,10 @@ function renderFilterHistoryTable() {
   const table = document.getElementById('historyTable');
   if (!tbody) return;
 
-  // Thu thập các mục (Tab Trùng lặp tự động xếp các nhóm trùng ở cạnh nhau)
+  // Thu thập các mục theo từng tab (Áp dụng phân nhóm cho tất cả các tab trừ table)
   const dupList = groupDuplicateHistoryEntries(filterHistoryList.filter(h => h.sourceType === 'dup'));
-  const smartList = filterHistoryList.filter(h => h.sourceType === 'smart');
-  const formatList = filterHistoryList.filter(h => h.sourceType === 'format');
+  const smartList = groupDuplicateHistoryEntries(filterHistoryList.filter(h => h.sourceType === 'smart'));
+  const formatList = groupDuplicateHistoryEntries(filterHistoryList.filter(h => h.sourceType === 'format'));
   const manualTableList = filterHistoryList.filter(h => h.sourceType === 'table');
   const tableHidden = getTableFilteredOutItems();
   const allTableList = [...manualTableList, ...tableHidden];
@@ -1538,6 +1678,17 @@ function renderFilterHistoryTable() {
     });
   }
 
+  // ÁP DỤNG PHÂN NHÓM CHO TOÀN TAB TRONG LỊCH SỬ LỌC (TRỪ TAB BỊ ẨN LỌC DO BẢNG - TABLE)
+  // Chỉ phân nhóm khi có từ 2 dữ liệu trùng khớp điều kiện trở lên, trường hợp 1 dữ liệu thì tuyệt đối không tạo nhóm
+  if (currentHistorySource !== 'table') {
+    activeItems = groupDuplicateHistoryEntries(activeItems);
+  } else {
+    activeItems.forEach(entry => {
+      entry._dupGroupNum = null;
+      entry._dupGroupKey = null;
+    });
+  }
+
   // LƯU LẠI DANH SÁCH DÒNG ĐANG HIỂN THỊ THỰC TẾ (TOÀN BỘ SAU LỌC - DÙNG CHO COPY / KHÔI PHỤC TẤT CẢ)
   currentHistoryFilteredItems = activeItems;
 
@@ -1657,14 +1808,39 @@ function renderHistoryRowHtml(entry, index) {
     quoteHtml = '<span class="badge-quote-source badge-quote-email" title="Nhận HĐ báo giá qua Email">email</span>';
   }
 
-  const reason = escapeHtml(entry.reason || 'Đã loại bỏ');
+  const rawReason = String(entry.reason || 'Đã loại bỏ').trim();
+  const reason = escapeHtml(rawReason);
+
+  // Phân tích hiển thị huy hiệu theo 1 điều kiện / 2 điều kiện (+2) / 3 điều kiện (+3)
+  let multiBadgeHtml = '';
+  let reasonTextHtml = reason;
+  // Kiểm tra số lượng tiêu chí trùng lặp
+  const isMulti3 = rawReason.includes('Trùng tên nhà cung cấp, số điện thoại, địa chỉ') || rawReason.includes('Trùng tên nhà cung cấp, số điện thoại, email');
+  const isMulti2 = !isMulti3 && (
+    rawReason.includes('Trùng số điện thoại, địa chỉ') ||
+    rawReason.includes('Trùng số điện thoại, email') ||
+    rawReason.includes('Trùng tên nhà cung cấp, số điện thoại') ||
+    rawReason.includes('Trùng tên nhà cung cấp, địa chỉ') ||
+    rawReason.includes('Trùng tên nhà cung cấp, email')
+  );
+
+  if (isMulti3) {
+    multiBadgeHtml = `<span class="reason-multi-badge">(+3)</span>`;
+  } else if (isMulti2) {
+    multiBadgeHtml = `<span class="reason-multi-badge">(+2)</span>`;
+  }
+  const reasonInnerHtml = `<span class="reason-text">${reasonTextHtml}</span>${multiBadgeHtml}`;
 
   // Huy hiệu màu tương ứng theo lý do
   let reasonBadgeClass = 'badge-reason-generic';
-  if (entry.reason && entry.reason.includes('Trùng tên')) reasonBadgeClass = 'badge-reason-name';
-  else if (entry.reason && entry.reason.includes('Trùng SĐT')) reasonBadgeClass = 'badge-reason-phone';
-  else if (entry.reason && entry.reason.includes('Trùng Email')) reasonBadgeClass = 'badge-reason-email';
-  else if (entry.reason && entry.reason.includes('Trùng địa chỉ')) reasonBadgeClass = 'badge-reason-address';
+  if (entry.reason && (entry.reason.includes('Trùng tên') || entry.reason.includes('Trùng SĐT') || entry.reason.includes('Trùng Email') || entry.reason.includes('Trùng địa chỉ'))) {
+    if (entry.reason.includes('(DB)')) reasonBadgeClass = 'badge-reason-generic';
+    else if (isMulti3 || isMulti2) reasonBadgeClass = 'badge-reason-name';
+    else if (entry.reason.includes('Trùng tên')) reasonBadgeClass = 'badge-reason-name';
+    else if (entry.reason.includes('Trùng SĐT')) reasonBadgeClass = 'badge-reason-phone';
+    else if (entry.reason.includes('Trùng Email')) reasonBadgeClass = 'badge-reason-email';
+    else if (entry.reason.includes('Trùng địa chỉ')) reasonBadgeClass = 'badge-reason-address';
+  }
   else if (entry.reason && entry.reason.includes('tỉnh thành')) reasonBadgeClass = 'badge-reason-province';
   else if (entry.reason && entry.reason.includes('từ khóa')) reasonBadgeClass = 'badge-reason-smart';
   else if (entry.reason && (entry.reason.includes('dấu -') || entry.reason.includes('dấu (-)') || entry.reason.includes('Chứa dấu -') || entry.reason.includes('Tên chứa dấu (-)'))) reasonBadgeClass = 'badge-reason-dash';
@@ -1693,8 +1869,7 @@ function renderHistoryRowHtml(entry, index) {
       <td class="history-col-name col-hotel-name font-semibold editable-cell" data-col-id="0" title="${hotelName}">
         <div class="hotel-name-cell" title="${hotelName}">
           <span class="hotel-icon-span">${(typeof currentWorkspace !== 'undefined' && currentWorkspace === 'restaurant') ? '🍽️' : '🏨'}</span>
-          ${(entry._dupGroupNum && (currentHistorySource === 'dup' || entry.sourceType === 'dup')) ? `<span class="badge-dup-group badge-dup-group-${((entry._dupGroupNum - 1) % 5) + 1}" title="Thuộc Nhóm ${entry._dupGroupNum} trùng lặp">[Nhóm ${entry._dupGroupNum}]</span>` : ''}
-          ${(it._isDashDup && it._dashGroupNum) ? `<span class="badge-dash-group" title="Thuộc Nhóm ${it._dashGroupNum} trùng tên">[Nhóm ${it._dashGroupNum}]</span>` : ''}
+          ${(entry._dupGroupNum && currentHistorySource !== 'table') ? `<span class="badge-dup-group badge-dup-group-${((entry._dupGroupNum - 1) % 5) + 1}" title="Thuộc Nhóm ${entry._dupGroupNum} trùng lặp">[Nhóm ${entry._dupGroupNum}]</span>` : ((it._isDashDup && it._dashGroupNum && currentHistorySource !== 'table' && !entry._dupGroupNum) ? `<span class="badge-dash-group" title="Thuộc Nhóm ${it._dashGroupNum} trùng tên">[Nhóm ${it._dashGroupNum}]</span>` : '')}
           <span class="hotel-name-text" title="${hotelName}">${escapeHtml(hotelName)}</span>
           ${isCandidate ? `
             <div class="batch-edit-warning-badge" title="Tên sau khi sửa: ${escapeHtml(it._batchEditNewName)}">
@@ -1711,7 +1886,7 @@ function renderHistoryRowHtml(entry, index) {
       <td class="editable-cell history-col-address" data-col-id="24" title="${address}">${address}</td>
       <td class="history-col-maps" data-col-id="25" style="text-align: center; white-space: nowrap;">${mapUrlHtml}</td>
       <td class="history-col-quote" style="text-align: center; white-space: nowrap;" title="${quoteVal || ''}">${quoteHtml}</td>
-      <td class="history-col-reason" title="${reason}"><span class="badge-reason ${reasonBadgeClass}" title="${reason}">${reason}</span></td>
+      <td class="history-col-reason" title="${reason}"><span class="badge-reason ${reasonBadgeClass}" title="${reason}">${reasonInnerHtml}</span></td>
       <td class="history-col-action" style="text-align: center; white-space: nowrap;">
         <div style="display: inline-flex; gap: 6px;">
           <button type="button" class="btn-action-restore" onclick="restoreHistoryItem('${entry.id}')" title="Khôi phục dòng này trở lại bảng dữ liệu chính">

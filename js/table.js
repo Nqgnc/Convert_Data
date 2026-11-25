@@ -77,6 +77,7 @@ function saveWorkspaceState(wsKey) {
   ws.dupCheckPerformed = dupCheckPerformed;
   ws.dupCheckMode = dupCheckMode;
   ws.dupStats = { ...dupStats };
+  ws.dupCriteriaMode = (typeof dupCriteriaMode !== 'undefined') ? dupCriteriaMode : 1;
   ws.selectedDupCriteria = document.getElementById('chkDupName')?.checked
     ? 'name'
     : (document.getElementById('chkDupPhone')?.checked ? 'phone' : 'third');
@@ -189,6 +190,9 @@ function restoreWorkspaceState(wsKey) {
   dupCheckPerformed = !!ws.dupCheckPerformed;
   dupCheckMode = ws.dupCheckMode || 'file';
   dupStats = { ...(ws.dupStats || { total: 0, name: 0, phone: 0, email: 0, address: 0 }) };
+  if (typeof setDupCriteriaMode === 'function') {
+    setDupCriteriaMode(ws.dupCriteriaMode || 1, false);
+  }
   const crit = ws.selectedDupCriteria || 'name';
   if (typeof onDupCriteriaChange === 'function') {
     onDupCriteriaChange(crit === 'third' ? 'email' : crit);
