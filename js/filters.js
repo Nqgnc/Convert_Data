@@ -1916,15 +1916,113 @@ function deleteWarnedRows() {
 // ========================================================
 // PROVINCE PICKER LOGIC (63 TỈNH THÀNH)
 // ========================================================
-function initProvinceList() {
+function populateProvinceDropdown() {
   const container = document.getElementById('provinceCheckboxList');
-  container.innerHTML = PROVINCES_63.map((p) => `
-    <label class="province-item-label" data-province-name="${escapeHtml(p.name.toLowerCase())}" data-province-full="${escapeHtml(p.name)}">
-      <input type="checkbox" value="${escapeHtml(p.name)}" onchange="onProvinceCheckboxChange(event)">
-      <span>${p.name}</span>
-    </label>
-  `).join('');
+  if (!container) return;
+
+  const provCountMap = new Map();
+  if (typeof PROVINCES_63 !== 'undefined' && Array.isArray(PROVINCES_63)) {
+    PROVINCES_63.forEach(p => provCountMap.set(p.name, 0));
+  }
+
+  // Đếm số lượng cơ sở thuộc từng tỉnh thành trong bộ dữ liệu hiện tại
+  if (typeof hotelDataset !== 'undefined' && Array.isArray(hotelDataset) && hotelDataset.length > 0) {
+    const isRestaurant = (typeof currentWorkspace !== 'undefined' && currentWorkspace === 'restaurant');
+
+    // Bảng tra cứu nhanh tên tỉnh thành và bí danh
+    const lookup = new Map();
+    const specialAliases = {
+      'TP. Hồ Chí Minh': ['ho chi minh', 'tp.hcm', 'tphcm', 'sai gon', 'hcm'],
+      'Bà Rịa - Vũng Tàu': ['ba ria', 'vung tau', 'ba ria - vung tau'],
+      'Thừa Thiên Huế': ['thua thien hue', 'hue'],
+      'Khánh Hòa': ['khanh hoa', 'nha trang'],
+      'Kiên Giang': ['kien giang', 'phu quoc'],
+      'Lâm Đồng': ['lam dong', 'da lat']
+    };
+
+    if (typeof PROVINCES_63 !== 'undefined') {
+      PROVINCES_63.forEach(p => {
+        const norm = (typeof normalizeProvinceName === 'function') ? normalizeProvinceName(p.name) : p.name.toLowerCase();
+        lookup.set(norm, p.name);
+        if (p.aliases) {
+          p.aliases.forEach(a => {
+            const aNorm = (typeof removeVietnameseTones === 'function') ? removeVietnameseTones(a).toLowerCase() : a.toLowerCase();
+            lookup.set(aNorm, p.name);
+          });
+        }
+      });
+    }
+
+    for (const [pName, aliases] of Object.entries(specialAliases)) {
+      aliases.forEach(a => {
+        const aNorm = (typeof removeVietnameseTones === 'function') ? removeVietnameseTones(a).toLowerCase() : a.toLowerCase();
+        lookup.set(aNorm, pName);
+      });
+    }
+
+    hotelDataset.forEach(item => {
+      // 1. Ở Tab Nhà hàng: ưu tiên đọc cột 26 (Tỉnh thành trích xuất sẵn)
+      const directProv = (isRestaurant && item.cells && item.cells[26]) ? String(item.cells[26]).trim() : '';
+      if (directProv && provCountMap.has(directProv)) {
+        provCountMap.set(directProv, provCountMap.get(directProv) + 1);
+        return;
+      }
+
+      // 2. Tra cứu nhanh qua địa chỉ (cột 24)
+      const addr = String((item.cells && item.cells[24]) || item.address || '').trim();
+      if (!addr) return;
+
+      const seg = (typeof extractProvinceFromAddress === 'function') ? extractProvinceFromAddress(addr) : '';
+      if (seg) {
+        const normSeg = (typeof normalizeProvinceName === 'function') ? normalizeProvinceName(seg) : seg.toLowerCase();
+        let matchedName = lookup.get(normSeg);
+        if (!matchedName) {
+          for (const [k, v] of lookup.entries()) {
+            if (normSeg === k || normSeg.includes(k) || k.includes(normSeg)) {
+              matchedName = v;
+              break;
+            }
+          }
+        }
+        if (matchedName && provCountMap.has(matchedName)) {
+          provCountMap.set(matchedName, provCountMap.get(matchedName) + 1);
+          return;
+        }
+      }
+
+      // 3. Fallback: isAddressMatchingProvince
+      if (typeof isAddressMatchingProvince === 'function' && typeof PROVINCES_63 !== 'undefined') {
+        for (const p of PROVINCES_63) {
+          if (isAddressMatchingProvince(addr, p.name)) {
+            provCountMap.set(p.name, provCountMap.get(p.name) + 1);
+            break;
+          }
+        }
+      }
+    });
+  }
+
+  if (typeof PROVINCES_63 === 'undefined' || !Array.isArray(PROVINCES_63)) return;
+
+  container.innerHTML = PROVINCES_63.map((p) => {
+    const isChecked = (typeof selectedProvinces !== 'undefined' && selectedProvinces && selectedProvinces.has(p.name));
+    const count = provCountMap.get(p.name) || 0;
+    return `
+      <label class="province-item-label" data-province-name="${escapeHtml(p.name.toLowerCase())}" data-province-full="${escapeHtml(p.name)}">
+        <div class="province-item-content">
+          <input type="checkbox" value="${escapeHtml(p.name)}" ${isChecked ? 'checked' : ''} onchange="onProvinceCheckboxChange(event)">
+          <span class="province-name-text">${escapeHtml(p.name)}</span>
+        </div>
+        <span class="province-count-badge">(${count})</span>
+      </label>
+    `;
+  }).join('');
+
   updateProvinceTriggerButton();
+}
+
+function initProvinceList() {
+  populateProvinceDropdown();
 }
 
 function toggleProvinceDropdown(event) {
@@ -2322,6 +2420,10 @@ function populateDropdownFilters() {
 
   // Cập nhật danh sách loại hình Category theo dữ liệu mới
   populateCategoryDropdown();
+  // Cập nhật danh sách 63 Tỉnh thành kèm số lượng bản ghi
+  if (typeof populateProvinceDropdown === 'function') {
+    populateProvinceDropdown();
+  }
 }
 
 // ========================================================

@@ -1799,6 +1799,7 @@ tbody tr.is-passive-protected td.col-stt {
   transition: background 0.15s;
 }
 
+.province-item-content,
 .category-item-content {
   display: flex;
   align-items: center;
@@ -1808,12 +1809,14 @@ tbody tr.is-passive-protected td.col-stt {
   overflow: hidden;
 }
 
+.province-name-text,
 .category-name-text {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
+.province-count-badge,
 .category-count-badge {
   flex-shrink: 0;
   font-size: 0.75rem;
@@ -1832,12 +1835,15 @@ tbody tr.is-passive-protected td.col-stt {
 .category-item-label:hover {
   background: var(--primary-light);
 }
+.province-item-content input[type="checkbox"],
+.category-item-content input[type="checkbox"],
 .province-item-label input[type="checkbox"],
 .category-item-label input[type="checkbox"] {
   cursor: pointer;
   accent-color: var(--primary);
   width: 15px;
   height: 15px;
+  flex-shrink: 0;
 }
 
 .filter-pills {

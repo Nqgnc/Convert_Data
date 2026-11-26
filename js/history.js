@@ -20,7 +20,7 @@ try {
     const parsedSize = parseInt(savedHistPageSize, 10);
     if (!isNaN(parsedSize) && parsedSize > 0) historyPageSize = parsedSize;
   }
-} catch (e) {}
+} catch (e) { }
 
 function debounceHistorySearch() {
   if (historySearchDebounceTimer) clearTimeout(historySearchDebounceTimer);
@@ -543,7 +543,7 @@ function toggleHistoryStickyMode() {
   isHistoryStickyEnabled = !isHistoryStickyEnabled;
   try {
     localStorage.setItem('history_sticky_name', String(isHistoryStickyEnabled));
-  } catch (e) {}
+  } catch (e) { }
 
   updateHistoryStickyUI();
 
@@ -795,8 +795,8 @@ function updateReasonDropdownUI(reasonCounts, provinceCounts) {
   }
 
   const isReasonActive = selectedHistoryReasons.has('Khác tỉnh thành');
-  const selProvincesCount = !isReasonActive 
-    ? 0 
+  const selProvincesCount = !isReasonActive
+    ? 0
     : (selectedHistoryProvinces === null ? totalProvinces : selectedHistoryProvinces.size);
 
   if (btnText) {
@@ -848,9 +848,9 @@ function updateReasonDropdownUI(reasonCounts, provinceCounts) {
   const sortedKeys = allKeys.sort((a, b) => (reasonCounts[b] || 0) - (reasonCounts[a] || 0));
   const currentKeysKey = sortedKeys.join('|');
   const isDOMValid = container.children.length > 0 &&
-                     lastRenderedDropdownTab === currentHistorySource &&
-                     lastRenderedDropdownKeys === currentKeysKey &&
-                     lastRenderedTotalProvinces === totalProvinces;
+    lastRenderedDropdownTab === currentHistorySource &&
+    lastRenderedDropdownKeys === currentKeysKey &&
+    lastRenderedTotalProvinces === totalProvinces;
 
   if (!isDOMValid) {
     const prevScroll = container.scrollTop;
@@ -1186,7 +1186,7 @@ function initHistoryColumnResize() {
         document.documentElement.style.setProperty('--history-name-width', `${parsed}px`);
       }
     }
-  } catch (e) {}
+  } catch (e) { }
 
   if (resizer._hasResizerBound) return;
   resizer._hasResizerBound = true;
@@ -1225,7 +1225,7 @@ function initHistoryColumnResize() {
     const currentWidth = th.offsetWidth;
     try {
       localStorage.setItem('history_col_name_width', `${currentWidth}px`);
-    } catch (e) {}
+    } catch (e) { }
   }
 
   function onMouseDown(e) {
@@ -1254,14 +1254,14 @@ function initHistoryColumnResize() {
   resizer.addEventListener('mousedown', onMouseDown);
 
   // Nhấp đúp chuột để reset về độ rộng mặc định (260px)
-  resizer.addEventListener('dblclick', function(e) {
+  resizer.addEventListener('dblclick', function (e) {
     e.preventDefault();
     e.stopPropagation();
     const defaultWidth = 260;
     document.documentElement.style.setProperty('--history-name-width', `${defaultWidth}px`);
     try {
       localStorage.setItem('history_col_name_width', `${defaultWidth}px`);
-    } catch (e) {}
+    } catch (e) { }
     if (typeof showToast === 'function') {
       showToast(`Đã đặt lại độ rộng cột Tên khách sạn về mặc định (${defaultWidth}px)`, 'info');
     }
@@ -1555,7 +1555,7 @@ function renderFilterHistoryTable() {
 
   // ĐỒNG BỘ NÚT KIỂM TRA TRÙNG LẶP VÀ CHỈNH SỬA HÀNG LOẠT TRONG BẢNG NGUYÊN NHÂN DẤU GẠCH (-) (CẢ TAB TẤT CẢ VÀ TAB FORMAT)
   const isOnlyDashReason = isHistoryDashReasonActive();
-  
+
   const btnHistDashCheck = document.getElementById('btnHistoryCheckDashDups');
   const btnHistDashRestore = document.getElementById('btnHistoryRestoreDashBeforeCheck');
   if (btnHistDashCheck) {
@@ -1780,87 +1780,87 @@ function renderFilterHistoryTable() {
   updateHistoryStickyUI();
 
   // Hàm render HTML cho từng dòng trong bảng popup (8 CỘT)
-function renderHistoryRowHtml(entry, index) {
-  const it = entry.item || {};
-  const hotelName = escapeHtml(String(it.cells ? it.cells[0] : (it.hotelName || '-')));
-  const email = escapeHtml(String(it.cells ? it.cells[1] : (it.email || '-')));
-  const phone = escapeHtml(String(it.cells ? it.cells[2] : (it.phone || '-')));
-  const category = escapeHtml(String(it.cells ? it.cells[3] : (it.category || '-')));
-  const address = escapeHtml(String(it.cells ? it.cells[24] : (it.address || '-')));
+  function renderHistoryRowHtml(entry, index) {
+    const it = entry.item || {};
+    const hotelName = escapeHtml(String(it.cells ? it.cells[0] : (it.hotelName || '-')));
+    const email = escapeHtml(String(it.cells ? it.cells[1] : (it.email || '-')));
+    const phone = escapeHtml(String(it.cells ? it.cells[2] : (it.phone || '-')));
+    const category = escapeHtml(String(it.cells ? it.cells[3] : (it.category || '-')));
+    const address = escapeHtml(String(it.cells ? it.cells[24] : (it.address || '-')));
 
-  // Cột Maps Url: Nhà hàng đọc từ cells[27], Khách sạn đọc từ cells[25]
-  const isResRow = (typeof currentWorkspace !== 'undefined' && currentWorkspace === 'restaurant');
-  const rowUrlIdx = isResRow ? 27 : 25;
-  const rawMapUrl = String((it.cells && it.cells[rowUrlIdx] !== undefined) ? it.cells[rowUrlIdx] : (it.url || it.link || it.maps || it['Url'] || '')).trim();
-  const mapUrlClean = rawMapUrl.replace(/^['"]|['"]$/g, '').trim();
-  let mapUrlHtml = `<span style="color: var(--text-muted); font-size: 0.8rem;">-</span>`;
-  if (mapUrlClean && mapUrlClean !== '-' && mapUrlClean !== '—' && mapUrlClean !== '(trống)') {
-    const href = mapUrlClean.startsWith('http') ? mapUrlClean : ('https://' + mapUrlClean);
-    mapUrlHtml = `<a class="cell-link" href="${escapeHtml(href)}" target="_blank" rel="noreferrer" title="${escapeHtml(mapUrlClean)}">📍 Mở Maps</a>`;
-  }
+    // Cột Maps Url: Nhà hàng đọc từ cells[27], Khách sạn đọc từ cells[25]
+    const isResRow = (typeof currentWorkspace !== 'undefined' && currentWorkspace === 'restaurant');
+    const rowUrlIdx = isResRow ? 27 : 25;
+    const rawMapUrl = String((it.cells && it.cells[rowUrlIdx] !== undefined) ? it.cells[rowUrlIdx] : (it.url || it.link || it.maps || it['Url'] || '')).trim();
+    const mapUrlClean = rawMapUrl.replace(/^['"]|['"]$/g, '').trim();
+    let mapUrlHtml = `<span style="color: var(--text-muted); font-size: 0.8rem;">-</span>`;
+    if (mapUrlClean && mapUrlClean !== '-' && mapUrlClean !== '—' && mapUrlClean !== '(trống)') {
+      const href = mapUrlClean.startsWith('http') ? mapUrlClean : ('https://' + mapUrlClean);
+      mapUrlHtml = `<a class="cell-link" href="${escapeHtml(href)}" target="_blank" rel="noreferrer" title="${escapeHtml(mapUrlClean)}">📍 Mở Maps</a>`;
+    }
 
-  // Cột Nhận HĐ báo giá: Đối chiếu cột 11 (Email) và cột 19 (Zalo)
-  const quoteVal = getHistoryItemQuoteSource(entry);
-  let quoteHtml = '';
-  if (quoteVal === 'zalo, email') {
-    quoteHtml = '<span class="badge-quote-source badge-quote-both" title="Nhận HĐ báo giá qua Zalo và Email">zalo, email</span>';
-  } else if (quoteVal === 'zalo') {
-    quoteHtml = '<span class="badge-quote-source badge-quote-zalo" title="Nhận HĐ báo giá qua Zalo">zalo</span>';
-  } else if (quoteVal === 'email') {
-    quoteHtml = '<span class="badge-quote-source badge-quote-email" title="Nhận HĐ báo giá qua Email">email</span>';
-  }
+    // Cột Nhận HĐ báo giá: Đối chiếu cột 11 (Email) và cột 19 (Zalo)
+    const quoteVal = getHistoryItemQuoteSource(entry);
+    let quoteHtml = '';
+    if (quoteVal === 'zalo, email') {
+      quoteHtml = '<span class="badge-quote-source badge-quote-both" title="Nhận HĐ báo giá qua Zalo và Email">zalo, email</span>';
+    } else if (quoteVal === 'zalo') {
+      quoteHtml = '<span class="badge-quote-source badge-quote-zalo" title="Nhận HĐ báo giá qua Zalo">zalo</span>';
+    } else if (quoteVal === 'email') {
+      quoteHtml = '<span class="badge-quote-source badge-quote-email" title="Nhận HĐ báo giá qua Email">email</span>';
+    }
 
-  const rawReason = String(entry.reason || 'Đã loại bỏ').trim();
-  const reason = escapeHtml(rawReason);
+    const rawReason = String(entry.reason || 'Đã loại bỏ').trim();
+    const reason = escapeHtml(rawReason);
 
-  // Phân tích hiển thị huy hiệu theo 1 điều kiện / 2 điều kiện (+2) / 3 điều kiện (+3)
-  let multiBadgeHtml = '';
-  let reasonTextHtml = reason;
-  // Kiểm tra số lượng tiêu chí trùng lặp
-  const isMulti3 = rawReason.includes('Trùng tên nhà cung cấp, số điện thoại, địa chỉ') || rawReason.includes('Trùng tên nhà cung cấp, số điện thoại, email');
-  const isMulti2 = !isMulti3 && (
-    rawReason.includes('Trùng số điện thoại, địa chỉ') ||
-    rawReason.includes('Trùng số điện thoại, email') ||
-    rawReason.includes('Trùng tên nhà cung cấp, số điện thoại') ||
-    rawReason.includes('Trùng tên nhà cung cấp, địa chỉ') ||
-    rawReason.includes('Trùng tên nhà cung cấp, email')
-  );
+    // Phân tích hiển thị huy hiệu theo 1 điều kiện / 2 điều kiện (+2) / 3 điều kiện (+3)
+    let multiBadgeHtml = '';
+    let reasonTextHtml = reason;
+    // Kiểm tra số lượng tiêu chí trùng lặp
+    const isMulti3 = rawReason.includes('Trùng tên nhà cung cấp, số điện thoại, địa chỉ') || rawReason.includes('Trùng tên nhà cung cấp, số điện thoại, email');
+    const isMulti2 = !isMulti3 && (
+      rawReason.includes('Trùng số điện thoại, địa chỉ') ||
+      rawReason.includes('Trùng số điện thoại, email') ||
+      rawReason.includes('Trùng tên nhà cung cấp, số điện thoại') ||
+      rawReason.includes('Trùng tên nhà cung cấp, địa chỉ') ||
+      rawReason.includes('Trùng tên nhà cung cấp, email')
+    );
 
-  if (isMulti3) {
-    multiBadgeHtml = `<span class="reason-multi-badge">(+3)</span>`;
-  } else if (isMulti2) {
-    multiBadgeHtml = `<span class="reason-multi-badge">(+2)</span>`;
-  }
-  const reasonInnerHtml = `<span class="reason-text">${reasonTextHtml}</span>${multiBadgeHtml}`;
+    if (isMulti3) {
+      multiBadgeHtml = `<span class="reason-multi-badge">(+3)</span>`;
+    } else if (isMulti2) {
+      multiBadgeHtml = `<span class="reason-multi-badge">(+2)</span>`;
+    }
+    const reasonInnerHtml = `<span class="reason-text">${reasonTextHtml}</span>${multiBadgeHtml}`;
 
-  // Huy hiệu màu tương ứng theo lý do
-  let reasonBadgeClass = 'badge-reason-generic';
-  if (entry.reason && (entry.reason.includes('Trùng tên') || entry.reason.includes('Trùng SĐT') || entry.reason.includes('Trùng Email') || entry.reason.includes('Trùng địa chỉ'))) {
-    if (entry.reason.includes('(DB)')) reasonBadgeClass = 'badge-reason-generic';
-    else if (isMulti3 || isMulti2) reasonBadgeClass = 'badge-reason-name';
-    else if (entry.reason.includes('Trùng tên')) reasonBadgeClass = 'badge-reason-name';
-    else if (entry.reason.includes('Trùng SĐT')) reasonBadgeClass = 'badge-reason-phone';
-    else if (entry.reason.includes('Trùng Email')) reasonBadgeClass = 'badge-reason-email';
-    else if (entry.reason.includes('Trùng địa chỉ')) reasonBadgeClass = 'badge-reason-address';
-  }
-  else if (entry.reason && entry.reason.includes('tỉnh thành')) reasonBadgeClass = 'badge-reason-province';
-  else if (entry.reason && entry.reason.includes('từ khóa')) reasonBadgeClass = 'badge-reason-smart';
-  else if (entry.reason && (entry.reason.includes('dấu -') || entry.reason.includes('dấu (-)') || entry.reason.includes('Chứa dấu -') || entry.reason.includes('Tên chứa dấu (-)'))) reasonBadgeClass = 'badge-reason-dash';
-  else if (entry.reason && (entry.reason.includes('Sai loại hình') || entry.reason.includes('sai loại hình'))) reasonBadgeClass = 'badge-reason-format';
+    // Huy hiệu màu tương ứng theo lý do
+    let reasonBadgeClass = 'badge-reason-generic';
+    if (entry.reason && (entry.reason.includes('Trùng tên') || entry.reason.includes('Trùng SĐT') || entry.reason.includes('Trùng Email') || entry.reason.includes('Trùng địa chỉ'))) {
+      if (entry.reason.includes('(DB)')) reasonBadgeClass = 'badge-reason-generic';
+      else if (isMulti3 || isMulti2) reasonBadgeClass = 'badge-reason-name';
+      else if (entry.reason.includes('Trùng tên')) reasonBadgeClass = 'badge-reason-name';
+      else if (entry.reason.includes('Trùng SĐT')) reasonBadgeClass = 'badge-reason-phone';
+      else if (entry.reason.includes('Trùng Email')) reasonBadgeClass = 'badge-reason-email';
+      else if (entry.reason.includes('Trùng địa chỉ')) reasonBadgeClass = 'badge-reason-address';
+    }
+    else if (entry.reason && entry.reason.includes('tỉnh thành')) reasonBadgeClass = 'badge-reason-province';
+    else if (entry.reason && entry.reason.includes('từ khóa')) reasonBadgeClass = 'badge-reason-smart';
+    else if (entry.reason && (entry.reason.includes('dấu -') || entry.reason.includes('dấu (-)') || entry.reason.includes('Chứa dấu -') || entry.reason.includes('Tên chứa dấu (-)'))) reasonBadgeClass = 'badge-reason-dash';
+    else if (entry.reason && (entry.reason.includes('Sai loại hình') || entry.reason.includes('sai loại hình'))) reasonBadgeClass = 'badge-reason-format';
 
-  const isChecked = historyBulkManager ? historyBulkManager.isSelected(entry.id) : false;
-  const isCandidate = (currentHistorySource === 'format' || currentHistorySource === 'all') && !!(it._batchEditCandidate && it._batchEditNewName);
-  const rowClasses = [
-    isChecked ? 'is-row-selected' : '',
-    isCandidate ? 'row-batch-edit-candidate' : ''
-  ].filter(Boolean).join(' ');
-  const rowSelectedAttr = rowClasses ? ` class="${rowClasses}"` : '';
+    const isChecked = historyBulkManager ? historyBulkManager.isSelected(entry.id) : false;
+    const isCandidate = (currentHistorySource === 'format' || currentHistorySource === 'all') && !!(it._batchEditCandidate && it._batchEditNewName);
+    const rowClasses = [
+      isChecked ? 'is-row-selected' : '',
+      isCandidate ? 'row-batch-edit-candidate' : ''
+    ].filter(Boolean).join(' ');
+    const rowSelectedAttr = rowClasses ? ` class="${rowClasses}"` : '';
 
-  const stt = (entry._historyStt && entry._historyStt[currentHistorySource])
-    || (entry._historyStt && entry._historyStt.all)
-    || (index + 1);
+    const stt = (entry._historyStt && entry._historyStt[currentHistorySource])
+      || (entry._historyStt && entry._historyStt.all)
+      || (index + 1);
 
-  return `
+    return `
     <tr${rowSelectedAttr} data-history-id="${escapeHtml(entry.id)}" data-index="${index}">
       <td class="history-col-checkbox col-checkbox">
         <input type="checkbox" class="history-row-cb" data-id="${escapeHtml(entry.id)}" ${isChecked ? 'checked' : ''} onchange="historyBulkManager && historyBulkManager.toggleRow('${escapeHtml(entry.id)}', this.checked)">
@@ -1901,70 +1901,70 @@ function renderHistoryRowHtml(entry, index) {
       </td>
     </tr>
   `;
-}
-
-// Hàm render lát cắt trang hiện tại (kết hợp Virtual Scrolling dự phòng khi người dùng chọn 500 hoặc Tất cả)
-function renderHistoryVirtualSlice(force = false) {
-  const tbody = document.getElementById('historyTableBody');
-  const container = document.getElementById('historyTableContainer');
-  if (!tbody || !container) return;
-
-  const items = currentHistoryPageItems || [];
-  const totalRows = items.length;
-  const baseOffset = currentHistoryPageStartIndex || 0;
-
-  if (totalRows === 0) {
-    tbody.innerHTML = '';
-    return;
   }
 
-  // Nếu số lượng dòng trên trang hiện tại <= VIRTUAL_THRESHOLD (10, 25, 50, 100, 200): render trực tiếp 1 lần, KHÔNG vẽ lại khi cuộn!
-  if (totalRows <= VIRTUAL_THRESHOLD) {
-    if (!force && historyVirtualState.startIndex === 0 && historyVirtualState.endIndex === totalRows && historyVirtualState.baseOffset === baseOffset) {
+  // Hàm render lát cắt trang hiện tại (kết hợp Virtual Scrolling dự phòng khi người dùng chọn 500 hoặc Tất cả)
+  function renderHistoryVirtualSlice(force = false) {
+    const tbody = document.getElementById('historyTableBody');
+    const container = document.getElementById('historyTableContainer');
+    if (!tbody || !container) return;
+
+    const items = currentHistoryPageItems || [];
+    const totalRows = items.length;
+    const baseOffset = currentHistoryPageStartIndex || 0;
+
+    if (totalRows === 0) {
+      tbody.innerHTML = '';
       return;
     }
-    historyVirtualState = { scrollTop: 0, startIndex: 0, endIndex: totalRows, baseOffset };
-    tbody.innerHTML = items.map((entry, idx) => renderHistoryRowHtml(entry, baseOffset + idx)).join('');
+
+    // Nếu số lượng dòng trên trang hiện tại <= VIRTUAL_THRESHOLD (10, 25, 50, 100, 200): render trực tiếp 1 lần, KHÔNG vẽ lại khi cuộn!
+    if (totalRows <= VIRTUAL_THRESHOLD) {
+      if (!force && historyVirtualState.startIndex === 0 && historyVirtualState.endIndex === totalRows && historyVirtualState.baseOffset === baseOffset) {
+        return;
+      }
+      historyVirtualState = { scrollTop: 0, startIndex: 0, endIndex: totalRows, baseOffset };
+      tbody.innerHTML = items.map((entry, idx) => renderHistoryRowHtml(entry, baseOffset + idx)).join('');
+      updateHistoryStickyUI();
+      return;
+    }
+
+    // Cuộn ảo dự phòng khi chọn 500 hoặc Tất cả trên tập dữ liệu lớn
+    const scrollTop = Math.max(0, container.scrollTop || 0);
+    const clientHeight = container.clientHeight || 500;
+
+    const rawStart = Math.floor(scrollTop / VIRTUAL_ROW_HEIGHT);
+    const rawEnd = Math.ceil((scrollTop + clientHeight) / VIRTUAL_ROW_HEIGHT);
+
+    const startIndex = Math.max(0, rawStart - VIRTUAL_BUFFER);
+    const endIndex = Math.min(totalRows, rawEnd + VIRTUAL_BUFFER);
+
+    if (!force && startIndex === historyVirtualState.startIndex && endIndex === historyVirtualState.endIndex && historyVirtualState.baseOffset === baseOffset) {
+      return;
+    }
+
+    historyVirtualState.startIndex = startIndex;
+    historyVirtualState.endIndex = endIndex;
+    historyVirtualState.scrollTop = scrollTop;
+    historyVirtualState.baseOffset = baseOffset;
+
+    const topHeight = startIndex * VIRTUAL_ROW_HEIGHT;
+    const bottomHeight = Math.max(0, (totalRows - endIndex) * VIRTUAL_ROW_HEIGHT);
+
+    const topSpacer = topHeight > 0
+      ? `<tr class="virtual-spacer" style="height: ${topHeight}px;"><td colspan="11" style="height: ${topHeight}px; padding: 0; border: none; background: transparent;"></td></tr>`
+      : '';
+
+    const visibleSlice = items.slice(startIndex, endIndex);
+    const rowsHtml = visibleSlice.map((entry, idx) => renderHistoryRowHtml(entry, baseOffset + startIndex + idx)).join('');
+
+    const bottomSpacer = bottomHeight > 0
+      ? `<tr class="virtual-spacer" style="height: ${bottomHeight}px;"><td colspan="11" style="height: ${bottomHeight}px; padding: 0; border: none; background: transparent;"></td></tr>`
+      : '';
+
+    tbody.innerHTML = topSpacer + rowsHtml + bottomSpacer;
     updateHistoryStickyUI();
-    return;
   }
-
-  // Cuộn ảo dự phòng khi chọn 500 hoặc Tất cả trên tập dữ liệu lớn
-  const scrollTop = Math.max(0, container.scrollTop || 0);
-  const clientHeight = container.clientHeight || 500;
-
-  const rawStart = Math.floor(scrollTop / VIRTUAL_ROW_HEIGHT);
-  const rawEnd = Math.ceil((scrollTop + clientHeight) / VIRTUAL_ROW_HEIGHT);
-
-  const startIndex = Math.max(0, rawStart - VIRTUAL_BUFFER);
-  const endIndex = Math.min(totalRows, rawEnd + VIRTUAL_BUFFER);
-
-  if (!force && startIndex === historyVirtualState.startIndex && endIndex === historyVirtualState.endIndex && historyVirtualState.baseOffset === baseOffset) {
-    return;
-  }
-
-  historyVirtualState.startIndex = startIndex;
-  historyVirtualState.endIndex = endIndex;
-  historyVirtualState.scrollTop = scrollTop;
-  historyVirtualState.baseOffset = baseOffset;
-
-  const topHeight = startIndex * VIRTUAL_ROW_HEIGHT;
-  const bottomHeight = Math.max(0, (totalRows - endIndex) * VIRTUAL_ROW_HEIGHT);
-
-  const topSpacer = topHeight > 0
-    ? `<tr class="virtual-spacer" style="height: ${topHeight}px;"><td colspan="11" style="height: ${topHeight}px; padding: 0; border: none; background: transparent;"></td></tr>`
-    : '';
-
-  const visibleSlice = items.slice(startIndex, endIndex);
-  const rowsHtml = visibleSlice.map((entry, idx) => renderHistoryRowHtml(entry, baseOffset + startIndex + idx)).join('');
-
-  const bottomSpacer = bottomHeight > 0
-    ? `<tr class="virtual-spacer" style="height: ${bottomHeight}px;"><td colspan="11" style="height: ${bottomHeight}px; padding: 0; border: none; background: transparent;"></td></tr>`
-    : '';
-
-  tbody.innerHTML = topSpacer + rowsHtml + bottomSpacer;
-  updateHistoryStickyUI();
-}
 
   // Thiết lập lắng nghe cuộn trên container (chỉ 1 lần)
   const container = document.getElementById('historyTableContainer');
@@ -2046,7 +2046,7 @@ function changeHistoryPageSize(val) {
   }
   try {
     localStorage.setItem('preferred_history_page_size', String(val));
-  } catch (e) {}
+  } catch (e) { }
   historyCurrentPage = 1;
   renderFilterHistoryTable();
   const container = document.getElementById('historyTableContainer');

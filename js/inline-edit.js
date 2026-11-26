@@ -147,6 +147,9 @@ function handleMainTableContextMenu(e) {
       if (typeof populateCategoryDropdown === 'function') {
         populateCategoryDropdown();
       }
+      if (typeof populateProvinceDropdown === 'function') {
+        populateProvinceDropdown();
+      }
       if (typeof dupCheckPerformed !== 'undefined' && dupCheckPerformed && typeof runDuplicateCheckFile === 'function') {
         runDuplicateCheckFile();
       } else {
