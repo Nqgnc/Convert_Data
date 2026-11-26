@@ -45,8 +45,10 @@ function handleMainTableContextMenu(e) {
   // - 12: Ngày up TT NCC (email)
   // - 19: Ngày nhận báo giá, hợp đồng (zalo)
   // - 20: Ngày up TT NCC (zalo)
-  // - 25: Url (Maps)
-  if ([11, 12, 19, 20, 25].includes(colId)) return;
+  // - Url (Maps): cột 27 ở Nhà hàng, cột 25 ở Khách sạn
+  const isRestaurant = (typeof currentWorkspace !== 'undefined' && currentWorkspace === 'restaurant');
+  const urlColId = isRestaurant ? 27 : 25;
+  if ([11, 12, 19, 20, urlColId].includes(colId)) return;
 
   const tr = td.closest('tr');
   if (!tr) return;
@@ -93,12 +95,15 @@ function handleMainTableContextMenu(e) {
       }
 
       // 1. Cập nhật thời gian thực vào cells của tất cả các dòng mục tiêu (1 dòng hoặc hàng loạt dòng đã chọn)
+      const isRes = (typeof currentWorkspace !== 'undefined' && currentWorkspace === 'restaurant');
+      const numCols = isRes ? 28 : 26;
+
       targetIds.forEach(tId => {
         const targetItem = (typeof hotelDataset !== 'undefined' && Array.isArray(hotelDataset))
           ? hotelDataset.find(r => String(r.id) === String(tId))
           : null;
         if (targetItem) {
-          if (!targetItem.cells) targetItem.cells = new Array(26).fill('');
+          if (!targetItem.cells) targetItem.cells = new Array(numCols).fill('');
           targetItem.cells[colId] = newVal;
 
           // Đồng bộ các thuộc tính phái sinh tương ứng
@@ -106,25 +111,45 @@ function handleMainTableContextMenu(e) {
           if (colId === 1) targetItem.email = newVal;
           if (colId === 2) targetItem.phone = newVal;
           if (colId === 3) targetItem.category = newVal;
-          if (colId === 24) targetItem.address = newVal;
+          if (colId === 24) {
+            targetItem.address = newVal;
+            if (isRes && typeof extractWardAndProvinceFromAddress === 'function') {
+              const ext = extractWardAndProvinceFromAddress(newVal);
+              targetItem.cells[25] = ext.ward;
+              targetItem.cells[26] = ext.province;
+            }
+          }
         }
 
         // Đồng bộ với originalDatasetSnapshot (nếu có bản sao lưu)
         if (typeof originalDatasetSnapshot !== 'undefined' && Array.isArray(originalDatasetSnapshot)) {
           const orig = originalDatasetSnapshot.find(r => String(r.id) === String(tId));
           if (orig) {
-            if (!orig.cells) orig.cells = new Array(26).fill('');
+            if (!orig.cells) orig.cells = new Array(numCols).fill('');
             orig.cells[colId] = newVal;
             if (colId === 0) orig.hotelName = newVal;
             if (colId === 1) orig.email = newVal;
             if (colId === 2) orig.phone = newVal;
             if (colId === 3) orig.category = newVal;
-            if (colId === 24) orig.address = newVal;
+            if (colId === 24) {
+              orig.address = newVal;
+              if (isRes && typeof extractWardAndProvinceFromAddress === 'function') {
+                const ext = extractWardAndProvinceFromAddress(newVal);
+                orig.cells[25] = ext.ward;
+                orig.cells[26] = ext.province;
+              }
+            }
           }
         }
       });
 
       // 2. Cập nhật số liệu thống kê & áp dụng lại bộ lọc nếu cần
+      if (typeof populateCategoryDropdown === 'function') {
+        populateCategoryDropdown();
+      }
+      if (typeof populateProvinceDropdown === 'function') {
+        populateProvinceDropdown();
+      }
       if (typeof dupCheckPerformed !== 'undefined' && dupCheckPerformed && typeof runDuplicateCheckFile === 'function') {
         runDuplicateCheckFile();
       } else {

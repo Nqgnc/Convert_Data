@@ -36,6 +36,7 @@ function initDropzone() {
 window.addEventListener('DOMContentLoaded', () => {
   initIndexedDB();
   initProvinceList();
+  if (typeof populateCategoryDropdown === 'function') populateCategoryDropdown();
   initDropzone();
 
   // Khôi phục trạng thái Giao diện Sáng / Tối đã lưu
@@ -61,11 +62,6 @@ window.addEventListener('DOMContentLoaded', () => {
     updateHistoryStickyUI();
   }
 
-  // Khôi phục trạng thái Ghim dòng bảo vệ trên bảng
-  if (typeof updateProtectPinUI === 'function') {
-    updateProtectPinUI();
-  }
-
   // Khôi phục hiển thị số lượng cột bảo vệ thụ động
   if (typeof updatePassiveProtectButtonUI === 'function') {
     updatePassiveProtectButtonUI();
@@ -76,9 +72,12 @@ window.addEventListener('DOMContentLoaded', () => {
     updateDupDeleteDropdownUI();
   }
 
-  // Khôi phục hiển thị số lượng cột hiển thị chủ động
+  // Khôi phục hiển thị số lượng cột hiển thị chủ động & cập nhật split buttons
   if (typeof updateActiveDisplayButtonUI === 'function') {
     updateActiveDisplayButtonUI();
+  }
+  if (typeof updateExportSplitButtonUI === 'function') {
+    updateExportSplitButtonUI();
   }
 });
 

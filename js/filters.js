@@ -95,12 +95,15 @@ function switchActiveWarningType(type) {
         item.dupNameFirstStt = null;
         item.dupPhoneFirstStt = null;
         item.dupEmailFirstStt = null;
+        item.dupAddressFirstStt = null;
         item.hasDupNameFollowers = false;
         item.hasDupPhoneFollowers = false;
         item.hasDupEmailFollowers = false;
+        item.hasDupAddressFollowers = false;
         item.dupDbName = false;
         item.dupDbPhone = false;
         item.dupDbEmail = false;
+        item.dupDbAddress = false;
 
         // Tắt cờ smart filter
         item.isSmartWarned = false;
@@ -150,19 +153,22 @@ function switchActiveWarningType(type) {
         item.dupNameFirstStt = null;
         item.dupPhoneFirstStt = null;
         item.dupEmailFirstStt = null;
+        item.dupAddressFirstStt = null;
         item.hasDupNameFollowers = false;
         item.hasDupPhoneFollowers = false;
         item.hasDupEmailFollowers = false;
+        item.hasDupAddressFollowers = false;
         item.dupDbName = false;
         item.dupDbPhone = false;
         item.dupDbEmail = false;
+        item.dupDbAddress = false;
       });
     }
     updateFormatUIStats();
 
     // 2. TẮT GIAO DIỆN TRÙNG LẶP
     dupCheckPerformed = false;
-    dupStats = { total: 0, name: 0, phone: 0, email: 0, mode: 'file' };
+    dupStats = { total: 0, name: 0, phone: 0, email: 0, address: 0, mode: 'file' };
     const btnToggleDup = document.getElementById('btnToggleDupFilter');
     if (btnToggleDup) btnToggleDup.textContent = '👁️ Chỉ xem các dòng trùng';
     const dupStatus = document.getElementById('dupCheckStatus');
@@ -974,28 +980,32 @@ function closePassiveProtectModal() {
 }
 
 function renderPassiveProtectColList(searchQuery = '') {
-  const container = document.getElementById('passiveProtectColContainer');
+  const container = document.getElementById('passiveProtectColContainer') || document.getElementById('protectColContainer');
   if (!container) return;
 
+  const isRes = (typeof currentWorkspace !== 'undefined' && currentWorkspace === 'restaurant');
+  const activeSchema = (typeof getActiveSchema === 'function') ? getActiveSchema() : (isRes ? SCHEMA_28_RESTAURANT : SCHEMA_26);
   const q = String(searchQuery || '').trim().toLowerCase();
 
-  // Nhóm theo group trong SCHEMA_26
+  const extraTitle = isRes ? '🌐 Nhóm Khác & Địa Chỉ (Cột 24 - 28)' : '🌐 Nhóm Khác & Địa Chỉ (Cột 24 - 26)';
   const groups = [
     { key: 'base', title: '🏨 Nhóm Thông Tin Cơ Bản (Cột 1 - 7)', icon: '🏨' },
     { key: 'email', title: '📧 Nhóm Tiến Trình Email (Cột 8 - 15)', icon: '📧' },
     { key: 'zalo', title: '💬 Nhóm Tiến Trình Zalo (Cột 16 - 23)', icon: '💬' },
-    { key: 'extra', title: '🌐 Nhóm Khác & Địa Chỉ (Cột 24 - 26)', icon: '🌐' }
+    { key: 'extra', title: extraTitle, icon: '🌐' }
   ];
 
   let totalVisible = 0;
   let html = '';
 
   groups.forEach(grp => {
-    const colsInGroup = SCHEMA_26.filter(col => {
+    const colsInGroup = activeSchema.filter(col => {
       if (col.group !== grp.key) return false;
       if (!q) return true;
-      const searchTarget = `${col.id + 1} ${col.name} ${col.badge} ${col.key}`.toLowerCase();
-      return searchTarget.includes(q);
+      const searchTarget = `${col.id + 1} ${col.name} ${col.badge} ${col.key}`;
+      return (typeof matchVietnameseSearch === 'function')
+        ? matchVietnameseSearch(searchTarget, q)
+        : searchTarget.toLowerCase().includes(q);
     });
 
     if (colsInGroup.length === 0) return;
@@ -1064,8 +1074,9 @@ function togglePassiveProtectCol(colId, isChecked) {
 }
 
 function setAllPassiveProtectCols(selectAll) {
+  const activeSchema = (typeof getActiveSchema === 'function') ? getActiveSchema() : SCHEMA_26;
   if (selectAll) {
-    SCHEMA_26.forEach(c => tempPassiveProtectColIds.add(c.id));
+    activeSchema.forEach(c => tempPassiveProtectColIds.add(c.id));
   } else {
     tempPassiveProtectColIds.clear();
   }
@@ -1138,7 +1149,7 @@ let tempActiveDisplayTab = 'cols'; // 'cols' | 'target'
 
 let tempActiveDisplayColIds = (typeof activeDisplayColIds !== 'undefined' && activeDisplayColIds)
   ? new Set(activeDisplayColIds)
-  : new Set(Array.from({ length: 26 }, (_, i) => i));
+  : new Set(Array.from({ length: 28 }, (_, i) => i));
 
 let tempIsTargetDataFilterEnabled = (typeof isTargetDataFilterEnabled !== 'undefined')
   ? !!isTargetDataFilterEnabled
@@ -1149,31 +1160,43 @@ let tempActiveTargetColIds = (typeof activeTargetColIds !== 'undefined' && activ
   : new Set();
 
 function updateActiveDisplayButtonUI() {
+  const isRes = (typeof currentWorkspace !== 'undefined' && currentWorkspace === 'restaurant');
+  const totalCols = isRes ? 30 : 28;
+  const wsKey = isRes ? 'restaurant' : 'hotel';
+  if (typeof activeDisplayColIds !== 'undefined' && activeDisplayColIds && typeof ensureLockedDisplayCols === 'function') {
+    ensureLockedDisplayCols(activeDisplayColIds, wsKey);
+  }
   const btn = document.getElementById('btnActiveDisplayCols');
   const countEl = document.getElementById('activeDisplayColCount');
-  if (!countEl) return;
-  const colCount = (typeof activeDisplayColIds !== 'undefined' && activeDisplayColIds) ? activeDisplayColIds.size : 26;
-  const isTargetOn = (typeof isTargetDataFilterEnabled !== 'undefined' && isTargetDataFilterEnabled && typeof activeTargetColIds !== 'undefined' && activeTargetColIds.size > 0);
-  const targetCount = isTargetOn ? activeTargetColIds.size : 0;
+  if (countEl) {
+    const colCount = (typeof activeDisplayColIds !== 'undefined' && activeDisplayColIds) ? activeDisplayColIds.size : totalCols;
+    const isTargetOn = (typeof isTargetDataFilterEnabled !== 'undefined' && isTargetDataFilterEnabled && typeof activeTargetColIds !== 'undefined' && activeTargetColIds.size > 0);
+    const targetCount = isTargetOn ? activeTargetColIds.size : 0;
 
-  if (isTargetOn) {
-    countEl.innerHTML = `${colCount} <span style="font-size: 0.72rem; margin-left: 2px; color: #10b981; font-weight: 800;">| 🎯 ${targetCount}</span>`;
-  } else {
-    countEl.textContent = colCount;
+    if (isTargetOn) {
+      countEl.innerHTML = `${colCount} <span style="font-size: 0.72rem; margin-left: 2px; color: #10b981; font-weight: 800;">| 🎯 ${targetCount}</span>`;
+    } else {
+      countEl.textContent = colCount;
+    }
+
+    if (btn) {
+      if (isTargetOn || colCount < totalCols) {
+        btn.classList.add('is-filtered');
+        if (isTargetOn) {
+          btn.title = `Đang chọn ${colCount}/${totalCols} cột & lọc theo ${targetCount} cột mục tiêu (Bấm để tùy chỉnh)`;
+        } else {
+          btn.title = `Đang chọn tùy chỉnh ${colCount}/${totalCols} cột dữ liệu (Bấm để tùy chỉnh)`;
+        }
+      } else {
+        btn.classList.remove('is-filtered');
+        btn.title = `Bấm để tùy chọn các cột hiển thị & copy chủ động (Hiện đang chọn đầy đủ ${totalCols} cột)`;
+      }
+    }
   }
 
-  if (btn) {
-    if (isTargetOn || colCount < 26) {
-      btn.classList.add('is-filtered');
-      if (isTargetOn) {
-        btn.title = `Đang hiển thị ${colCount}/26 cột & lọc theo ${targetCount} cột mục tiêu (Bấm để tùy chỉnh)`;
-      } else {
-        btn.title = `Đang hiển thị tùy chọn ${colCount}/26 cột dữ liệu trên bảng chính (Bấm để tùy chỉnh)`;
-      }
-    } else {
-      btn.classList.remove('is-filtered');
-      btn.title = `Bấm để tùy chọn các cột hiển thị trên bảng chính (Hiện đang hiển thị đầy đủ 26 cột)`;
-    }
+  // Đồng bộ trạng thái nút Copy thường / Copy chủ động
+  if (typeof updateCopySplitButtonsUI === 'function') {
+    updateCopySplitButtonsUI();
   }
 }
 
@@ -1277,12 +1300,22 @@ function toggleTargetDataFilterMode() {
 }
 
 function openActiveDisplayModal() {
+  const isRes = (typeof currentWorkspace !== 'undefined' && currentWorkspace === 'restaurant');
+  const wsKey = isRes ? 'restaurant' : 'hotel';
+  const totalCols = isRes ? 30 : 28;
+
   tempActiveDisplayTab = 'cols';
   tempActiveDisplayColIds = (typeof activeDisplayColIds !== 'undefined' && activeDisplayColIds)
     ? new Set(activeDisplayColIds)
-    : new Set(Array.from({ length: 26 }, (_, i) => i));
-  // Luôn đảm bảo cột 0 (Tên khách sạn) được chọn
-  tempActiveDisplayColIds.add(0);
+    : new Set(Array.from({ length: totalCols }, (_, i) => i));
+  // Luôn đảm bảo các cột cố định (Cột 0 + 2 cột Lịch sử lọc) luôn mở
+  if (typeof ensureLockedDisplayCols === 'function') {
+    ensureLockedDisplayCols(tempActiveDisplayColIds, wsKey);
+  } else {
+    tempActiveDisplayColIds.add(0);
+    tempActiveDisplayColIds.add(isRes ? 28 : 26);
+    tempActiveDisplayColIds.add(isRes ? 29 : 27);
+  }
 
   tempIsTargetDataFilterEnabled = (typeof isTargetDataFilterEnabled !== 'undefined')
     ? !!isTargetDataFilterEnabled
@@ -1297,6 +1330,12 @@ function openActiveDisplayModal() {
       }
     });
   }
+
+  // Cập nhật số lượng cột mặc định trên nút và footer modal
+  const defaultColNumEl = document.getElementById('txtDefaultActiveColNum');
+  if (defaultColNumEl) defaultColNumEl.textContent = totalCols;
+  const totalCountEl = document.getElementById('activeDisplayModalTotalCount');
+  if (totalCountEl) totalCountEl.textContent = totalCols;
 
   const searchColsInput = document.getElementById('activeDisplayColSearchInput');
   if (searchColsInput) searchColsInput.value = '';
@@ -1316,57 +1355,79 @@ function closeActiveDisplayModal() {
   if (modal) modal.classList.remove('open');
 }
 
+function getActiveDisplayGroupsConfig(isRes) {
+  const baseIcon = isRes ? '🍽️' : '🏨';
+  const extraTitle = isRes ? '🌐 Nhóm Khác & Địa Chỉ (Cột 24 - 28)' : '🌐 Nhóm Khác & Địa Chỉ (Cột 24 - 26)';
+  const historyTitle = isRes ? '📜 Nhóm Lịch Sử Lọc (Cột 29 - 30)' : '📜 Nhóm Lịch Sử Lọc (Cột 27 - 28)';
+  return [
+    { key: 'base', title: `${baseIcon} Nhóm Thông Tin Cơ Bản (Cột 1 - 7)`, icon: baseIcon },
+    { key: 'email', title: '📧 Nhóm Tiến Trình Email (Cột 8 - 15)', icon: '📧' },
+    { key: 'zalo', title: '💬 Nhóm Tiến Trình Zalo (Cột 16 - 23)', icon: '💬' },
+    { key: 'extra', title: extraTitle, icon: '🌐' },
+    { key: 'history', title: historyTitle, icon: '📜' }
+  ];
+}
+
 function renderActiveDisplayColList(searchQuery = '') {
   const container = document.getElementById('activeDisplayColContainer');
   if (!container) return;
 
+  const isRes = (typeof currentWorkspace !== 'undefined' && currentWorkspace === 'restaurant');
+  const fullSchema = (typeof getActiveDisplayFullSchema === 'function')
+    ? getActiveDisplayFullSchema(isRes ? 'restaurant' : 'hotel')
+    : (isRes ? SCHEMA_28_RESTAURANT : SCHEMA_26);
   const q = String(searchQuery || '').trim().toLowerCase();
 
-  const groups = [
-    { key: 'base', title: '🏨 Nhóm Thông Tin Cơ Bản (Cột 1 - 7)', icon: '🏨' },
-    { key: 'email', title: '📧 Nhóm Tiến Trình Email (Cột 8 - 15)', icon: '📧' },
-    { key: 'zalo', title: '💬 Nhóm Tiến Trình Zalo (Cột 16 - 23)', icon: '💬' },
-    { key: 'extra', title: '🌐 Nhóm Khác & Địa Chỉ (Cột 24 - 26)', icon: '🌐' }
-  ];
+  const groups = getActiveDisplayGroupsConfig(isRes);
 
   let totalVisible = 0;
   let html = '';
 
   groups.forEach(grp => {
-    const colsInGroup = SCHEMA_26.filter(col => {
+    const colsInGroup = fullSchema.filter(col => {
       if (col.group !== grp.key) return false;
       if (!q) return true;
-      const searchTarget = `${col.id + 1} ${col.name} ${col.badge} ${col.key}`.toLowerCase();
-      return searchTarget.includes(q);
+      const searchTarget = `${col.id + 1} ${col.name} ${col.badge} ${col.key} ${grp.title}`;
+      return (typeof matchVietnameseSearch === 'function')
+        ? matchVietnameseSearch(searchTarget, q)
+        : searchTarget.toLowerCase().includes(q);
     });
 
     if (colsInGroup.length === 0) return;
     totalVisible += colsInGroup.length;
 
+    const historyNoteHtml = (grp.key === 'history')
+      ? `<span style="font-size: 0.72rem; font-weight: 500; color: var(--text-muted); margin-left: auto;">Chỉ tồn tại trong popup Lịch sử lọc (không hiện trên bảng chính)</span>`
+      : '';
+
     html += `
       <div class="protect-group-box">
-        <div class="protect-group-title">
+        <div class="protect-group-title" style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
           <span>${grp.icon}</span> ${grp.title}
+          ${historyNoteHtml}
         </div>
         <div class="protect-grid">
     `;
 
     colsInGroup.forEach(col => {
-      const isLocked = (col.id === 0); // Cột 0 (Tên khách sạn) luôn cố định
+      const isLocked = (col.id === 0 || col.group === 'history'); // Cột 0 và 2 cột Lịch sử lọc luôn cố định
       const isChecked = isLocked ? true : tempActiveDisplayColIds.has(col.id);
       const activeClass = isChecked ? ' active' : '';
       const lockedClass = isLocked ? ' is-locked' : '';
+      const lockTooltip = (col.group === 'history')
+        ? `Cột ${col.name} thuộc nhóm Lịch sử lọc - Luôn mở và ghim cố định (chỉ xuất hiện trong popup Lịch sử lọc)`
+        : 'Cột định danh & ghim cố định - Luôn luôn được hiển thị';
 
       html += `
-        <label class="active-col-card${activeClass}${lockedClass}" id="activeColCard_${col.id}" ${isLocked ? 'onclick="onLockedColClick(event)"' : ''}>
-          <input type="checkbox" class="active-col-cb" data-col-id="${col.id}" ${isChecked ? 'checked' : ''} ${isLocked ? 'disabled title="Cột định danh & ghim cố định - Luôn luôn được hiển thị"' : `onchange="toggleActiveDisplayCol(${col.id}, this.checked)"`}>
+        <label class="active-col-card${activeClass}${lockedClass}" id="activeColCard_${col.id}" ${isLocked ? `onclick="onLockedColClick(event, ${col.id})"` : ''}>
+          <input type="checkbox" class="active-col-cb" data-col-id="${col.id}" ${isChecked ? 'checked' : ''} ${isLocked ? `disabled title="${lockTooltip}"` : `onchange="toggleActiveDisplayCol(${col.id}, this.checked)"`}>
           <div class="protect-col-info">
             <div class="protect-col-name" title="Cột ${col.id + 1}: ${escapeHtml(col.name)}">
               Cột ${col.id + 1}: ${escapeHtml(col.name)}
             </div>
             <div class="protect-col-meta">
               <span class="th-badge b-${col.group}" style="font-size: 0.65rem; padding: 1px 4px;">${col.badge}</span>
-              ${isLocked ? '<span class="badge-col-locked" title="Cột định danh & ghim cố định - Luôn luôn hiển thị">📌 Cố định</span>' : ''}
+              ${isLocked ? `<span class="badge-col-locked" title="${lockTooltip}">📌 Cố định</span>` : ''}
             </div>
           </div>
         </label>
@@ -1393,39 +1454,46 @@ function renderActiveTargetColList(searchQuery = '') {
   const container = document.getElementById('activeTargetColContainer');
   if (!container) return;
 
+  const isRes = (typeof currentWorkspace !== 'undefined' && currentWorkspace === 'restaurant');
+  const fullSchema = (typeof getActiveDisplayFullSchema === 'function')
+    ? getActiveDisplayFullSchema(isRes ? 'restaurant' : 'hotel')
+    : (isRes ? SCHEMA_28_RESTAURANT : SCHEMA_26);
   const q = String(searchQuery || '').trim().toLowerCase();
 
-  const groups = [
-    { key: 'base', title: '🏨 Nhóm Thông Tin Cơ Bản (Cột 1 - 7)', icon: '🏨' },
-    { key: 'email', title: '📧 Nhóm Tiến Trình Email (Cột 8 - 15)', icon: '📧' },
-    { key: 'zalo', title: '💬 Nhóm Tiến Trình Zalo (Cột 16 - 23)', icon: '💬' },
-    { key: 'extra', title: '🌐 Nhóm Khác & Địa Chỉ (Cột 24 - 26)', icon: '🌐' }
-  ];
+  const groups = getActiveDisplayGroupsConfig(isRes);
 
   let totalVisible = 0;
   let html = '';
 
   groups.forEach(grp => {
-    const colsInGroup = SCHEMA_26.filter(col => {
+    const colsInGroup = fullSchema.filter(col => {
       if (col.group !== grp.key) return false;
       if (!q) return true;
-      const searchTarget = `${col.id + 1} ${col.name} ${col.badge} ${col.key}`.toLowerCase();
-      return searchTarget.includes(q);
+      const searchTarget = `${col.id + 1} ${col.name} ${col.badge} ${col.key} ${grp.title}`;
+      return (typeof matchVietnameseSearch === 'function')
+        ? matchVietnameseSearch(searchTarget, q)
+        : searchTarget.toLowerCase().includes(q);
     });
 
     if (colsInGroup.length === 0) return;
     totalVisible += colsInGroup.length;
 
+    const historyNoteHtml = (grp.key === 'history')
+      ? `<span style="font-size: 0.72rem; font-weight: 500; color: var(--text-muted); margin-left: auto;">Áp dụng cho dữ liệu trong popup Lịch sử lọc</span>`
+      : '';
+
     html += `
       <div class="protect-group-box">
-        <div class="protect-group-title">
+        <div class="protect-group-title" style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
           <span>${grp.icon}</span> ${grp.title}
+          ${historyNoteHtml}
         </div>
         <div class="protect-grid">
     `;
 
     colsInGroup.forEach(col => {
-      const isAvailableInTab1 = tempActiveDisplayColIds.has(col.id);
+      const isPinned = (col.id === 0 || col.group === 'history');
+      const isAvailableInTab1 = isPinned || tempActiveDisplayColIds.has(col.id);
       const isTargetChecked = isAvailableInTab1 && tempActiveTargetColIds.has(col.id);
       const activeClass = isTargetChecked ? ' active' : '';
       const disabledClass = !isAvailableInTab1 ? ' is-disabled-target' : '';
@@ -1454,6 +1522,7 @@ function renderActiveTargetColList(searchQuery = '') {
               </div>
               <div class="protect-col-meta">
                 <span class="th-badge b-${col.group}" style="font-size: 0.65rem; padding: 1px 4px;">${col.badge}</span>
+                ${isPinned ? '<span class="badge-col-locked" title="Cột luôn mở cố định ở Tab 1">📌 Cố định</span>' : ''}
                 ${isTargetChecked ? '<span style="color: #10b981; font-weight: 700; font-size: 0.65rem;">🎯 Mục tiêu</span>' : ''}
               </div>
             </div>
@@ -1477,16 +1546,29 @@ function renderActiveTargetColList(searchQuery = '') {
   updateActiveDisplayModalTabUI();
 }
 
-function onLockedColClick(event) {
+function onLockedColClick(event, colId) {
   event.preventDefault();
-  if (typeof showToast === 'function') {
-    showToast('Cột Tên khách sạn là cột định danh và ghim cố định nên luôn luôn được hiển thị!', 'info');
+  if (typeof showToast !== 'function') return;
+  const isRes = (typeof currentWorkspace !== 'undefined' && currentWorkspace === 'restaurant');
+  const fullSchema = (typeof getActiveDisplayFullSchema === 'function')
+    ? getActiveDisplayFullSchema(isRes ? 'restaurant' : 'hotel')
+    : (isRes ? SCHEMA_28_RESTAURANT : SCHEMA_26);
+  const col = fullSchema.find(c => c.id === colId);
+  if (col && col.group === 'history') {
+    showToast(`Cột "${col.name}" thuộc nhóm Lịch sử lọc (chỉ tồn tại trong popup Lịch sử lọc) và được ghim cố định luôn mở!`, 'info');
+  } else {
+    const col0Label = isRes ? 'Tên nhà hàng' : 'Tên khách sạn';
+    showToast(`Cột ${col0Label} là cột định danh và ghim cố định nên luôn luôn được hiển thị!`, 'info');
   }
 }
 
 function onUnavailableTargetColClick(event, colId) {
   event.preventDefault();
-  const col = SCHEMA_26[colId];
+  const isRes = (typeof currentWorkspace !== 'undefined' && currentWorkspace === 'restaurant');
+  const fullSchema = (typeof getActiveDisplayFullSchema === 'function')
+    ? getActiveDisplayFullSchema(isRes ? 'restaurant' : 'hotel')
+    : (isRes ? SCHEMA_28_RESTAURANT : SCHEMA_26);
+  const col = fullSchema.find(c => c.id === colId) || fullSchema[colId];
   const name = col ? col.name : `Cột ${colId + 1}`;
   if (typeof showToast === 'function') {
     showToast(`Cột "${name}" chưa được chọn hiển thị ở Tab 1. Hãy sang Tab "Hiển thị chủ động theo cột" để tích chọn trước!`, 'info');
@@ -1494,7 +1576,12 @@ function onUnavailableTargetColClick(event, colId) {
 }
 
 function toggleActiveDisplayCol(colId, isChecked) {
-  if (colId === 0) return; // Không cho phép bỏ chọn Cột 0 (Tên khách sạn)
+  const isRes = (typeof currentWorkspace !== 'undefined' && currentWorkspace === 'restaurant');
+  const wsKey = isRes ? 'restaurant' : 'hotel';
+  const lockedIds = (typeof getLockedDisplayColIds === 'function')
+    ? getLockedDisplayColIds(wsKey)
+    : [0, isRes ? 28 : 26, isRes ? 29 : 27];
+  if (lockedIds.includes(colId)) return; // Không cho phép bỏ chọn các cột ghim cố định
 
   if (isChecked) {
     tempActiveDisplayColIds.add(colId);
@@ -1504,8 +1591,12 @@ function toggleActiveDisplayCol(colId, isChecked) {
     tempActiveTargetColIds.delete(colId);
   }
 
-  // Đảm bảo luôn giữ cột 0
-  tempActiveDisplayColIds.add(0);
+  // Đảm bảo luôn giữ các cột ghim cố định
+  if (typeof ensureLockedDisplayCols === 'function') {
+    ensureLockedDisplayCols(tempActiveDisplayColIds, wsKey);
+  } else {
+    lockedIds.forEach(id => tempActiveDisplayColIds.add(id));
+  }
 
   const card = document.getElementById(`activeColCard_${colId}`);
   if (card) {
@@ -1543,14 +1634,23 @@ function toggleActiveTargetCol(colId, isChecked) {
 }
 
 function setAllActiveDisplayCols(selectAll) {
+  const isRes = (typeof currentWorkspace !== 'undefined' && currentWorkspace === 'restaurant');
+  const wsKey = isRes ? 'restaurant' : 'hotel';
+  const fullSchema = (typeof getActiveDisplayFullSchema === 'function')
+    ? getActiveDisplayFullSchema(wsKey)
+    : (isRes ? SCHEMA_28_RESTAURANT : SCHEMA_26);
+  const lockedIds = (typeof getLockedDisplayColIds === 'function')
+    ? getLockedDisplayColIds(wsKey)
+    : [0, isRes ? 28 : 26, isRes ? 29 : 27];
+
   if (selectAll) {
-    SCHEMA_26.forEach(c => tempActiveDisplayColIds.add(c.id));
+    fullSchema.forEach(c => tempActiveDisplayColIds.add(c.id));
   } else {
     tempActiveDisplayColIds.clear();
-    tempActiveDisplayColIds.add(0); // Luôn giữ cột 0
+    lockedIds.forEach(id => tempActiveDisplayColIds.add(id)); // Luôn giữ cột 0 & 2 cột Lịch sử lọc
     // Các cột khác bị bỏ chọn thì Tab 2 cũng bị loại trừ
     for (const id of Array.from(tempActiveTargetColIds)) {
-      if (id !== 0) tempActiveTargetColIds.delete(id);
+      if (!lockedIds.includes(id)) tempActiveTargetColIds.delete(id);
     }
   }
 
@@ -1560,12 +1660,14 @@ function setAllActiveDisplayCols(selectAll) {
 }
 
 function resetDefaultActiveDisplayCols() {
-  tempActiveDisplayColIds = new Set(Array.from({ length: 26 }, (_, i) => i));
+  const isRes = (typeof currentWorkspace !== 'undefined' && currentWorkspace === 'restaurant');
+  const totalCols = isRes ? 30 : 28;
+  tempActiveDisplayColIds = new Set(Array.from({ length: totalCols }, (_, i) => i));
   const q = document.getElementById('activeDisplayColSearchInput')?.value || '';
   renderActiveDisplayColList(q);
   updateActiveDisplayModalTabUI();
   if (typeof showToast === 'function') {
-    showToast('Đã chọn hiển thị đầy đủ 26 cột chuẩn. Bấm Áp Dụng để xác nhận!', 'info');
+    showToast(`Đã chọn đầy đủ ${totalCols} cột chuẩn (bao gồm 2 cột Lịch sử lọc). Bấm Áp Dụng để xác nhận!`, 'info');
   }
 }
 
@@ -1591,8 +1693,19 @@ function filterActiveTargetColList(query) {
 }
 
 function applyActiveDisplaySelection() {
-  // Đảm bảo luôn có cột 0 (Tên khách sạn)
-  tempActiveDisplayColIds.add(0);
+  const isRes = (typeof currentWorkspace !== 'undefined' && currentWorkspace === 'restaurant');
+  const wsKey = isRes ? 'restaurant' : 'hotel';
+  const totalCols = isRes ? 30 : 28;
+  const mainCols = isRes ? 28 : 26;
+
+  // Đảm bảo luôn có các cột ghim cố định (Cột 0 + 2 cột Lịch sử lọc)
+  if (typeof ensureLockedDisplayCols === 'function') {
+    ensureLockedDisplayCols(tempActiveDisplayColIds, wsKey);
+  } else {
+    tempActiveDisplayColIds.add(0);
+    tempActiveDisplayColIds.add(mainCols);
+    tempActiveDisplayColIds.add(mainCols + 1);
+  }
   activeDisplayColIds = new Set(tempActiveDisplayColIds);
 
   isTargetDataFilterEnabled = tempIsTargetDataFilterEnabled;
@@ -1606,15 +1719,23 @@ function applyActiveDisplaySelection() {
   });
 
   try {
-    localStorage.setItem('active_display_col_ids', JSON.stringify(Array.from(activeDisplayColIds)));
-    localStorage.setItem('is_target_data_filter_enabled', String(isTargetDataFilterEnabled));
-    localStorage.setItem('active_target_col_ids', JSON.stringify(Array.from(activeTargetColIds)));
+    localStorage.setItem(`active_display_col_ids_${wsKey}`, JSON.stringify(Array.from(activeDisplayColIds)));
+    localStorage.setItem(`is_target_data_filter_enabled_${wsKey}`, String(isTargetDataFilterEnabled));
+    localStorage.setItem(`active_target_col_ids_${wsKey}`, JSON.stringify(Array.from(activeTargetColIds)));
+    if (!isRes) {
+      localStorage.setItem('active_display_col_ids', JSON.stringify(Array.from(activeDisplayColIds)));
+      localStorage.setItem('is_target_data_filter_enabled', String(isTargetDataFilterEnabled));
+      localStorage.setItem('active_target_col_ids', JSON.stringify(Array.from(activeTargetColIds)));
+    }
   } catch (e) {
     console.warn('Lỗi khi lưu cấu hình hiển thị chủ động vào localStorage:', e);
   }
 
-  // Cập nhật giao diện nút bên ngoài
+  // Cập nhật giao diện nút bên ngoài & trạng thái nút Copy thường / Copy chủ động / Xuất file excel
   updateActiveDisplayButtonUI();
+  if (typeof updateExportSplitButtonUI === 'function') {
+    updateExportSplitButtonUI();
+  }
 
   // Áp dụng bộ lọc và render lại bảng chính
   if (typeof applyFilters === 'function') {
@@ -1631,13 +1752,14 @@ function applyActiveDisplaySelection() {
 
   if (typeof showToast === 'function') {
     if (isTargetDataFilterEnabled && targetCount > 0) {
-      showToast(`Đã áp dụng: Hiển thị ${colCount} cột & lọc dữ liệu theo ${targetCount} cột mục tiêu! (Bảo tồn 26 cột khi copy)`, 'success');
+      const copyHint = colCount < totalCols ? 'Có thể dùng Copy chủ động!' : 'Copy thường giữ đủ cột.';
+      showToast(`Đã áp dụng: Chọn ${colCount}/${totalCols} cột & lọc theo ${targetCount} cột mục tiêu! (${copyHint})`, 'success');
     } else if (isTargetDataFilterEnabled && targetCount === 0) {
-      showToast(`Đã áp dụng hiển thị ${colCount} cột. (Chưa chọn cột mục tiêu nào ở Tab 2)`, 'info');
-    } else if (colCount === 26) {
-      showToast('Đã hiển thị đầy đủ 26 cột trên bảng chính!', 'success');
+      showToast(`Đã áp dụng chọn ${colCount}/${totalCols} cột. (Chưa chọn cột mục tiêu nào ở Tab 2)`, 'info');
+    } else if (colCount === totalCols) {
+      showToast(`Đã chọn đầy đủ ${totalCols}/${totalCols} cột (bảng chính hiển thị ${mainCols} cột)!`, 'success');
     } else {
-      showToast(`Đã áp dụng hiển thị ${colCount}/26 cột trên bảng chính. Dữ liệu sao chép (Copy Dữ Liệu / Copy Json) vẫn bảo tồn đầy đủ 26 cột!`, 'success');
+      showToast(`Đã áp dụng chọn ${colCount}/${totalCols} cột! Bạn có thể chọn "Copy chủ động" tại mũi tên nút Copy Dữ Liệu.`, 'success');
     }
   }
 }
@@ -1794,24 +1916,128 @@ function deleteWarnedRows() {
 // ========================================================
 // PROVINCE PICKER LOGIC (63 TỈNH THÀNH)
 // ========================================================
-function initProvinceList() {
+function populateProvinceDropdown() {
   const container = document.getElementById('provinceCheckboxList');
-  container.innerHTML = PROVINCES_63.map((p) => `
-    <label class="province-item-label" data-province-name="${escapeHtml(p.name.toLowerCase())}" data-province-full="${escapeHtml(p.name)}">
-      <input type="checkbox" value="${escapeHtml(p.name)}" onchange="onProvinceCheckboxChange(event)">
-      <span>${p.name}</span>
-    </label>
-  `).join('');
+  if (!container) return;
+
+  const provCountMap = new Map();
+  if (typeof PROVINCES_63 !== 'undefined' && Array.isArray(PROVINCES_63)) {
+    PROVINCES_63.forEach(p => provCountMap.set(p.name, 0));
+  }
+
+  // Đếm số lượng cơ sở thuộc từng tỉnh thành trong bộ dữ liệu hiện tại
+  if (typeof hotelDataset !== 'undefined' && Array.isArray(hotelDataset) && hotelDataset.length > 0) {
+    const isRestaurant = (typeof currentWorkspace !== 'undefined' && currentWorkspace === 'restaurant');
+
+    // Bảng tra cứu nhanh tên tỉnh thành và bí danh
+    const lookup = new Map();
+    const specialAliases = {
+      'TP. Hồ Chí Minh': ['ho chi minh', 'tp.hcm', 'tphcm', 'sai gon', 'hcm'],
+      'Bà Rịa - Vũng Tàu': ['ba ria', 'vung tau', 'ba ria - vung tau'],
+      'Thừa Thiên Huế': ['thua thien hue', 'hue'],
+      'Khánh Hòa': ['khanh hoa', 'nha trang'],
+      'Kiên Giang': ['kien giang', 'phu quoc'],
+      'Lâm Đồng': ['lam dong', 'da lat']
+    };
+
+    if (typeof PROVINCES_63 !== 'undefined') {
+      PROVINCES_63.forEach(p => {
+        const norm = (typeof normalizeProvinceName === 'function') ? normalizeProvinceName(p.name) : p.name.toLowerCase();
+        lookup.set(norm, p.name);
+        if (p.aliases) {
+          p.aliases.forEach(a => {
+            const aNorm = (typeof removeVietnameseTones === 'function') ? removeVietnameseTones(a).toLowerCase() : a.toLowerCase();
+            lookup.set(aNorm, p.name);
+          });
+        }
+      });
+    }
+
+    for (const [pName, aliases] of Object.entries(specialAliases)) {
+      aliases.forEach(a => {
+        const aNorm = (typeof removeVietnameseTones === 'function') ? removeVietnameseTones(a).toLowerCase() : a.toLowerCase();
+        lookup.set(aNorm, pName);
+      });
+    }
+
+    hotelDataset.forEach(item => {
+      // 1. Ở Tab Nhà hàng: ưu tiên đọc cột 26 (Tỉnh thành trích xuất sẵn)
+      const directProv = (isRestaurant && item.cells && item.cells[26]) ? String(item.cells[26]).trim() : '';
+      if (directProv && provCountMap.has(directProv)) {
+        provCountMap.set(directProv, provCountMap.get(directProv) + 1);
+        return;
+      }
+
+      // 2. Tra cứu nhanh qua địa chỉ (cột 24)
+      const addr = String((item.cells && item.cells[24]) || item.address || '').trim();
+      if (!addr) return;
+
+      const seg = (typeof extractProvinceFromAddress === 'function') ? extractProvinceFromAddress(addr) : '';
+      if (seg) {
+        const normSeg = (typeof normalizeProvinceName === 'function') ? normalizeProvinceName(seg) : seg.toLowerCase();
+        let matchedName = lookup.get(normSeg);
+        if (!matchedName) {
+          for (const [k, v] of lookup.entries()) {
+            if (normSeg === k || normSeg.includes(k) || k.includes(normSeg)) {
+              matchedName = v;
+              break;
+            }
+          }
+        }
+        if (matchedName && provCountMap.has(matchedName)) {
+          provCountMap.set(matchedName, provCountMap.get(matchedName) + 1);
+          return;
+        }
+      }
+
+      // 3. Fallback: isAddressMatchingProvince
+      if (typeof isAddressMatchingProvince === 'function' && typeof PROVINCES_63 !== 'undefined') {
+        for (const p of PROVINCES_63) {
+          if (isAddressMatchingProvince(addr, p.name)) {
+            provCountMap.set(p.name, provCountMap.get(p.name) + 1);
+            break;
+          }
+        }
+      }
+    });
+  }
+
+  if (typeof PROVINCES_63 === 'undefined' || !Array.isArray(PROVINCES_63)) return;
+
+  container.innerHTML = PROVINCES_63.map((p) => {
+    const isChecked = (typeof selectedProvinces !== 'undefined' && selectedProvinces && selectedProvinces.has(p.name));
+    const count = provCountMap.get(p.name) || 0;
+    return `
+      <label class="province-item-label" data-province-name="${escapeHtml(p.name.toLowerCase())}" data-province-full="${escapeHtml(p.name)}">
+        <div class="province-item-content">
+          <input type="checkbox" value="${escapeHtml(p.name)}" ${isChecked ? 'checked' : ''} onchange="onProvinceCheckboxChange(event)">
+          <span class="province-name-text">${escapeHtml(p.name)}</span>
+        </div>
+        <span class="province-count-badge">(${count})</span>
+      </label>
+    `;
+  }).join('');
+
   updateProvinceTriggerButton();
+}
+
+function initProvinceList() {
+  populateProvinceDropdown();
 }
 
 function toggleProvinceDropdown(event) {
   event.stopPropagation();
+  if (typeof closeCategoryDropdown === 'function') closeCategoryDropdown();
   const panel = document.getElementById('provinceDropdownPanel');
   const isVisible = panel.style.display === 'flex';
   panel.style.display = isVisible ? 'none' : 'flex';
   if (!isVisible) {
-    document.getElementById('provinceSearchInput').focus();
+    const searchInput = document.getElementById('provinceSearchInput');
+    if (searchInput) {
+      searchInput.value = '';
+      filterProvinceCheckboxList();
+      searchInput.focus();
+    }
   }
 }
 
@@ -1829,6 +2055,11 @@ document.addEventListener('click', (e) => {
     closeProvinceDropdown();
   }
 
+  const catWrapper = document.getElementById('categoryPickerWrapper');
+  if (catWrapper && !catWrapper.contains(e.target)) {
+    closeCategoryDropdown();
+  }
+
   const colWrapper = document.getElementById('mainSearchColSelector');
   const colMenu = document.getElementById('mainSearchColMenu');
   if (colWrapper && colMenu) {
@@ -1838,12 +2069,45 @@ document.addEventListener('click', (e) => {
   }
 });
 
+let provinceSearchDebounceTimer = null;
+
+function onProvinceSearchInput(event) {
+  if (provinceSearchDebounceTimer) {
+    clearTimeout(provinceSearchDebounceTimer);
+  }
+  provinceSearchDebounceTimer = setTimeout(() => {
+    filterProvinceCheckboxList();
+  }, 100);
+}
+
 function filterProvinceCheckboxList() {
-  const q = document.getElementById('provinceSearchInput').value.trim().toLowerCase();
+  const input = document.getElementById('provinceSearchInput');
+  const rawQ = input ? input.value : '';
+  const q = rawQ.trim().toLowerCase();
   const items = document.querySelectorAll('#provinceCheckboxList .province-item-label');
+  const stripTones = (typeof removeVietnameseTones === 'function') ? removeVietnameseTones : (s => s);
+  const qNoTone = stripTones(q);
+
   items.forEach(item => {
-    const pName = item.getAttribute('data-province-name') || '';
-    if (!q || pName.includes(q)) {
+    if (!q) {
+      item.style.display = 'flex';
+      return;
+    }
+    const pFull = item.getAttribute('data-province-full') || item.getAttribute('data-province-name') || '';
+    const pTrim = pFull.trim().toLowerCase();
+    const pTrimNoTone = stripTones(pTrim);
+
+    let match = false;
+    if (q.length === 1) {
+      // 1 ký tự: hiện lên toàn bộ những tỉnh thành có chữ đó đứng ở đầu câu, không phân biệt hoa thường
+      match = pTrim.startsWith(q) || pTrimNoTone.startsWith(qNoTone) ||
+              pTrim.replace(/^tp\.\s*/i, '').startsWith(q) || pTrimNoTone.replace(/^tp\.\s*/i, '').startsWith(qNoTone);
+    } else {
+      // Từ 2 ký tự trở lên: các tỉnh thành bao gồm các ký tự được viết dính liền nhau giống ô tìm kiếm
+      match = pTrim.includes(q) || pTrimNoTone.includes(qNoTone);
+    }
+
+    if (match) {
       item.style.display = 'flex';
     } else {
       item.style.display = 'none';
@@ -1881,48 +2145,285 @@ function updateProvinceTriggerButton() {
   const btn = document.getElementById('provincePickerBtn');
   const label = document.getElementById('provinceBtnLabel');
   const badge = document.getElementById('provinceSelectedCountBadge');
+  if (!btn || !label) return;
   const count = selectedProvinces.size;
 
-  badge.textContent = `${count}/63`;
+  if (badge) badge.textContent = `${count}/63`;
 
   if (count === 0) {
     label.textContent = `📍 Chọn Tỉnh thành (0)`;
     btn.classList.remove('has-selected');
+    btn.title = 'Chọn Tỉnh thành';
   } else if (count === 63) {
     label.textContent = `📍 Tỉnh thành: Tất cả (63)`;
     btn.classList.add('has-selected');
+    btn.title = 'Tất cả 63 tỉnh thành';
   } else if (count <= 2) {
     const names = Array.from(selectedProvinces).join(', ');
     label.textContent = `📍 ${names}`;
     btn.classList.add('has-selected');
+    btn.title = names;
   } else {
     const first = Array.from(selectedProvinces)[0];
     label.textContent = `📍 ${first} (+${count - 1})`;
     btn.classList.add('has-selected');
+    btn.title = Array.from(selectedProvinces).join(', ');
   }
 }
 
+// ========================================================
+// CATEGORY PICKER LOGIC (CHỌN LOẠI HÌNH CATEGORY)
+// ========================================================
+function populateCategoryDropdown() {
+  const container = document.getElementById('categoryCheckboxList');
+  if (!container) return;
+
+  const catCountMap = new Map();
+  let emptyCount = 0;
+
+  if (typeof hotelDataset !== 'undefined' && Array.isArray(hotelDataset)) {
+    hotelDataset.forEach(item => {
+      const val = (item.cells && item.cells[3] !== undefined && item.cells[3] !== null) 
+        ? String(item.cells[3]).trim() 
+        : '';
+      if (!val || val === '-' || val === '') {
+        emptyCount++;
+      } else {
+        catCountMap.set(val, (catCountMap.get(val) || 0) + 1);
+      }
+    });
+  }
+
+  const catList = Array.from(catCountMap.keys()).sort((a, b) => a.localeCompare(b, 'vi'));
+  const totalCats = catList.length + (emptyCount > 0 ? 1 : 0);
+
+  if (typeof selectedCategories === 'undefined' || !selectedCategories) {
+    selectedCategories = new Set();
+  }
+
+  // Loại bỏ các category đã chọn nhưng không còn trong dataset mới
+  for (const c of Array.from(selectedCategories)) {
+    if (c === '__EMPTY__') {
+      if (emptyCount === 0) selectedCategories.delete('__EMPTY__');
+    } else if (!catCountMap.has(c)) {
+      selectedCategories.delete(c);
+    }
+  }
+
+  if (totalCats === 0) {
+    container.innerHTML = '<div style="padding: 10px; color: var(--text-muted); font-size: 0.8rem; text-align: center;">Chưa có dữ liệu loại hình</div>';
+  } else {
+    let html = '';
+
+    // 1. Thêm lựa chọn "Rỗng" nếu có dữ liệu không có category
+    if (emptyCount > 0) {
+      const isChecked = selectedCategories.has('__EMPTY__');
+      html += `
+        <label class="category-item-label category-item-empty" data-category-name="rỗng" data-category-full="Rỗng">
+          <div class="category-item-content">
+            <input type="checkbox" value="__EMPTY__" ${isChecked ? 'checked' : ''} onchange="onCategoryCheckboxChange(event)">
+            <span class="category-name-text" style="font-style: italic; color: var(--text-muted);">Rỗng</span>
+          </div>
+          <span class="category-count-badge">(${emptyCount})</span>
+        </label>
+      `;
+    }
+
+    // 2. Thêm các category thực tế có dữ liệu kèm con số đếm cố định bên phải "(n)"
+    catList.forEach(cat => {
+      const isChecked = selectedCategories.has(cat);
+      const count = catCountMap.get(cat) || 0;
+      html += `
+        <label class="category-item-label" data-category-name="${escapeHtml(cat.toLowerCase())}" data-category-full="${escapeHtml(cat)}">
+          <div class="category-item-content">
+            <input type="checkbox" value="${escapeHtml(cat)}" ${isChecked ? 'checked' : ''} onchange="onCategoryCheckboxChange(event)">
+            <span class="category-name-text">${escapeHtml(cat)}</span>
+          </div>
+          <span class="category-count-badge">(${count})</span>
+        </label>
+      `;
+    });
+
+    container.innerHTML = html;
+  }
+
+  updateCategoryTriggerButton(totalCats);
+}
+
+function toggleCategoryDropdown(event) {
+  if (event) event.stopPropagation();
+  if (typeof closeProvinceDropdown === 'function') closeProvinceDropdown();
+  const panel = document.getElementById('categoryDropdownPanel');
+  if (!panel) return;
+  const isVisible = panel.style.display === 'flex';
+  panel.style.display = isVisible ? 'none' : 'flex';
+  if (!isVisible) {
+    const searchInput = document.getElementById('categorySearchInput');
+    if (searchInput) {
+      searchInput.value = '';
+      filterCategoryCheckboxList();
+      searchInput.focus();
+    }
+  }
+}
+
+function closeCategoryDropdown() {
+  const panel = document.getElementById('categoryDropdownPanel');
+  if (panel && panel.style.display !== 'none') {
+    panel.style.display = 'none';
+    applyFilters();
+  }
+}
+
+let categorySearchDebounceTimer = null;
+
+function onCategorySearchInput(event) {
+  if (categorySearchDebounceTimer) {
+    clearTimeout(categorySearchDebounceTimer);
+  }
+  categorySearchDebounceTimer = setTimeout(() => {
+    filterCategoryCheckboxList();
+  }, 100);
+}
+
+function filterCategoryCheckboxList() {
+  const input = document.getElementById('categorySearchInput');
+  const rawQ = input ? input.value : '';
+  const q = rawQ.trim().toLowerCase();
+  const items = document.querySelectorAll('#categoryCheckboxList .category-item-label');
+  const stripTones = (typeof removeVietnameseTones === 'function') ? removeVietnameseTones : (s => s);
+  const qNoTone = stripTones(q);
+
+  items.forEach(item => {
+    if (!q) {
+      item.style.display = 'flex';
+      return;
+    }
+    const catFull = item.getAttribute('data-category-full') || item.getAttribute('data-category-name') || '';
+    const catTrim = catFull.trim().toLowerCase();
+    const catTrimNoTone = stripTones(catTrim);
+
+    let match = false;
+    if (q.length === 1) {
+      // 1 ký tự: hiện lên toàn bộ những category có chữ đó đứng ở đầu câu, không phân định hoa thường
+      match = catTrim.startsWith(q) || catTrimNoTone.startsWith(qNoTone);
+    } else {
+      // Từ 2 ký tự trở lên: các category bao gồm các ký tự được viết dính liền nhau giống ô tìm kiếm
+      match = catTrim.includes(q) || catTrimNoTone.includes(qNoTone);
+    }
+
+    if (match) {
+      item.style.display = 'flex';
+    } else {
+      item.style.display = 'none';
+    }
+  });
+}
+
+function onCategoryCheckboxChange(event) {
+  clearForceVisibleFlags();
+  const catName = event.target.value;
+  if (typeof selectedCategories === 'undefined' || !selectedCategories) {
+    selectedCategories = new Set();
+  }
+  if (event.target.checked) {
+    selectedCategories.add(catName);
+  } else {
+    selectedCategories.delete(catName);
+  }
+  currentPage = 1;
+  updateCategoryTriggerButton();
+  applyFilters();
+}
+
+function selectAllCategories(select) {
+  clearForceVisibleFlags();
+  const checkboxes = document.querySelectorAll('#categoryCheckboxList input[type="checkbox"]');
+  if (typeof selectedCategories === 'undefined' || !selectedCategories) {
+    selectedCategories = new Set();
+  }
+  selectedCategories.clear();
+  checkboxes.forEach(cb => {
+    cb.checked = select;
+    if (select) selectedCategories.add(cb.value);
+  });
+  currentPage = 1;
+  updateCategoryTriggerButton();
+  applyFilters();
+}
+
+function updateCategoryTriggerButton(totalCats) {
+  const btn = document.getElementById('categoryPickerBtn');
+  const label = document.getElementById('categoryBtnLabel');
+  const badge = document.getElementById('categorySelectedCountBadge');
+  if (!btn || !label) return;
+
+  const count = (typeof selectedCategories !== 'undefined' && selectedCategories) ? selectedCategories.size : 0;
+
+  if (typeof totalCats === 'undefined') {
+    const checkboxes = document.querySelectorAll('#categoryCheckboxList input[type="checkbox"]');
+    totalCats = checkboxes.length;
+  }
+
+  if (badge) {
+    badge.textContent = `${count}/${totalCats}`;
+  }
+
+  const selectedArray = (typeof selectedCategories !== 'undefined' && selectedCategories) ? Array.from(selectedCategories) : [];
+  const displaySelectedNames = selectedArray.map(c => c === '__EMPTY__' ? 'Rỗng' : c);
+
+  if (count === 0) {
+    label.innerHTML = '<span class="cat-text">Chọn loại hình Category</span>';
+    btn.classList.remove('has-selected');
+    btn.title = 'Chọn loại hình Category';
+  } else if (totalCats > 0 && count === totalCats) {
+    label.innerHTML = `<span class="cat-text">Category: Tất cả (${count})</span>`;
+    btn.classList.add('has-selected');
+    btn.title = `Đã chọn tất cả ${count} loại hình Category: ${displaySelectedNames.join(', ')}`;
+  } else if (count === 1) {
+    const name = displaySelectedNames[0];
+    label.innerHTML = `<span class="cat-text">${escapeHtml(name)}</span>`;
+    btn.classList.add('has-selected');
+    btn.title = name;
+  } else if (count === 2) {
+    const name1 = displaySelectedNames[0];
+    const name2 = displaySelectedNames[1];
+    label.innerHTML = `<span class="cat-text">${escapeHtml(name1)}, ${escapeHtml(name2)}</span>`;
+    btn.classList.add('has-selected');
+    btn.title = `${name1}, ${name2}`;
+  } else {
+    // Nhiều hơn 2 category: ký hiệu (+n) với n là số lượng category ở đằng sau
+    const first = displaySelectedNames[0];
+    const remainCount = count - 1;
+    label.innerHTML = `<span class="cat-text">${escapeHtml(first)}</span><span class="cat-suffix"> (+${remainCount})</span>`;
+    btn.classList.add('has-selected');
+    btn.title = displaySelectedNames.join(', ');
+  }
+}
 
 // ========================================================
 // DROPDOWN FILTERS & TÌM KIẾM
 // ========================================================
 function populateDropdownFilters() {
   const staffSelect = document.getElementById('filterStaff');
-  const catSelect = document.getElementById('filterCategory');
-
   const staffs = new Set();
-  const cats = new Set();
 
   hotelDataset.forEach(item => {
-    if (item.cells[6]) staffs.add(item.cells[6]);
-    if (item.cells[3]) cats.add(item.cells[3]);
+    if (item.cells && item.cells[6]) staffs.add(item.cells[6]);
   });
 
-  staffSelect.innerHTML = '<option value="">-- Tất cả NV gọi --</option>' + 
-    Array.from(staffs).sort().map(s => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join('');
+  if (staffSelect) {
+    staffSelect.innerHTML = '<option value="">-- Tất cả NV gọi --</option>' + 
+      Array.from(staffs).sort().map(s => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join('');
+    if (filterStaffVal) staffSelect.value = filterStaffVal;
+  }
 
-  catSelect.innerHTML = '<option value="">-- Loại hình Category --</option>' + 
-    Array.from(cats).sort().map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
+  // Cập nhật danh sách loại hình Category theo dữ liệu mới
+  populateCategoryDropdown();
+  // Cập nhật danh sách 63 Tỉnh thành kèm số lượng bản ghi
+  if (typeof populateProvinceDropdown === 'function') {
+    populateProvinceDropdown();
+  }
 }
 
 // ========================================================
@@ -1960,9 +2461,7 @@ const mainTableTabStates = {
   all: createDefaultMainTabState(),
   'passive-protect': createDefaultMainTabState(),
   duplicate: createDefaultMainTabState(),
-  'email-x': createDefaultMainTabState(),
-  'zalo-x': createDefaultMainTabState(),
-  'ai-read': createDefaultMainTabState(),
+  'passive-filter': createDefaultMainTabState(),
   selected: createDefaultMainTabState()
 };
 
@@ -2325,35 +2824,159 @@ function resetSortOrder() {
   showToast('Đã khôi phục lại thứ tự ban đầu của bảng!', 'info');
 }
 
-
 // ========================================================
-// GHIM CÁC DÒNG CÓ KHIÊN BẢO VỆ KHI LỌC BẢNG (IMMUNITY PIN)
+// LỌC BỊ ĐỘNG DÀNH RIÊNG CHO TAB NHÀ HÀNG (PASSIVE FILTER)
 // ========================================================
-function updateProtectPinUI() {
-  const statusText = document.getElementById('protectPinStatusText');
-  const btn = document.getElementById('btnToggleProtectPin');
-  if (statusText) {
-    statusText.textContent = isProtectedPinned ? 'BẬT' : 'TẮT';
-    statusText.style.color = isProtectedPinned ? '#10b981' : '#ef4444';
+async function getPassiveFilterKeywordsConfig() {
+  if (typeof window !== 'undefined' && window.PASSIVE_FILTER_KEYWORDS) {
+    try {
+      const resp = await fetch('json/passive_filter_keywords.json?t=' + Date.now());
+      if (resp.ok) {
+        const data = await resp.json();
+        if (data && (data.restaurant_name || data.category || data.address)) {
+          window.PASSIVE_FILTER_KEYWORDS = data;
+          return data;
+        }
+      }
+    } catch (e) {}
+    return window.PASSIVE_FILTER_KEYWORDS;
   }
-  if (btn) {
-    btn.title = isProtectedPinned
-      ? 'Đang BẬT: Các cơ sở có khiên bảo vệ 🛡️ luôn được ghim hiển thị trên bảng, không bị bộ lọc ẩn. Nhấp để tắt.'
-      : 'Đang TẮT: Các cơ sở có khiên bảo vệ sẽ tuân theo bộ lọc tỉnh/nhân viên để xem riêng từng nhóm. Nhấp để bật ghim.';
+  if (typeof PASSIVE_FILTER_KEYWORDS !== 'undefined') {
+    return PASSIVE_FILTER_KEYWORDS;
   }
+  try {
+    const resp = await fetch('json/passive_filter_keywords.json?t=' + Date.now());
+    if (resp.ok) {
+      const data = await resp.json();
+      if (typeof window !== 'undefined') window.PASSIVE_FILTER_KEYWORDS = data;
+      return data;
+    }
+  } catch (e) {}
+  return null;
 }
 
-function toggleProtectPinMode() {
-  isProtectedPinned = !isProtectedPinned;
-  try {
-    localStorage.setItem('protect_pin_mode', String(isProtectedPinned));
-  } catch (e) {}
-  updateProtectPinUI();
-  applyFilters();
-  if (isProtectedPinned) {
-    showToast('Đã BẬT ghim: Toàn bộ cơ sở có khiên bảo vệ 🛡️ sẽ luôn hiển thị trên bảng!', 'success');
-  } else {
-    showToast('Đã TẮT ghim: Bảng hiển thị theo bộ lọc tỉnh/nhân viên đã chọn.', 'info');
+async function executePassiveFilter() {
+  if (!hotelDataset || hotelDataset.length === 0) {
+    if (typeof showToast === 'function') {
+      showToast('Chưa có dữ liệu trong bảng để lọc bị động!', 'warning');
+    }
+    return;
+  }
+
+  const kwConfig = await getPassiveFilterKeywordsConfig();
+  if (!kwConfig) {
+    if (typeof showToast === 'function') {
+      showToast('Không thể nạp file cấu hình từ khóa lọc bị động!', 'error');
+    }
+    return;
+  }
+
+  const nameKeywords = (kwConfig.restaurant_name && Array.isArray(kwConfig.restaurant_name.keywords))
+    ? kwConfig.restaurant_name.keywords
+    : [];
+  const catKeywords = (kwConfig.category && Array.isArray(kwConfig.category.keywords))
+    ? kwConfig.category.keywords
+    : [];
+  const addrKeywords = (kwConfig.address && Array.isArray(kwConfig.address.keywords))
+    ? kwConfig.address.keywords
+    : [];
+
+  const nameWarnLabel = kwConfig.restaurant_name?.warning_label || 'Nhà cung cấp không phù hợp';
+  const catWarnLabel = kwConfig.category?.warning_label || 'Loại hình không phù hợp';
+  const addrWarnLabel = kwConfig.address?.warning_label || 'Địa điểm không phù hợp';
+
+  let totalFiltered = 0;
+  let supplierMatchCount = 0;
+  let catMatchCount = 0;
+  let addrMatchCount = 0;
+
+  hotelDataset.forEach(item => {
+    item.passiveFilterReasons = [];
+    item.isPassiveFiltered = false;
+
+    const resName = String(item.cells[0] || '').trim();
+    const catName = String(item.cells[3] || '').trim();
+    const addrName = String(item.cells[24] || '').trim();
+
+    // 1. Kiểm tra Cột 0: Tên nhà hàng
+    let matchedNameKw = null;
+    if (resName && nameKeywords.length > 0) {
+      for (const kw of nameKeywords) {
+        if (matchExactVietnamese(resName, kw)) {
+          matchedNameKw = kw;
+          break;
+        }
+      }
+    }
+    if (matchedNameKw) {
+      supplierMatchCount++;
+      item.passiveFilterReasons.push({
+        type: 'supplier',
+        label: nameWarnLabel,
+        title: `Tên nhà hàng khớp từ khóa: "${matchedNameKw}"`,
+        keyword: matchedNameKw
+      });
+    }
+
+    // 2. Kiểm tra Cột 3: CategoryName
+    let matchedCatKw = null;
+    if (catName && catKeywords.length > 0) {
+      for (const kw of catKeywords) {
+        if (matchExactVietnamese(catName, kw)) {
+          matchedCatKw = kw;
+          break;
+        }
+      }
+    }
+    if (matchedCatKw) {
+      catMatchCount++;
+      item.passiveFilterReasons.push({
+        type: 'category',
+        label: catWarnLabel,
+        title: `Loại hình khớp từ khóa: "${matchedCatKw}"`,
+        keyword: matchedCatKw
+      });
+    }
+
+    // 3. Kiểm tra Cột 24: Address
+    let matchedAddrKw = null;
+    if (addrName && addrKeywords.length > 0) {
+      for (const kw of addrKeywords) {
+        if (matchExactVietnamese(addrName, kw)) {
+          matchedAddrKw = kw;
+          break;
+        }
+      }
+    }
+    if (matchedAddrKw) {
+      addrMatchCount++;
+      item.passiveFilterReasons.push({
+        type: 'address',
+        label: addrWarnLabel,
+        title: `Địa chỉ khớp từ khóa: "${matchedAddrKw}"`,
+        keyword: matchedAddrKw
+      });
+    }
+
+    if (item.passiveFilterReasons.length > 0) {
+      item.isPassiveFiltered = true;
+      totalFiltered++;
+    }
+  });
+
+  if (typeof workspaces !== 'undefined' && workspaces.restaurant) {
+    workspaces.restaurant.isPassiveFilterRun = true;
+  }
+
+  // Cập nhật số đếm trên pill Lọc bị động
+  const countEl = document.getElementById('countPassiveFilter');
+  if (countEl) countEl.textContent = totalFiltered.toLocaleString();
+
+  // Chuyển sang tab Lọc bị động để hiển thị toàn bộ dữ liệu cảnh báo
+  setFilter('passive-filter');
+
+  if (typeof showToast === 'function') {
+    showToast(`⚡ Đã lọc bị động: ${totalFiltered} cơ sở bị cảnh báo (${supplierMatchCount} nhà cung cấp, ${catMatchCount} loại hình, ${addrMatchCount} địa điểm)!`, 'success');
   }
 }
 
@@ -2390,16 +3013,11 @@ function applyFilters() {
       const match = (typeof isItemMatchingSearch === 'function')
         ? isItemMatchingSearch(item, qLower, qNoTone, qDigits, targetCol)
         : item.cells.some(c => {
+            if (typeof matchVietnameseSearch === 'function') {
+              return matchVietnameseSearch(c, qLower, qDigits);
+            }
             const cellStr = String(c || '').toLowerCase();
-            if (cellStr.includes(qLower)) return true;
-            if (qNoTone && typeof removeVietnameseTones === 'function') {
-              if (removeVietnameseTones(cellStr).includes(qNoTone)) return true;
-            }
-            if (qDigits.length >= 3) {
-              const cellDigits = cellStr.replace(/[^\d]/g, '');
-              if (cellDigits.includes(qDigits)) return true;
-            }
-            return false;
+            return cellStr.includes(qLower);
           });
       if (!match) return false;
     }
@@ -2407,9 +3025,7 @@ function applyFilters() {
     // 2. BỘ LỌC THEO TAB TRẠNG THÁI (PILLS)
     if (currentFilter === 'passive-protect' && !item.isPassiveProtected) return false;
     if (currentFilter === 'duplicate' && !item.isDup && !item.isDupFirst) return false;
-    if (currentFilter === 'email-x' && item.cells[7] !== 'x' && !item.cells[8]) return false;
-    if (currentFilter === 'zalo-x' && item.cells[15] !== 'x' && !item.cells[16]) return false;
-    if (currentFilter === 'ai-read' && !item.cells[13] && !item.cells[21]) return false;
+    if (currentFilter === 'passive-filter' && !item.isPassiveFiltered) return false;
     if (currentFilter === 'selected') {
       const isSelected = (typeof mainTableBulkManager !== 'undefined' && mainTableBulkManager)
         ? mainTableBulkManager.isSelected(item.id)
@@ -2452,34 +3068,39 @@ function applyFilters() {
 
     // 5. BỘ LỌC NHÂN VIÊN & LOẠI HÌNH (Staff & Category filter)
     if (filterStaffVal && item.cells[6] !== filterStaffVal) return false;
-    if (filterCategoryVal && item.cells[3] !== filterCategoryVal) return false;
+    if (typeof selectedCategories !== 'undefined' && selectedCategories && selectedCategories.size > 0) {
+      const itemCat = String((item.cells && item.cells[3]) || '').trim();
+      const isEmpty = (!itemCat || itemCat === '-' || itemCat === '');
+      const matched = (isEmpty && selectedCategories.has('__EMPTY__')) || (!isEmpty && selectedCategories.has(itemCat));
+      if (!matched) return false;
+    } else if (filterCategoryVal && item.cells[3] !== filterCategoryVal) {
+      return false;
+    }
 
     // 5.1 BỘ LỌC DỮ LIỆU MỤC TIÊU (HIỂN THỊ DỮ LIỆU MỤC TIÊU)
-    // Chỉ hiển thị lên các cơ sở có dữ liệu hợp lệ tại ít nhất một trong các cột mục tiêu đã chọn
+    // Chỉ hiển thị lên các cơ sở có dữ liệu hợp lệ tại ít nhất một trong các cột mục tiêu thuộc bảng chính
     if (typeof isTargetDataFilterEnabled !== 'undefined' && isTargetDataFilterEnabled && typeof activeTargetColIds !== 'undefined' && activeTargetColIds && activeTargetColIds.size > 0) {
-      let hasTargetData = false;
-      for (const colId of activeTargetColIds) {
-        // Cột mục tiêu phải đang nằm trong các cột được chọn hiển thị ở Tab 1
-        if (typeof activeDisplayColIds !== 'undefined' && activeDisplayColIds && !activeDisplayColIds.has(colId)) continue;
-        const cellVal = item.cells[colId];
-        if (cellVal !== undefined && cellVal !== null) {
-          const s = String(cellVal).trim();
-          if (s !== '' && s !== '-') {
-            hasTargetData = true;
-            break;
+      const mainColLimit = (typeof currentWorkspace !== 'undefined' && currentWorkspace === 'restaurant') ? 28 : 26;
+      const applicableMainTargets = Array.from(activeTargetColIds).filter(colId =>
+        colId < mainColLimit && (!activeDisplayColIds || activeDisplayColIds.has(colId))
+      );
+      if (applicableMainTargets.length > 0) {
+        let hasTargetData = false;
+        for (const colId of applicableMainTargets) {
+          const cellVal = item.cells[colId];
+          if (cellVal !== undefined && cellVal !== null) {
+            const s = String(cellVal).trim();
+            if (s !== '' && s !== '-') {
+              hasTargetData = true;
+              break;
+            }
           }
         }
+        if (!hasTargetData) return false;
       }
-      if (!hasTargetData) return false;
     }
 
-    // 6. NGUYÊN TẮC BẢO VỆ: Nếu bật chế độ ghim bảo vệ, dòng có khiên được giữ lại trước bộ lọc từ khóa thông minh
-    const isProtected = !!(item.isPassiveProtected || item.isSmartProtected);
-    if (isProtectedPinned && isProtected) {
-      return true;
-    }
-
-    // 7. Smart Filter mode: "keep_only"
+    // 6. Smart Filter mode: "keep_only"
     if (hasSmartKeywordActive && smartFilterMode === 'keep_only') {
       // In keep_only mode: only show items that are warned OR protected
       if (!item.isSmartWarned && !item.isSmartProtected) return false;
@@ -2504,10 +3125,10 @@ function applyFilters() {
     displayedDataset.sort((a, b) => {
       const rootA = (typeof getDupRootStt === 'function')
         ? getDupRootStt(a)
-        : (a.dupPhoneFirstStt || a.dupEmailFirstStt || a.dupNameFirstStt || a.dupRootStt || (a.isDupFirst ? a.originalStt : a.originalStt));
+        : (a.dupPhoneFirstStt || a.dupEmailFirstStt || a.dupAddressFirstStt || a.dupNameFirstStt || a.dupRootStt || (a.isDupFirst ? a.originalStt : a.originalStt));
       const rootB = (typeof getDupRootStt === 'function')
         ? getDupRootStt(b)
-        : (b.dupPhoneFirstStt || b.dupEmailFirstStt || b.dupNameFirstStt || b.dupRootStt || (b.isDupFirst ? b.originalStt : b.originalStt));
+        : (b.dupPhoneFirstStt || b.dupEmailFirstStt || b.dupAddressFirstStt || b.dupNameFirstStt || b.dupRootStt || (b.isDupFirst ? b.originalStt : b.originalStt));
 
       if (rootA !== rootB) {
         return rootA - rootB;

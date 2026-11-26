@@ -8,25 +8,28 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
   <script src="xlsx.full.min.js"></script>
-  <link rel="stylesheet" href="css/style.css?v=20261115_history_dash_sync">
+  <link rel="stylesheet" href="css/style.css?v=20261119_export_split">
 </head>
 <body>
 
   <!-- TOP HEADER -->
   <header class="header">
     <div class="brand">
-      <div class="brand-icon">🏨</div>
+      <div class="brand-icon" id="headerBrandIcon">🏨</div>
       <div>
-        <div class="brand-title">Data Processor &amp; Manager</div>
-        <div style="font-size: 0.75rem; color: var(--text-muted); font-weight: 600;">Hệ thống lọc &amp; chuẩn hóa dữ liệu 26 cột</div>
+        <div class="brand-title" id="headerBrandTitle">Data Processor &amp; Manager</div>
+        <div style="font-size: 0.75rem; color: var(--text-muted); font-weight: 600;" id="headerBrandSub">Hệ thống lọc &amp; chuẩn hóa dữ liệu 26 cột</div>
       </div>
     </div>
 
     <div class="nav-actions">
-      <button class="nav-btn active" onclick="switchTab('main')">
+      <button class="nav-btn active" id="navBtnMain" onclick="switchTab('main')">
         <span>🏠</span> Trang chủ
       </button>
-      <button class="nav-btn" onclick="switchTab('schema')">
+      <button class="nav-btn" id="navBtnRestaurant" onclick="switchTab('restaurant')">
+        <span>🍽️</span> Nhà hàng
+      </button>
+      <button class="nav-btn" id="navBtnSchema" onclick="switchTab('schema')">
         <span>📋</span> Quy chuẩn 26 Cột
       </button>
       <button class="theme-toggle-btn" id="themeBtn" title="Chuyển chế độ Sáng / Tối" onclick="toggleTheme()">
@@ -44,12 +47,12 @@
       <!-- HERO DROPZONE -->
       <div class="dropzone-card" id="dropzone" onclick="document.getElementById('fileInput').click()">
         <input type="file" id="fileInput" accept=".xlsx, .xls, .csv, .json" style="display: none" onchange="handleFileSelect(event)">
-        <div class="dropzone-icons">
+        <div class="dropzone-icons" id="dropzoneIcons">
           <span>📊</span>
-          <span>🏨</span>
+          <span id="dropzoneCenterIcon">🏨</span>
           <span>⚡</span>
         </div>
-        <div class="dropzone-title">Kéo thả tệp Excel (.xlsx, .xls), CSV (.csv) hoặc JSON (.json) vào đây</div>
+        <div class="dropzone-title" id="dropzoneTitle">Kéo thả tệp Excel (.xlsx, .xls), CSV (.csv) hoặc JSON (.json) vào đây</div>
         <div style="display: flex; justify-content: center;">
           <button class="btn btn-primary" onclick="event.stopPropagation(); document.getElementById('fileInput').click()">
             📂 Chọn tệp từ máy tính
@@ -75,9 +78,32 @@
           <button class="btn btn-outline-blue" onclick="openDbModal()">
             📦 Kho DB <span class="badge-count" id="dbCountBadge">0</span>
           </button>
-          <button class="btn btn-primary" onclick="exportExcel()">
-            📤 Xuất File Excel (26 Cột Chuẩn)
-          </button>
+          <div class="export-split-group" id="mainExportSplitGroup">
+            <button type="button" class="btn btn-primary export-split-main" id="btnExportExcel" onclick="executeExportExcelByMode()" title="Xuất file excel: Xuất dữ liệu bảng ra tệp Excel (.xlsx)">
+              <span>📤</span> <span id="mainExportBtnLabel">Xuất file excel</span>
+            </button>
+            <button type="button" class="btn btn-primary export-split-arrow" id="btnExportExcelArrow" onclick="toggleExportDropdown(event)" title="Chọn hình thức xuất file Excel (Xuất thường / Xuất chủ động)" aria-haspopup="true" aria-expanded="false">
+              ▾
+            </button>
+            <div class="copy-dropdown-menu" id="mainExportDropdown">
+              <button type="button" class="copy-dropdown-item is-selected" id="optExportNormal" onclick="selectExportModeAndExecute('normal')">
+                <div class="copy-opt-header">
+                  <span class="copy-opt-icon">📤</span>
+                  <span class="copy-opt-title">Xuất thường</span>
+                  <span class="copy-opt-badge" id="optExportNormalBadge">28 cột</span>
+                </div>
+                <div class="copy-opt-desc" id="optExportNormalDesc">Xuất dữ liệu theo 28 cột đầy đủ của bảng ngoài</div>
+              </button>
+              <button type="button" class="copy-dropdown-item" id="optExportActive" onclick="selectExportModeAndExecute('active')" style="display: none;">
+                <div class="copy-opt-header">
+                  <span class="copy-opt-icon">👁️</span>
+                  <span class="copy-opt-title">Xuất chủ động</span>
+                  <span class="copy-opt-badge" id="optExportActiveBadge">0 cột</span>
+                </div>
+                <div class="copy-opt-desc" id="optExportActiveDesc">Xuất dữ liệu theo số cột được chỉ định trong Hiển thị chủ động</div>
+              </button>
+            </div>
+          </div>
           <button class="btn btn-subtle" id="stickyToggleBtn" onclick="toggleStickyMode()">
             📌 Ghim cột Tên: BẬT
           </button>
@@ -97,10 +123,10 @@
       <div class="stats-grid" id="statsGrid" style="display: none;">
         <div class="stat-card">
           <div>
-            <div class="stat-title">Tổng Khách Sạn</div>
+            <div class="stat-title" id="statTotalItemsTitle">Tổng Khách Sạn</div>
             <div class="stat-value" id="statTotal">0</div>
           </div>
-          <div class="stat-icon">🏨</div>
+          <div class="stat-icon" id="statTotalItemsIcon">🏨</div>
         </div>
         <div class="stat-card">
           <div>
@@ -190,16 +216,16 @@
             </button>
             <!-- NÚT XÓA DỮ LIỆU CÓ DROPDOWN CHỌN XÓA THƯỜNG / XÓA THÔNG MINH -->
             <div class="dup-delete-btn-group" id="dupDeleteBtnGroup" style="position: relative; display: inline-flex;">
-              <button type="button" class="btn btn-danger" id="btnOpenDupDeleteDropdown" onclick="toggleDupDeleteDropdown(event)" title="Nhấn để chọn phương thức xóa dữ liệu trùng lặp" style="display: inline-flex; align-items: center; gap: 6px;">
+              <button type="button" class="btn btn-danger" id="btnOpenDupDeleteDropdown" onclick="openDupDeleteModal('normal')" title="Xóa các cơ sở trùng lặp (giữ lại cơ sở gốc)" style="display: inline-flex; align-items: center; gap: 6px;">
                 <span>🗑️ Xóa dữ liệu</span>
-                <span class="dup-delete-caret">▾</span>
+                <span class="dup-delete-caret" onclick="event.stopPropagation(); toggleDupDeleteDropdown(event);">▾</span>
               </button>
               <div class="dup-delete-dropdown-menu" id="dupDeleteDropdownMenu" style="display: none;" onclick="event.stopPropagation()">
                 <button type="button" class="dup-delete-item" id="optDupDeleteNormal" onclick="selectDupDeleteMode('normal')">
                   <div class="dup-delete-item-icon">🗑️</div>
                   <div class="dup-delete-item-info">
-                    <div class="dup-delete-item-title">Xóa thường</div>
-                    <div class="dup-delete-item-desc">Giữ lại cơ sở gốc đầu tiên, xóa các cơ sở trùng lặp và chuyển vào lịch sử lọc.</div>
+                    <div class="dup-delete-item-title">Xóa thường (Giữ gốc)</div>
+                    <div class="dup-delete-item-desc">Giữ lại toàn bộ cơ sở gốc, chỉ xóa các cơ sở bị đánh dấu trùng và chuyển vào lịch sử lọc.</div>
                   </div>
                 </button>
                 <button type="button" class="dup-delete-item" id="optDupDeleteSmart" onclick="selectDupDeleteMode('smart')">
@@ -221,16 +247,16 @@
         </div>
 
         <div class="dup-criteria-wrapper">
-          <div class="dup-criteria-title">
-            <span>🎯</span> Chọn tiêu chí kiểm tra trùng lặp (Chỉ chọn duy nhất 1 tiêu chí tại 1 thời điểm: Tên HOẶC Phone HOẶC Email):
+          <div class="dup-criteria-title" id="dupCriteriaTitle">
+            <span>🎯</span> <span id="dupCriteriaTitleText">Chọn tiêu chí kiểm tra trùng lặp (Chỉ chọn duy nhất 1 tiêu chí tại 1 thời điểm: Tên HOẶC Phone HOẶC Email):</span>
           </div>
           <div class="dup-checkbox-grid">
             <!-- Nút tích 1: Tên nhà cung cấp -->
             <label class="dup-checkbox-card active" id="labelDupName">
               <input type="checkbox" id="chkDupName" checked onchange="onDupCriteriaChange('name')">
               <div class="dup-checkbox-info">
-                <span class="dup-checkbox-name">🏨 Tên nhà cung cấp (Cột Tên khách sạn)</span>
-                <span class="dup-checkbox-desc">Đánh dấu số thứ tự [Trùng #STT] của cơ sở gốc đầu tiên sau tên các cơ sở trùng lặp</span>
+                <span class="dup-checkbox-name" id="labelDupNameTitle">🏨 Tên nhà cung cấp (Cột Tên khách sạn)</span>
+                <span class="dup-checkbox-desc" id="labelDupNameDesc">Đánh dấu số thứ tự [Trùng #STT] của cơ sở gốc đầu tiên sau tên các cơ sở trùng lặp</span>
               </div>
             </label>
 
@@ -238,17 +264,17 @@
             <label class="dup-checkbox-card" id="labelDupPhone">
               <input type="checkbox" id="chkDupPhone" onchange="onDupCriteriaChange('phone')">
               <div class="dup-checkbox-info">
-                <span class="dup-checkbox-name">📞 Số điện thoại (Cột Phone)</span>
-                <span class="dup-checkbox-desc">Đánh dấu số thứ tự [Trùng #STT] của cơ sở gốc đầu tiên sau các số điện thoại trùng lặp</span>
+                <span class="dup-checkbox-name" id="labelDupPhoneTitle">📞 Số điện thoại (Cột Phone)</span>
+                <span class="dup-checkbox-desc" id="labelDupPhoneDesc">Đánh dấu số thứ tự [Trùng #STT] của cơ sở gốc đầu tiên sau các số điện thoại trùng lặp</span>
               </div>
             </label>
 
-            <!-- Nút tích 3: Email -->
+            <!-- Nút tích 3: Email / Địa chỉ -->
             <label class="dup-checkbox-card" id="labelDupEmail">
               <input type="checkbox" id="chkDupEmail" onchange="onDupCriteriaChange('email')">
               <div class="dup-checkbox-info">
-                <span class="dup-checkbox-name">✉️ Email (Cột Email)</span>
-                <span class="dup-checkbox-desc">Đánh dấu số thứ tự [Trùng #STT] của cơ sở gốc đầu tiên sau các địa chỉ email trùng lặp</span>
+                <span class="dup-checkbox-name" id="labelDupEmailTitle">✉️ Email (Cột Email)</span>
+                <span class="dup-checkbox-desc" id="labelDupEmailDesc">Đánh dấu số thứ tự [Trùng #STT] của cơ sở gốc đầu tiên sau các địa chỉ email trùng lặp</span>
               </div>
             </label>
           </div>
@@ -263,7 +289,38 @@
             <span class="badge-dup-detail" id="statDupEmailNum">Email: 0</span>
           </div>
 
-          <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+          <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
+            <!-- NÚT CHỌN CHẾ ĐỘ TIÊU CHÍ LỌC (1 ĐIỀU KIỆN / 2 ĐIỀU KIỆN / 3 ĐIỀU KIỆN) -->
+            <div class="dup-criteria-mode-wrapper" id="dupCriteriaModeWrapper" style="position: relative; display: inline-block;">
+              <button type="button" class="btn btn-outline-primary" id="btnDupCriteriaMode" onclick="toggleDupCriteriaModeDropdown(event)" style="font-size: 0.8rem; padding: 5px 12px; display: inline-flex; align-items: center; gap: 6px; font-weight: 600;" title="Chọn chế độ lọc: 1 điều kiện, 2 điều kiện hoặc 3 điều kiện">
+                <span id="labelDupCriteriaMode">⚙️ Tiêu chí lọc: 1 điều kiện</span>
+                <span style="font-size: 0.7rem;">▼</span>
+              </button>
+              <div class="dup-criteria-mode-dropdown" id="dupCriteriaModeDropdown" style="display: none;" onclick="event.stopPropagation()">
+                <button type="button" class="dup-criteria-mode-item active" id="optDupMode1" onclick="setDupCriteriaMode(1)">
+                  <div class="dup-mode-header">
+                    <span class="dup-mode-icon">1️⃣</span>
+                    <strong>Lọc 1 điều kiện</strong>
+                  </div>
+                  <span class="dup-mode-desc">Chỉ chọn 1 tiêu chí duy nhất tại 1 thời điểm (Tên HOẶC Phone HOẶC Email/Địa chỉ).</span>
+                </button>
+                <button type="button" class="dup-criteria-mode-item" id="optDupMode2" onclick="setDupCriteriaMode(2)">
+                  <div class="dup-mode-header">
+                    <span class="dup-mode-icon">2️⃣</span>
+                    <strong>Lọc 2 điều kiện</strong>
+                  </div>
+                  <span class="dup-mode-desc">Chọn đồng thời 2 tiêu chí. Dữ liệu chỉ tính là trùng khi khớp CẢ 2 tiêu chí cùng lúc.</span>
+                </button>
+                <button type="button" class="dup-criteria-mode-item" id="optDupMode3" onclick="setDupCriteriaMode(3)">
+                  <div class="dup-mode-header">
+                    <span class="dup-mode-icon">3️⃣</span>
+                    <strong>Lọc 3 điều kiện</strong>
+                  </div>
+                  <span class="dup-mode-desc">Chọn đồng thời cả 3 tiêu chí. Dữ liệu chỉ tính là trùng khi khớp CẢ 3 tiêu chí cùng lúc.</span>
+                </button>
+              </div>
+            </div>
+
             <button type="button" class="btn btn-outline-blue" id="btnToggleDupFilter" style="font-size: 0.8rem; padding: 5px 12px;" onclick="toggleShowOnlyDuplicates()">
               👁️ Chỉ xem các dòng trùng
             </button>
@@ -484,9 +541,34 @@
             <option value="">-- Tất cả NV gọi --</option>
           </select>
 
-          <select id="filterCategory" class="filter-select" onchange="onDropdownFilterChange()">
-            <option value="">-- Loại hình Category --</option>
-          </select>
+          <!-- CATEGORY MULTI-SELECT DROPDOWN -->
+          <div class="category-picker-wrapper" id="categoryPickerWrapper">
+            <button type="button" class="filter-select category-btn" id="categoryPickerBtn" onclick="toggleCategoryDropdown(event)">
+              <span id="categoryBtnLabel" class="category-btn-label"><span class="cat-text">Chọn loại hình Category</span></span>
+              <span class="category-btn-arrow" style="font-size: 0.7rem; margin-left: 4px; flex-shrink: 0;">▼</span>
+            </button>
+
+            <!-- DROPDOWN PANEL -->
+            <div class="category-dropdown-panel" id="categoryDropdownPanel" style="display: none;">
+              <div class="category-dropdown-header">
+                <input type="text" id="categorySearchInput" placeholder="🔍 Tìm kiếm loại hình Category..." oninput="onCategorySearchInput(event)">
+                <div class="category-quick-actions">
+                  <button type="button" class="btn-link" onclick="selectAllCategories(true)">Chọn tất cả</button>
+                  <span style="color: var(--border-color);">•</span>
+                  <button type="button" class="btn-link" onclick="selectAllCategories(false)">Bỏ chọn</button>
+                  <span style="margin-left: auto; font-size: 0.76rem; color: var(--text-muted); font-weight: 700;" id="categorySelectedCountBadge">0/0</span>
+                </div>
+              </div>
+              <div class="category-checkbox-list" id="categoryCheckboxList">
+                <!-- CATEGORIES INJECTED HERE VIA JS -->
+              </div>
+              <div style="margin-top: 4px; padding-top: 6px; border-top: 1px solid var(--border-color);">
+                <button type="button" class="btn btn-primary" style="padding: 5px 12px; font-size: 0.8rem; width: 100%; border-radius: var(--radius-sm);" onclick="closeCategoryDropdown()">
+                  Hoàn tất (Áp dụng bộ lọc)
+                </button>
+              </div>
+            </div>
+          </div>
 
           <!-- PROVINCE MULTI-SELECT DROPDOWN (63 TỈNH THÀNH VIỆT NAM) -->
           <div class="province-picker-wrapper" id="provincePickerWrapper">
@@ -498,7 +580,7 @@
             <!-- DROPDOWN PANEL -->
             <div class="province-dropdown-panel" id="provinceDropdownPanel" style="display: none;">
               <div class="province-dropdown-header">
-                <input type="text" id="provinceSearchInput" placeholder="🔍 Tìm kiếm trong 63 tỉnh thành..." oninput="filterProvinceCheckboxList()">
+                <input type="text" id="provinceSearchInput" placeholder="🔍 Tìm kiếm trong 63 tỉnh thành..." oninput="onProvinceSearchInput(event)">
                 <div class="province-quick-actions">
                   <button type="button" class="btn-link" onclick="selectAllProvinces(true)">Chọn tất cả</button>
                   <span style="color: var(--border-color);">•</span>
@@ -522,11 +604,6 @@
             <span>📜</span> Lịch sử lọc (<span id="historyTableCount">0</span>)
           </button>
 
-          <!-- NÚT BẬT / TẮT GHIM BẢO VỆ KHI LỌC BẢNG -->
-          <button type="button" class="filter-select" id="btnToggleProtectPin" onclick="toggleProtectPinMode()" title="Khi BẬT: Các cơ sở có khiên bảo vệ 🛡️ sẽ luôn luôn hiển thị trên bảng, không bao giờ bị lọc ẩn" style="display: inline-flex; align-items: center; gap: 5px; font-weight: 600;">
-            <span>🛡️ Ghim bảo vệ: <strong id="protectPinStatusText" style="color: #10b981;">BẬT</strong></span>
-          </button>
-
           <!-- NÚT LỰA CHỌN KHIÊN CHỦ ĐỘNG -->
           <button type="button" class="filter-select btn-shield-choice" id="btnPassiveProtectConfig" onclick="openPassiveProtectModal()" title="Bấm để lựa chọn các cột được trao Khiên bảo vệ dữ liệu" style="cursor: pointer; display: inline-flex; align-items: center; gap: 6px; font-weight: 600;">
             <span>🛡️</span> Lựa chọn khiên chủ động (<span id="activeShieldColCount" style="color: #0284c7; font-weight: 700;">4</span>)
@@ -538,9 +615,7 @@
             <div class="filter-pill active" data-filter="all" onclick="setFilter('all')">Tất cả (<span id="countAll">0</span>)</div>
             <div class="filter-pill" data-filter="passive-protect" onclick="setFilter('passive-protect')">🛡️ Có khiên bảo vệ (<span id="countPassiveProtected">0</span>)</div>
             <div class="filter-pill" data-filter="duplicate" onclick="setFilter('duplicate')">Trùng (<span id="countDup">0</span>)</div>
-            <div class="filter-pill" data-filter="email-x" onclick="setFilter('email-x')">Gửi Email (<span id="countEmailX">0</span>)</div>
-            <div class="filter-pill" data-filter="zalo-x" onclick="setFilter('zalo-x')">Gửi Zalo (<span id="countZaloX">0</span>)</div>
-            <div class="filter-pill" data-filter="ai-read" onclick="setFilter('ai-read')">Đọc AI (<span id="countAiRead">0</span>)</div>
+            <div class="filter-pill" data-filter="passive-filter" id="pillPassiveFilter" style="display: none;" onclick="setFilter('passive-filter')">Lọc bị động (<span id="countPassiveFilter">0</span>)</div>
             <div class="filter-pill" data-filter="selected" id="pillSelected" onclick="setFilter('selected')">DL được chọn (<span id="countSelected">0</span>)</div>
           </div>
 
@@ -552,8 +627,34 @@
             <button type="button" class="btn btn-outline-blue" id="btnCopyJson" onclick="copyTableToJson()" title="Sao chép toàn bộ dữ liệu bảng hiển thị hiện tại dưới dạng JSON" style="padding: 6px 14px; font-size: 0.82rem; font-weight: 600; display: inline-flex; align-items: center; gap: 6px;">
               <span>📋</span> Copy Json
             </button>
-            <button type="button" class="btn btn-outline-green" id="btnCopyData" onclick="copyTableData()" title="Sao chép toàn bộ dữ liệu 26 cột đang hiển thị trong bảng chính vào Clipboard (dán trực tiếp vào Excel)" style="padding: 6px 14px; font-size: 0.82rem; font-weight: 600; display: inline-flex; align-items: center; gap: 6px;">
-              <span>📋</span> Copy Dữ Liệu
+            <div class="copy-split-group" id="mainCopySplitGroup">
+              <button type="button" class="btn btn-outline-green copy-split-main" id="btnCopyData" onclick="executeMainCopyByMode()" title="Copy thường: Sao chép đầy đủ các cột chuẩn của bảng chính vào Clipboard (dán trực tiếp vào Excel)">
+                <span>📋</span> <span id="mainCopyBtnLabel">Copy Dữ Liệu</span>
+              </button>
+              <button type="button" class="btn btn-outline-green copy-split-arrow" id="btnCopyDataArrow" onclick="toggleCopyDropdown(event, 'main')" title="Chọn hình thức copy dữ liệu (Copy thường / Copy chủ động)" aria-haspopup="true" aria-expanded="false">
+                ▾
+              </button>
+              <div class="copy-dropdown-menu" id="mainCopyDropdown">
+                <button type="button" class="copy-dropdown-item is-selected" id="optMainCopyNormal" onclick="selectCopyModeAndExecute('main', 'normal')">
+                  <div class="copy-opt-header">
+                    <span class="copy-opt-icon">📋</span>
+                    <span class="copy-opt-title">Copy thường</span>
+                    <span class="copy-opt-badge" id="optMainCopyNormalBadge">26 cột</span>
+                  </div>
+                  <div class="copy-opt-desc" id="optMainCopyNormalDesc">Sao chép đầy đủ toàn bộ cột chuẩn của bảng chính</div>
+                </button>
+                <button type="button" class="copy-dropdown-item is-disabled" id="optMainCopyActive" onclick="selectCopyModeAndExecute('main', 'active')" aria-disabled="true">
+                  <div class="copy-opt-header">
+                    <span class="copy-opt-icon">👁️</span>
+                    <span class="copy-opt-title">Copy chủ động</span>
+                    <span class="copy-opt-badge" id="optMainCopyActiveBadge">Đang chọn đủ cột</span>
+                  </div>
+                  <div class="copy-opt-desc" id="optMainCopyActiveDesc">Chỉ hoạt động khi bỏ chọn ít nhất 1 cột trong Hiển thị chủ động</div>
+                </button>
+              </div>
+            </div>
+            <button type="button" class="btn btn-passive-filter" id="btnPassiveFilter" onclick="executePassiveFilter()" style="display: none;" title="Lọc dữ liệu theo bộ từ khóa bị động (Tên nhà hàng, Loại hình, Địa điểm)">
+              <span>⚡</span> Lọc bị động
             </button>
             <button type="button" class="btn btn-subtle" id="btnResetSort" onclick="resetSortOrder()" style="display: none; padding: 6px 12px; font-size: 0.8rem;" title="Khôi phục thứ tự dữ liệu ban đầu">
               🔄 Thứ tự gốc
@@ -1025,7 +1126,7 @@
             <thead>
               <tr>
                 <th class="history-col-checkbox col-checkbox" id="historyThCheckbox" style="width: 44px; min-width: 44px; max-width: 44px; text-align: center;">
-                  <input type="checkbox" id="historySelectAll" title="Chọn / Bỏ chọn tất cả các dòng đang hiển thị" onchange="historyBulkManager.toggleSelectAll(this.checked)">
+                  <input type="checkbox" id="historySelectAll" title="Chọn / Bỏ chọn tất cả các dòng trên trang này" onchange="historyBulkManager.toggleSelectAll(this.checked)">
                 </th>
                 <th class="history-col-stt col-stt" id="historyThStt" style="width: 60px; min-width: 60px; max-width: 60px; text-align: center;">STT</th>
                 <th class="history-col-name col-hotel-name resizable-col" id="historyThHotelName">
@@ -1056,6 +1157,46 @@
             <div style="font-size: 0.82rem; color: var(--text-muted);">Các dữ liệu đã bị xóa do trùng lặp hoặc ẩn bởi bộ lọc sẽ xuất hiện tại đây.</div>
           </div>
         </div>
+
+        <!-- CỐ ĐỊNH PAGINATION BAR CHO POPUP LỊCH SỬ LỌC (GIỐNG BẢNG CHÍNH) -->
+        <div class="pagination-bar history-pagination-bar" id="historyPaginationBar" style="display: none;">
+          <div class="pagination-left">
+            <span>Hiển thị</span>
+            <span id="historyPageStart" class="page-num-highlight">0</span>
+            <span>-</span>
+            <span id="historyPageEnd" class="page-num-highlight">0</span>
+            <span>trong</span>
+            <span id="historyPageTotal" class="page-num-total">0</span>
+            <span id="historyPageEntityLabel">khách sạn</span>
+          </div>
+
+          <div class="pagination-center">
+            <label class="pagination-size-label" for="historyPageSizeSelect">
+              <span>Số dòng / trang:</span>
+              <select id="historyPageSizeSelect" class="pagination-size-select" onchange="changeHistoryPageSize(this.value)">
+                <option value="10">10 dòng</option>
+                <option value="25">25 dòng</option>
+                <option value="50" selected>50 dòng</option>
+                <option value="100">100 dòng</option>
+                <option value="200">200 dòng</option>
+                <option value="500">500 dòng</option>
+                <option value="all">Tất cả</option>
+              </select>
+            </label>
+          </div>
+
+          <div class="pagination-controls">
+            <button type="button" class="page-btn page-btn-nav" id="btnHistoryFirstPage" onclick="goToHistoryPage(1)" title="Trang đầu">« Đầu</button>
+            <button type="button" class="page-btn page-btn-nav" id="btnHistoryPrevPage" onclick="changeHistoryPage(-1)" title="Trang trước">‹ Trước</button>
+            <div class="pagination-current-page">
+              <span>Trang</span>
+              <input type="number" id="historyPageJumpInput" class="page-jump-input" min="1" value="1" onchange="goToHistoryPage(this.value)" onkeydown="if(event.key==='Enter') goToHistoryPage(this.value)" title="Nhập số trang và bấm Enter để nhảy tới">
+              <span>/ <strong id="historyPageTotalPages">1</strong></span>
+            </div>
+            <button type="button" class="page-btn page-btn-nav" id="btnHistoryNextPage" onclick="changeHistoryPage(1)" title="Trang sau">Sau ›</button>
+            <button type="button" class="page-btn page-btn-nav" id="btnHistoryLastPage" onclick="goToHistoryLastPage()" title="Trang cuối">Cuối »</button>
+          </div>
+        </div>
       </div>
 
       <!-- FOOTER THAO TÁC HÀNG LOẠT -->
@@ -1074,9 +1215,32 @@
         </div>
         <div style="display: flex; gap: 8px; flex-wrap: wrap;">
           <input type="file" id="historyFileInput" accept=".xlsx, .xls, .json" style="display: none;" onchange="handleHistoryFileImport(event)">
-          <button type="button" class="btn btn-outline-green" id="btnHistoryCopyData" onclick="copyHistoryTableData()" title="Sao chép toàn bộ dữ liệu 28 cột (26 cột chuẩn + cột Nhận HĐ báo giá + cột Nguyên nhân) đang hiển thị trong popup vào Clipboard" style="display: inline-flex; align-items: center; gap: 6px;">
-            📋 Copy dữ liệu
-          </button>
+          <div class="copy-split-group" id="historyCopySplitGroup">
+            <button type="button" class="btn btn-outline-green copy-split-main" id="btnHistoryCopyData" onclick="executeHistoryCopyByMode()" title="Copy thường: Sao chép đầy đủ toàn bộ cột dữ liệu (bao gồm Nhận HĐ báo giá và Nguyên nhân) vào Clipboard">
+              <span>📋</span> <span id="historyCopyBtnLabel">Copy dữ liệu</span>
+            </button>
+            <button type="button" class="btn btn-outline-green copy-split-arrow" id="btnHistoryCopyDataArrow" onclick="toggleCopyDropdown(event, 'history')" title="Chọn hình thức copy dữ liệu trong popup Lịch sử lọc (Copy thường / Copy chủ động)" aria-haspopup="true" aria-expanded="false">
+              ▾
+            </button>
+            <div class="copy-dropdown-menu open-up" id="historyCopyDropdown">
+              <button type="button" class="copy-dropdown-item is-selected" id="optHistoryCopyNormal" onclick="selectCopyModeAndExecute('history', 'normal')">
+                <div class="copy-opt-header">
+                  <span class="copy-opt-icon">📋</span>
+                  <span class="copy-opt-title">Copy thường</span>
+                  <span class="copy-opt-badge" id="optHistoryCopyNormalBadge">28 cột</span>
+                </div>
+                <div class="copy-opt-desc" id="optHistoryCopyNormalDesc">Sao chép đầy đủ toàn bộ cột chuẩn + Nhận HĐ báo giá + Nguyên nhân</div>
+              </button>
+              <button type="button" class="copy-dropdown-item is-disabled" id="optHistoryCopyActive" onclick="selectCopyModeAndExecute('history', 'active')" aria-disabled="true">
+                <div class="copy-opt-header">
+                  <span class="copy-opt-icon">👁️</span>
+                  <span class="copy-opt-title">Copy chủ động</span>
+                  <span class="copy-opt-badge" id="optHistoryCopyActiveBadge">Đang chọn đủ cột</span>
+                </div>
+                <div class="copy-opt-desc" id="optHistoryCopyActiveDesc">Chỉ hoạt động khi bỏ chọn ít nhất 1 cột trong Hiển thị chủ động</div>
+              </button>
+            </div>
+          </div>
           <button type="button" class="btn btn-outline-amber" id="btnHistoryImportData" onclick="document.getElementById('historyFileInput').click()" title="Nạp dữ liệu từ file Excel (.xlsx) hoặc JSON vào lịch sử lọc" style="display: inline-flex; align-items: center; gap: 6px;">
             📥 Nạp dữ liệu
           </button>
@@ -1106,7 +1270,7 @@
 
       <div class="modal-body" style="padding: 18px 22px; display: flex; flex-direction: column; gap: 14px;">
         <div style="font-size: 0.86rem; color: var(--text-muted); line-height: 1.5;" id="dupDeleteRuleDesc">
-          Quy tắc xóa: Hệ thống sẽ <strong>giữ lại cơ sở đầu tiên tìm thấy</strong>, và loại bỏ toàn bộ các dòng bị trùng lặp đứng phía sau theo các tiêu chí đã chọn.
+          Quy tắc xóa: Hệ thống sẽ <strong>giữ lại toàn bộ cơ sở gốc (được đánh dấu ⭐ Gốc)</strong>, và <strong>chỉ xóa các dòng bị đánh dấu ⚠️ Trùng</strong>. Cơ sở gốc luôn được bảo tồn trên bảng chính để làm dữ liệu gốc.
         </div>
 
         <div style="display: flex; flex-direction: column; gap: 10px;">
@@ -1116,7 +1280,7 @@
             <div style="display: flex; flex-direction: column; gap: 2px;">
               <span style="font-weight: 700; color: var(--text-main); font-size: 0.88rem;">📄 1. Xóa theo tệp (Bảng hiện tại)</span>
               <span style="font-size: 0.78rem; color: var(--text-muted);">
-                Chỉ xóa các dòng trùng lặp trong tệp dữ liệu đang hiển thị. Giữ nguyên Kho DB.
+                Chỉ xóa các dòng bị đánh dấu [Trùng]. Cơ sở gốc [Gốc] luôn được giữ lại an toàn trên bảng chính.
                 (<strong id="dupDeleteFileCount" style="color: var(--danger);">0</strong> dòng trùng có thể xóa)
               </span>
             </div>
@@ -1343,8 +1507,8 @@
           <div style="background: rgba(2, 132, 199, 0.08); border: 1px solid rgba(2, 132, 199, 0.25); border-radius: var(--radius-sm); padding: 12px 14px; font-size: 0.82rem; color: var(--text-main); line-height: 1.5; display: flex; gap: 10px;">
             <span style="font-size: 1.2rem; line-height: 1;">💡</span>
             <div>
-              <strong>Cơ chế hiển thị cột:</strong> Toàn bộ bảng chính sẽ chỉ hiển thị các cột được tích chọn dưới đây. Khi <strong>sao chép dữ liệu (Copy Dữ Liệu / Copy Json)</strong>, hệ thống <strong>vẫn sao chép đầy đủ 26 cột chuẩn</strong> của các dòng hiển thị.<br>
-              <span style="font-size: 0.78rem; color: var(--text-muted); margin-top: 2px; display: inline-block;">📌 <em>Cột 1 (Tên khách sạn) là cột định danh và ghim cố định nên luôn luôn được hiển thị.</em></span>
+              <strong>Cơ chế hiển thị cột &amp; sao chép:</strong> Bảng chính chỉ hiển thị các cột được tích chọn dưới đây (không bao gồm 2 cột thuộc nhóm <em>Lịch sử lọc</em>). Tại mũi tên nút <strong>Copy Dữ Liệu</strong> (bảng chính &amp; popup Lịch sử lọc), bạn có thể chọn <strong>Copy thường</strong> (đầy đủ toàn bộ cột chuẩn) hoặc <strong>Copy chủ động</strong> (chỉ sao chép các cột đang chọn khi có cột bị ẩn).<br>
+              <span style="font-size: 0.78rem; color: var(--text-muted); margin-top: 2px; display: inline-block;">📌 <em>Cột 1 (Tên khách sạn / Tên nhà hàng) và 2 cột nhóm Lịch sử lọc (Nhận HĐ báo giá, Nguyên nhân) được ghim cố định luôn mở.</em></span>
             </div>
           </div>
 
@@ -1355,8 +1519,8 @@
             </div>
             <div class="active-display-actions-row">
               <div class="active-display-btn-group-left">
-                <button type="button" class="btn btn-subtle btn-toolbar-fixed" onclick="resetDefaultActiveDisplayCols()" title="Hiển thị lại đầy đủ 26 cột chuẩn">
-                  🔄 Mặc định (26 cột)
+                <button type="button" class="btn btn-subtle btn-toolbar-fixed" onclick="resetDefaultActiveDisplayCols()" title="Hiển thị lại đầy đủ các cột chuẩn">
+                  🔄 Mặc định (<span id="txtDefaultActiveColNum">26</span> cột)
                 </button>
                 <button type="button" class="btn btn-subtle btn-toolbar-fixed" onclick="setAllActiveDisplayCols(true)">
                   ☑️ Chọn tất cả
@@ -1415,7 +1579,7 @@
 
       <div class="modal-footer" style="padding: 14px 20px; border-top: 1px solid var(--border-color); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
         <div style="font-size: 0.86rem; color: var(--text-muted); display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
-          <div>Hiển thị: <strong id="activeDisplayModalSelectedCount" style="color: #0284c7; font-size: 1.05rem;">26</strong> / 26 cột</div>
+          <div>Hiển thị: <strong id="activeDisplayModalSelectedCount" style="color: #0284c7; font-size: 1.05rem;">26</strong> / <span id="activeDisplayModalTotalCount">26</span> cột</div>
           <div id="activeTargetModalStatusWrap">| Mục tiêu: <span id="activeTargetFooterSummary"><span style="color: var(--text-muted); font-weight: 600;">TẮT</span></span></div>
         </div>
         <div style="display: flex; gap: 10px;">
@@ -1428,23 +1592,28 @@
     </div>
   </div>
 
+  <!-- TOOLTIP CẢNH BÁO LỌC BỊ ĐỘNG -->
+  <div id="passiveWarningTooltip" class="passive-warning-tooltip" style="display: none;"></div>
+
   <!-- TOAST CONTAINER -->
   <div class="toast-container" id="toastContainer"></div>
 
 
   <!-- SCRIPTS & APPLICATION MODULES -->
-  <script src="js/constants.js?v=20261115_history_dash_sync"></script>
-  <script src="js/state.js?v=20261115_history_dash_sync"></script>
-  <script src="js/utils.js?v=20261115_history_dash_sync"></script>
+  <script src="js/data-units.js?v=20261117_units34"></script>
+  <script src="js/data-passive-keywords.js?v=20261117_passive"></script>
+  <script src="js/constants.js?v=20261116_restaurant_28col"></script>
+  <script src="js/state.js?v=20261116_restaurant_28col"></script>
+  <script src="js/utils.js?v=20261116_restaurant_28col"></script>
   <script src="js/bulk-select.js"></script>
   <script src="js/sample-data.js"></script>
   <script src="js/db.js"></script>
-  <script src="js/history.js?v=20261115_history_dash_sync"></script>
-  <script src="js/filters.js?v=20261115_history_dash_sync"></script>
-  <script src="js/duplicates.js?v=20261115_history_dash_sync"></script>
-  <script src="js/parser.js?v=20261115_history_dash_sync"></script>
-  <script src="js/table.js?v=20261115_history_dash_sync"></script>
-  <script src="js/inline-edit.js"></script>
-  <script src="js/app.js?v=20261115_history_dash_sync"></script>
+  <script src="js/history.js?v=20261116_restaurant_28col"></script>
+  <script src="js/filters.js?v=20261119_export_split"></script>
+  <script src="js/duplicates.js?v=20261116_restaurant_28col"></script>
+  <script src="js/parser.js?v=20261119_export_split"></script>
+  <script src="js/table.js?v=20261116_restaurant_28col"></script>
+  <script src="js/inline-edit.js?v=20261116_restaurant_28col"></script>
+  <script src="js/app.js?v=20261119_export_split"></script>
 </body>
 </html>
