@@ -4536,7 +4536,9 @@ td.history-col-stt {
   border-color: var(--border-blue);
 }
 
-.history-province-submenu {
+.history-province-submenu,
+.history-category-submenu,
+.history-target-submenu {
   margin: 4px 4px 6px 22px;
   background: var(--bg-card-subtle);
   border: 1px solid var(--border-color);
@@ -4545,7 +4547,9 @@ td.history-col-stt {
   animation: historyDropdownFade 0.12s ease-out;
 }
 
-.history-province-sub-header {
+.history-province-sub-header,
+.history-category-sub-header,
+.history-target-sub-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -4555,7 +4559,9 @@ td.history-col-stt {
   gap: 6px;
 }
 
-.history-province-search {
+.history-province-search,
+.history-category-search,
+.history-target-search {
   border: 1px solid var(--border-color);
   background: var(--bg-card-subtle);
   color: var(--text-main);
@@ -4566,11 +4572,15 @@ td.history-col-stt {
   flex: 1;
   max-width: 140px;
 }
-.history-province-search:focus {
+.history-province-search:focus,
+.history-category-search:focus,
+.history-target-search:focus {
   border-color: var(--primary);
 }
 
-.history-province-sub-list {
+.history-province-sub-list,
+.history-category-sub-list,
+.history-target-sub-list {
   max-height: 180px;
   overflow-y: auto;
   padding: 4px;
@@ -4579,7 +4589,9 @@ td.history-col-stt {
   gap: 2px;
 }
 
-.history-province-item {
+.history-province-item,
+.history-category-item,
+.history-target-item {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -4591,15 +4603,21 @@ td.history-col-stt {
   transition: background 0.12s;
   user-select: none;
 }
-.history-province-item:hover {
+.history-province-item:hover,
+.history-category-item:hover,
+.history-target-item:hover {
   background: var(--bg-card);
 }
-.history-province-item input[type="checkbox"] {
+.history-province-item input[type="checkbox"],
+.history-category-item input[type="checkbox"],
+.history-target-item input[type="checkbox"] {
   accent-color: var(--primary);
   margin-right: 6px;
 }
 
-.history-province-badge {
+.history-province-badge,
+.history-category-badge,
+.history-target-badge {
   font-size: 0.7rem;
   font-weight: 700;
   padding: 1px 6px;
