@@ -13,12 +13,18 @@ function parseKeywords(str) {
     .filter(s => s.length > 0);
 }
 
-// Exact accent-preserving case-insensitive matching
+// Exact accent-preserving case-insensitive matching (with Unicode NFC & whitespace normalization)
 function matchExactVietnamese(text, keyword) {
-  if (!text || !keyword) return false;
-  const t = text.trim().toLowerCase();
-  const kw = keyword.trim().toLowerCase();
-  if (!kw) return false;
+  if (text === null || text === undefined || keyword === null || keyword === undefined) return false;
+  let t = String(text);
+  let kw = String(keyword);
+  if (typeof t.normalize === 'function') {
+    t = t.normalize('NFC');
+    kw = kw.normalize('NFC');
+  }
+  t = t.trim().replace(/\s+/g, ' ').toLocaleLowerCase('vi-VN');
+  kw = kw.trim().replace(/\s+/g, ' ').toLocaleLowerCase('vi-VN');
+  if (!t || !kw) return false;
   return t.includes(kw);
 }
 
@@ -2835,6 +2841,9 @@ async function getPassiveFilterKeywordsConfig() {
         const data = await resp.json();
         if (data && (data.restaurant_name || data.category || data.address)) {
           window.PASSIVE_FILTER_KEYWORDS = data;
+          if (data.protected_keywords) {
+            window.PASSIVE_PROTECTED_KEYWORDS = data.protected_keywords;
+          }
           return data;
         }
       }
@@ -2848,7 +2857,12 @@ async function getPassiveFilterKeywordsConfig() {
     const resp = await fetch('json/passive_filter_keywords.json?t=' + Date.now());
     if (resp.ok) {
       const data = await resp.json();
-      if (typeof window !== 'undefined') window.PASSIVE_FILTER_KEYWORDS = data;
+      if (typeof window !== 'undefined') {
+        window.PASSIVE_FILTER_KEYWORDS = data;
+        if (data && data.protected_keywords) {
+          window.PASSIVE_PROTECTED_KEYWORDS = data.protected_keywords;
+        }
+      }
       return data;
     }
   } catch (e) {}
@@ -2874,6 +2888,11 @@ async function executePassiveFilter() {
   const nameKeywords = (kwConfig.restaurant_name && Array.isArray(kwConfig.restaurant_name.keywords))
     ? kwConfig.restaurant_name.keywords
     : [];
+  const protectedConfig = kwConfig.protected_keywords
+    || (typeof PASSIVE_PROTECTED_KEYWORDS !== 'undefined' ? PASSIVE_PROTECTED_KEYWORDS : null);
+  const protectedNameKeywords = (protectedConfig && protectedConfig.restaurant_name && Array.isArray(protectedConfig.restaurant_name.keywords))
+    ? protectedConfig.restaurant_name.keywords
+    : [];
   const catKeywords = (kwConfig.category && Array.isArray(kwConfig.category.keywords))
     ? kwConfig.category.keywords
     : [];
@@ -2882,6 +2901,7 @@ async function executePassiveFilter() {
     : [];
 
   const nameWarnLabel = kwConfig.restaurant_name?.warning_label || 'Nhà cung cấp không phù hợp';
+  const unprotectedWarnLabel = protectedConfig?.restaurant_name?.warning_label || 'Chưa nhận diện loại hình quán ăn (Ưu tiên 3)';
   const catWarnLabel = kwConfig.category?.warning_label || 'Loại hình không phù hợp';
   const addrWarnLabel = kwConfig.address?.warning_label || 'Địa điểm không phù hợp';
 
@@ -2898,7 +2918,8 @@ async function executePassiveFilter() {
     const catName = String(item.cells[3] || '').trim();
     const addrName = String(item.cells[24] || '').trim();
 
-    // 1. Kiểm tra Cột 0: Tên nhà hàng
+    // 1. Kiểm tra Cột 0: Tên nhà hàng theo 3 mức độ ưu tiên
+    // - Ưu tiên 1: Khớp từ khóa cấm trong PASSIVE_FILTER_KEYWORDS.restaurant_name -> Cảnh báo ngay lập tức
     let matchedNameKw = null;
     if (resName && nameKeywords.length > 0) {
       for (const kw of nameKeywords) {
@@ -2908,14 +2929,38 @@ async function executePassiveFilter() {
         }
       }
     }
+
     if (matchedNameKw) {
       supplierMatchCount++;
       item.passiveFilterReasons.push({
         type: 'supplier',
         label: nameWarnLabel,
-        title: `Tên nhà hàng khớp từ khóa: "${matchedNameKw}"`,
+        title: `Ưu tiên 1 - Tên nhà hàng khớp từ khóa: "${matchedNameKw}"`,
         keyword: matchedNameKw
       });
+    } else if (protectedNameKeywords.length > 0) {
+      // - Ưu tiên 2: Không dính Ưu tiên 1, kiểm tra Bộ từ khóa bảo vệ (PASSIVE_PROTECTED_KEYWORDS.restaurant_name)
+      let matchedProtectedKw = null;
+      if (resName) {
+        for (const kw of protectedNameKeywords) {
+          if (matchExactVietnamese(resName, kw)) {
+            matchedProtectedKw = kw;
+            break;
+          }
+        }
+      }
+      // - Ưu tiên 3: Không khớp cả Ưu tiên 1 và Ưu tiên 2 (tên riêng, địa chỉ đơn thuần, trống...) -> Cảnh báo
+      if (!matchedProtectedKw) {
+        supplierMatchCount++;
+        item.passiveFilterReasons.push({
+          type: 'supplier',
+          label: unprotectedWarnLabel,
+          title: resName
+            ? 'Ưu tiên 3 - Tên nhà hàng không chứa từ khóa bảo vệ (không xác định được loại hình quán ăn/nhà hàng)'
+            : 'Ưu tiên 3 - Tên nhà hàng trống',
+          keyword: ''
+        });
+      }
     }
 
     // 2. Kiểm tra Cột 3: CategoryName
