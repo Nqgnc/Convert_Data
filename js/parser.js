@@ -1649,7 +1649,7 @@ async function loadMergedIntoMain() {
   updateDupUIStats();
   if (typeof updateFormatUIStats === 'function') updateFormatUIStats();
   switchTab(isRestaurant ? 'restaurant' : 'main');
-  showToast(`Đã nạp ${hotelDataset.length} ${itemType} đã ghép vào ${isRestaurant ? 'Nhà Hàng' : 'Trang Chủ'}!`, 'success');
+  showToast(`Đã nạp ${hotelDataset.length} ${itemType} đã ghép vào ${isRestaurant ? 'Nhà Hàng' : 'Khách Sạn'}!`, 'success');
   if (typeof saveWorkspaceState === 'function') {
     saveWorkspaceState(currentWorkspace);
   }

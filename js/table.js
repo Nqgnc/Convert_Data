@@ -407,13 +407,25 @@ function updateWorkspaceThemeUI(wsKey) {
 function switchWorkspace(wsKey) {
   if (wsKey !== 'hotel' && wsKey !== 'restaurant') return;
   if (wsKey === currentWorkspace) {
-    const schemaTab = document.getElementById('tab-schema');
-    if (schemaTab && schemaTab.classList.contains('active')) {
+    if (typeof document !== 'undefined' && document.body) {
+      document.body.setAttribute('data-workspace', wsKey);
+    }
+    const isRestaurant = (wsKey === 'restaurant');
+    const brandIcon = document.getElementById('headerBrandIcon');
+    const brandSub = document.getElementById('headerBrandSub');
+    if (brandIcon) brandIcon.textContent = isRestaurant ? '🍽️' : '🏨';
+    if (brandSub) {
+      brandSub.textContent = isRestaurant
+        ? 'Hệ thống lọc & chuẩn hóa dữ liệu Nhà hàng (28 cột)'
+        : 'Hệ thống lọc & chuẩn hóa dữ liệu Khách sạn (26 cột)';
+    }
+
+    const mainTabContent = document.getElementById('tab-main');
+    if (mainTabContent && !mainTabContent.classList.contains('active')) {
       document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
       document.querySelectorAll('.nav-btn').forEach(btn => btn.classList.remove('active'));
 
-      const mainTabContent = document.getElementById('tab-main');
-      if (mainTabContent) mainTabContent.classList.add('active');
+      mainTabContent.classList.add('active');
 
       const activeBtnId = (wsKey === 'restaurant') ? 'navBtnRestaurant' : 'navBtnMain';
       const activeBtn = document.getElementById(activeBtnId);
@@ -443,23 +455,47 @@ function switchWorkspace(wsKey) {
   if (activeBtn) activeBtn.classList.add('active');
 
   if (typeof showToast === 'function') {
-    showToast(`Đã chuyển sang không gian: ${wsKey === 'restaurant' ? '🍽️ Nhà hàng' : '🏠 Trang chủ (Khách sạn)'}`, 'info');
+    showToast(`Đã chuyển sang không gian: ${wsKey === 'restaurant' ? '🍽️ Nhà hàng' : '🏨 Khách sạn'}`, 'info');
   }
 }
 
 function switchTab(tabKey) {
-  if (tabKey === 'schema') {
+  if (tabKey === 'schema' || tabKey === 'compare') {
     if (typeof saveWorkspaceState === 'function') {
       saveWorkspaceState(currentWorkspace);
     }
     document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
     document.querySelectorAll('.nav-btn').forEach(btn => btn.classList.remove('active'));
 
-    const schemaTab = document.getElementById('tab-schema');
-    if (schemaTab) schemaTab.classList.add('active');
+    const targetTab = document.getElementById(`tab-${tabKey}`);
+    if (targetTab) targetTab.classList.add('active');
 
-    const navSchema = document.getElementById('navBtnSchema');
-    if (navSchema) navSchema.classList.add('active');
+    const navBtnId = (tabKey === 'compare') ? 'navBtnCompare' : 'navBtnSchema';
+    const navBtn = document.getElementById(navBtnId);
+    if (navBtn) navBtn.classList.add('active');
+
+    if (tabKey === 'compare') {
+      if (typeof document !== 'undefined' && document.body) {
+        document.body.setAttribute('data-workspace', 'compare');
+      }
+      const brandIcon = document.getElementById('headerBrandIcon');
+      const brandSub = document.getElementById('headerBrandSub');
+      if (brandIcon) brandIcon.textContent = '⚖️';
+      if (brandSub) brandSub.textContent = 'Hệ thống so sánh & đối chiếu tệp dữ liệu';
+    } else {
+      if (typeof document !== 'undefined' && document.body) {
+        document.body.setAttribute('data-workspace', currentWorkspace);
+      }
+      const isRestaurant = (currentWorkspace === 'restaurant');
+      const brandIcon = document.getElementById('headerBrandIcon');
+      const brandSub = document.getElementById('headerBrandSub');
+      if (brandIcon) brandIcon.textContent = isRestaurant ? '🍽️' : '🏨';
+      if (brandSub) {
+        brandSub.textContent = isRestaurant
+          ? 'Hệ thống lọc & chuẩn hóa dữ liệu Nhà hàng (28 cột)'
+          : 'Hệ thống lọc & chuẩn hóa dữ liệu Khách sạn (26 cột)';
+      }
+    }
     return;
   }
 

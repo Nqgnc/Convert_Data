@@ -306,14 +306,17 @@ function runDuplicateCheckFile() {
     const nameMap = new Map();
     const phoneMap = new Map();
     const emailMap = new Map();
-    const addrMap = new Map();
+
+    // Đối với Địa chỉ ở tab Nhà hàng: gom nhóm trùng lặp >= 90% (hiểu ngầm) kèm chốt an toàn số nhà
+    const addrEntryByIdx = (checkThird && isRestaurant && typeof buildAddressDuplicateGroups90 === 'function')
+      ? buildAddressDuplicateGroups90(targetItems)
+      : new Map();
 
     targetItems.forEach((item, idx) => {
       const stt = item.originalStt || (idx + 1);
       const name = String(item.cells[0] || '').trim().toLowerCase();
       const phone = String(item.cells[2] || '').replace(/[^\d]/g, '');
       const email = String(item.cells[1] || '').trim().toLowerCase();
-      const addr = String(item.cells[24] || item.address || '').trim().toLowerCase().replace(/\s+/g, ' ');
 
       if (checkName && name) {
         if (!nameMap.has(name)) {
@@ -344,23 +347,12 @@ function runDuplicateCheckFile() {
           entry.indices.push(idx);
         }
       }
-
-      if (checkThird && isRestaurant && addr && addr !== '-') {
-        if (!addrMap.has(addr)) {
-          addrMap.set(addr, { firstStt: stt, firstIdx: idx, count: 1, indices: [idx] });
-        } else {
-          const entry = addrMap.get(addr);
-          entry.count++;
-          entry.indices.push(idx);
-        }
-      }
     });
 
     targetItems.forEach((item, idx) => {
       const name = String(item.cells[0] || '').trim().toLowerCase();
       const phone = String(item.cells[2] || '').replace(/[^\d]/g, '');
       const email = String(item.cells[1] || '').trim().toLowerCase();
-      const addr = String(item.cells[24] || item.address || '').trim().toLowerCase().replace(/\s+/g, ' ');
 
       let isRowDup = false;
 
@@ -421,9 +413,9 @@ function runDuplicateCheckFile() {
         }
       }
 
-      // Check Địa chỉ (Nhà hàng)
-      if (checkThird && isRestaurant && addr && addr !== '-' && addrMap.has(addr)) {
-        const entry = addrMap.get(addr);
+      // Check Địa chỉ (Nhà hàng — độ tương đồng >= 90% kèm chốt an toàn số nhà)
+      if (checkThird && isRestaurant && addrEntryByIdx.has(idx)) {
+        const entry = addrEntryByIdx.get(idx);
         if (entry.count > 1) {
           if (idx === entry.firstIdx) {
             item.isDupFirst = true;
@@ -433,7 +425,7 @@ function runDuplicateCheckFile() {
             item.dupAddressFirstStt = entry.firstStt;
             item.dupRootStt = entry.firstStt;
             item.dupCriteriaReason = 'Trùng địa chỉ';
-            item.dupMatchKey = 'addr:' + addr;
+            item.dupMatchKey = entry.matchKey;
             isRowDup = true;
             dupAddressCount++;
           }
@@ -465,83 +457,156 @@ function runDuplicateCheckFile() {
     }
 
     const compMap = new Map();
+    const useFuzzyAddressInComposite = (checkThird && isRestaurant && typeof buildAddressDuplicateGroups90 === 'function');
 
-    targetItems.forEach((item, idx) => {
-      const stt = item.originalStt || (idx + 1);
-      const name = String(item.cells[0] || '').trim().toLowerCase();
-      const phone = String(item.cells[2] || '').replace(/[^\d]/g, '');
-      const email = String(item.cells[1] || '').trim().toLowerCase();
-      const addr = String(item.cells[24] || item.address || '').trim().toLowerCase().replace(/\s+/g, ' ');
+    if (useFuzzyAddressInComposite) {
+      // Gom nhóm theo khóa cơ sở (Tên / SĐT) trước, sau đó gom nhóm địa chỉ >= 90% trong từng bucket
+      const baseBuckets = new Map();
 
-      // Kiểm tra tính hợp lệ của từng tiêu chí được chọn
-      const isNameValid = !checkName || !!name;
-      const isPhoneValid = !checkPhone || (!!phone && phone.length >= 4);
-      const isThirdValid = !checkThird || (isRestaurant ? (!!addr && addr !== '-') : (!!email && email.includes('@')));
+      targetItems.forEach((item, idx) => {
+        const name = String(item.cells[0] || '').trim().toLowerCase();
+        const phone = String(item.cells[2] || '').replace(/[^\d]/g, '');
+        const addr = String(item.cells[24] || item.address || '').trim();
 
-      // CHỈ xem xét khi CẢ TẤT CẢ các tiêu chí được chọn đều có dữ liệu hợp lệ
-      if (isNameValid && isPhoneValid && isThirdValid) {
-        const parts = [];
-        if (checkName) parts.push('n:' + name);
-        if (checkPhone) parts.push('p:' + phone);
-        if (checkThird) parts.push(isRestaurant ? ('a:' + addr) : ('e:' + email));
+        const isNameValid = !checkName || !!name;
+        const isPhoneValid = !checkPhone || (!!phone && phone.length >= 4);
+        const isAddrValid = !!addr && addr !== '-';
 
-        const compKey = parts.join('|||');
-        if (!compMap.has(compKey)) {
-          compMap.set(compKey, { firstStt: stt, firstIdx: idx, count: 1, indices: [idx] });
-        } else {
-          const entry = compMap.get(compKey);
-          entry.count++;
-          entry.indices.push(idx);
+        if (isNameValid && isPhoneValid && isAddrValid) {
+          const parts = [];
+          if (checkName) parts.push('n:' + name);
+          if (checkPhone) parts.push('p:' + phone);
+          const baseKey = parts.join('|||');
+
+          if (!baseBuckets.has(baseKey)) {
+            baseBuckets.set(baseKey, []);
+          }
+          baseBuckets.get(baseKey).push({ item, idx });
         }
-      }
-    });
+      });
 
-    targetItems.forEach((item, idx) => {
-      const name = String(item.cells[0] || '').trim().toLowerCase();
-      const phone = String(item.cells[2] || '').replace(/[^\d]/g, '');
-      const email = String(item.cells[1] || '').trim().toLowerCase();
-      const addr = String(item.cells[24] || item.address || '').trim().toLowerCase().replace(/\s+/g, ' ');
+      const compEntryByIdx = new Map();
+      baseBuckets.forEach((bucketList, baseKey) => {
+        if (bucketList.length < 2) return;
+        const subItems = bucketList.map(x => x.item);
+        const subGroups = buildAddressDuplicateGroups90(subItems);
 
-      const isNameValid = !checkName || !!name;
-      const isPhoneValid = !checkPhone || (!!phone && phone.length >= 4);
-      const isThirdValid = !checkThird || (isRestaurant ? (!!addr && addr !== '-') : (!!email && email.includes('@')));
-
-      if (isNameValid && isPhoneValid && isThirdValid) {
-        const parts = [];
-        if (checkName) parts.push('n:' + name);
-        if (checkPhone) parts.push('p:' + phone);
-        if (checkThird) parts.push(isRestaurant ? ('a:' + addr) : ('e:' + email));
-        const compKey = parts.join('|||');
-
-        if (compMap.has(compKey)) {
-          const entry = compMap.get(compKey);
+        subGroups.forEach((entry, subIdx) => {
           if (entry.count > 1) {
-            if (idx === entry.firstIdx) {
-              item.isDupFirst = true;
-              item.hasDupNameFollowers = checkName;
-              item.hasDupPhoneFollowers = checkPhone;
-              item.hasDupEmailFollowers = (checkThird && !isRestaurant);
-              item.hasDupAddressFollowers = (checkThird && isRestaurant);
-              item.dupRootStt = item.originalStt || (idx + 1);
-            } else {
-              item.isDup = true;
-              item.dupRootStt = entry.firstStt;
-              if (checkName) item.dupNameFirstStt = entry.firstStt;
-              if (checkPhone) item.dupPhoneFirstStt = entry.firstStt;
-              if (checkThird && !isRestaurant) item.dupEmailFirstStt = entry.firstStt;
-              if (checkThird && isRestaurant) item.dupAddressFirstStt = entry.firstStt;
-              item.dupCriteriaReason = compositeReason;
-              item.dupMatchKey = compKey;
-              totalDupRows++;
-              if (checkName) dupNameCount++;
-              if (checkPhone) dupPhoneCount++;
-              if (checkThird && isRestaurant) dupAddressCount++;
-              if (checkThird && !isRestaurant) dupEmailCount++;
+            const origIdx = bucketList[subIdx].idx;
+            const origFirstIdx = bucketList[entry.firstIdx].idx;
+            compEntryByIdx.set(origIdx, {
+              firstStt: entry.firstStt,
+              firstIdx: origFirstIdx,
+              count: entry.count,
+              matchKey: `${baseKey}|||${entry.matchKey}`
+            });
+          }
+        });
+      });
+
+      targetItems.forEach((item, idx) => {
+        if (compEntryByIdx.has(idx)) {
+          const entry = compEntryByIdx.get(idx);
+          if (idx === entry.firstIdx) {
+            item.isDupFirst = true;
+            item.hasDupNameFollowers = checkName;
+            item.hasDupPhoneFollowers = checkPhone;
+            item.hasDupAddressFollowers = true;
+            item.dupRootStt = item.originalStt || (idx + 1);
+          } else {
+            item.isDup = true;
+            item.dupRootStt = entry.firstStt;
+            if (checkName) item.dupNameFirstStt = entry.firstStt;
+            if (checkPhone) item.dupPhoneFirstStt = entry.firstStt;
+            item.dupAddressFirstStt = entry.firstStt;
+            item.dupCriteriaReason = compositeReason;
+            item.dupMatchKey = entry.matchKey;
+            totalDupRows++;
+            if (checkName) dupNameCount++;
+            if (checkPhone) dupPhoneCount++;
+            dupAddressCount++;
+          }
+        }
+      });
+    } else {
+      targetItems.forEach((item, idx) => {
+        const stt = item.originalStt || (idx + 1);
+        const name = String(item.cells[0] || '').trim().toLowerCase();
+        const phone = String(item.cells[2] || '').replace(/[^\d]/g, '');
+        const email = String(item.cells[1] || '').trim().toLowerCase();
+        const addr = String(item.cells[24] || item.address || '').trim().toLowerCase().replace(/\s+/g, ' ');
+
+        // Kiểm tra tính hợp lệ của từng tiêu chí được chọn
+        const isNameValid = !checkName || !!name;
+        const isPhoneValid = !checkPhone || (!!phone && phone.length >= 4);
+        const isThirdValid = !checkThird || (isRestaurant ? (!!addr && addr !== '-') : (!!email && email.includes('@')));
+
+        // CHỈ xem xét khi CẢ TẤT CẢ các tiêu chí được chọn đều có dữ liệu hợp lệ
+        if (isNameValid && isPhoneValid && isThirdValid) {
+          const parts = [];
+          if (checkName) parts.push('n:' + name);
+          if (checkPhone) parts.push('p:' + phone);
+          if (checkThird) parts.push(isRestaurant ? ('a:' + addr) : ('e:' + email));
+
+          const compKey = parts.join('|||');
+          if (!compMap.has(compKey)) {
+            compMap.set(compKey, { firstStt: stt, firstIdx: idx, count: 1, indices: [idx] });
+          } else {
+            const entry = compMap.get(compKey);
+            entry.count++;
+            entry.indices.push(idx);
+          }
+        }
+      });
+
+      targetItems.forEach((item, idx) => {
+        const name = String(item.cells[0] || '').trim().toLowerCase();
+        const phone = String(item.cells[2] || '').replace(/[^\d]/g, '');
+        const email = String(item.cells[1] || '').trim().toLowerCase();
+        const addr = String(item.cells[24] || item.address || '').trim().toLowerCase().replace(/\s+/g, ' ');
+
+        const isNameValid = !checkName || !!name;
+        const isPhoneValid = !checkPhone || (!!phone && phone.length >= 4);
+        const isThirdValid = !checkThird || (isRestaurant ? (!!addr && addr !== '-') : (!!email && email.includes('@')));
+
+        if (isNameValid && isPhoneValid && isThirdValid) {
+          const parts = [];
+          if (checkName) parts.push('n:' + name);
+          if (checkPhone) parts.push('p:' + phone);
+          if (checkThird) parts.push(isRestaurant ? ('a:' + addr) : ('e:' + email));
+          const compKey = parts.join('|||');
+
+          if (compMap.has(compKey)) {
+            const entry = compMap.get(compKey);
+            if (entry.count > 1) {
+              if (idx === entry.firstIdx) {
+                item.isDupFirst = true;
+                item.hasDupNameFollowers = checkName;
+                item.hasDupPhoneFollowers = checkPhone;
+                item.hasDupEmailFollowers = (checkThird && !isRestaurant);
+                item.hasDupAddressFollowers = (checkThird && isRestaurant);
+                item.dupRootStt = item.originalStt || (idx + 1);
+              } else {
+                item.isDup = true;
+                item.dupRootStt = entry.firstStt;
+                if (checkName) item.dupNameFirstStt = entry.firstStt;
+                if (checkPhone) item.dupPhoneFirstStt = entry.firstStt;
+                if (checkThird && !isRestaurant) item.dupEmailFirstStt = entry.firstStt;
+                if (checkThird && isRestaurant) item.dupAddressFirstStt = entry.firstStt;
+                item.dupCriteriaReason = compositeReason;
+                item.dupMatchKey = compKey;
+                totalDupRows++;
+                if (checkName) dupNameCount++;
+                if (checkPhone) dupPhoneCount++;
+                if (checkThird && isRestaurant) dupAddressCount++;
+                if (checkThird && !isRestaurant) dupEmailCount++;
+              }
             }
           }
         }
-      }
-    });
+      });
+    }
   }
 
   dupCheckPerformed = true;
@@ -1020,6 +1085,211 @@ function areAddressesSimilar(addr1, addr2, threshold = 0.80) {
   if (!norm1 || !norm2) return false;
   if (norm1 === norm2) return true;
   return getAddressSimilarity(addr1, addr2) >= threshold;
+}
+
+// ========================================================
+// BỘ NHẬN DIỆN TRÙNG LẶP ĐỊA CHỈ >= 90% (CHUẨN HÓA 2 LỚP + CHỐT AN TOÀN SỐ NHÀ)
+// ========================================================
+function parseAddressProfileForDup90(rawAddr) {
+  const normSpace = normalizeAddressForMatching(rawAddr);
+  if (!normSpace) return null;
+  const normCompact = normSpace.replace(/\s+/g, '');
+
+  // Trích xuất cụm số nhà ở đầu địa chỉ (bỏ tiền tố "so " hoặc "so nha ")
+  const strippedPrefix = normSpace.replace(/^(?:so nha|so)\s+/, '');
+  const houseMatch = strippedPrefix.match(/^(\d+[a-z0-9\s]*?)(?=\s+[a-z]{2,}|$)/);
+  const houseNumber = houseMatch ? houseMatch[1].replace(/\s+/g, '') : '';
+
+  const tokens = strippedPrefix.split(' ').filter(Boolean);
+  const nonNumTokens = houseNumber
+    ? strippedPrefix.slice(houseMatch[0].length).trim().split(' ').filter(Boolean)
+    : tokens;
+
+  const firstWord = nonNumTokens[0] || '';
+  const lastWord = tokens[tokens.length - 1] || '';
+
+  const bucketKeys = [];
+  if (houseNumber) {
+    if (lastWord) bucketKeys.push(`hn:${houseNumber}|l:${lastWord}`);
+    if (firstWord) bucketKeys.push(`hn:${houseNumber}|f:${firstWord}`);
+    bucketKeys.push(`hn:${houseNumber}`);
+  } else if (firstWord && lastWord) {
+    bucketKeys.push(`fw:${firstWord}|lw:${lastWord}`);
+  }
+
+  return {
+    normSpace,
+    normCompact,
+    houseNumber,
+    bucketKeys
+  };
+}
+
+function computeLevenshteinSimilarity(a, b) {
+  if (!a || !b) return 0;
+  if (a === b) return 1.0;
+  const lenA = a.length;
+  const lenB = b.length;
+  const maxLen = Math.max(lenA, lenB);
+  if (maxLen === 0) return 1.0;
+
+  // Tỉa nhánh sớm: nếu chênh lệch độ dài > 10% thì không thể đạt >= 90%
+  if ((Math.abs(lenA - lenB) / maxLen) > 0.105) return 0;
+
+  let prev = new Array(lenB + 1);
+  let curr = new Array(lenB + 1);
+  for (let j = 0; j <= lenB; j++) prev[j] = j;
+
+  for (let i = 1; i <= lenA; i++) {
+    curr[0] = i;
+    const chA = a.charCodeAt(i - 1);
+    let minInRow = i;
+    for (let j = 1; j <= lenB; j++) {
+      const cost = chA === b.charCodeAt(j - 1) ? 0 : 1;
+      const val = Math.min(
+        prev[j] + 1,
+        curr[j - 1] + 1,
+        prev[j - 1] + cost
+      );
+      curr[j] = val;
+      if (val < minInRow) minInRow = val;
+    }
+    // Dừng sớm nếu chi phí nhỏ nhất hàng hiện tại đã vượt quá ngưỡng 10%
+    if ((minInRow / maxLen) > 0.105) return 0;
+    const tmp = prev;
+    prev = curr;
+    curr = tmp;
+  }
+
+  return 1.0 - (prev[lenB] / maxLen);
+}
+
+function computeCharBigramDice(a, b) {
+  if (!a || !b) return 0;
+  if (a === b) return 1.0;
+  if (a.length < 2 || b.length < 2) return 0;
+
+  const bg1 = new Map();
+  for (let i = 0; i < a.length - 1; i++) {
+    const pair = a.substr(i, 2);
+    bg1.set(pair, (bg1.get(pair) || 0) + 1);
+  }
+  let common = 0;
+  for (let i = 0; i < b.length - 1; i++) {
+    const pair = b.substr(i, 2);
+    const cnt = bg1.get(pair);
+    if (cnt && cnt > 0) {
+      common++;
+      bg1.set(pair, cnt - 1);
+    }
+  }
+  return (2.0 * common) / ((a.length - 1) + (b.length - 1));
+}
+
+function getStrictAddressDupSimilarity(prof1, prof2) {
+  if (!prof1 || !prof2) return 0;
+  if (prof1.normCompact === prof2.normCompact) return 1.0;
+
+  // Chốt an toàn số nhà: cùng có số nhà ở đầu nhưng khác nhau -> không tính trùng
+  if (prof1.houseNumber && prof2.houseNumber && prof1.houseNumber !== prof2.houseNumber) {
+    return 0;
+  }
+
+  const levCompact = computeLevenshteinSimilarity(prof1.normCompact, prof2.normCompact);
+  const levSpace = computeLevenshteinSimilarity(prof1.normSpace, prof2.normSpace);
+  const diceCompact = computeCharBigramDice(prof1.normCompact, prof2.normCompact);
+  const diceSpace = computeCharBigramDice(prof1.normSpace, prof2.normSpace);
+
+  return Math.max(levCompact, levSpace, diceCompact, diceSpace);
+}
+
+/**
+ * Gom nhóm trùng lặp địa chỉ đạt độ tương đồng >= 90% (hiểu ngầm) trên tập targetItems.
+ * Trả về Map<itemIndex, { firstStt, firstIdx, count, matchKey }>
+ */
+function buildAddressDuplicateGroups90(targetItems) {
+  const THRESHOLD = 0.90;
+  const compactClusters = new Map(); // normCompact -> cluster
+  const clustersList = [];
+
+  // 1. Tầng 1 (O(N)): Gom các địa chỉ có normCompact giống nhau 100%
+  targetItems.forEach((item, idx) => {
+    const rawAddr = String((item.cells && item.cells[24]) || item.address || '').trim();
+    if (!rawAddr || rawAddr === '-') return;
+    const profile = parseAddressProfileForDup90(rawAddr);
+    if (!profile || !profile.normCompact) return;
+
+    const stt = item.originalStt || (idx + 1);
+    if (!compactClusters.has(profile.normCompact)) {
+      const cluster = {
+        id: clustersList.length,
+        firstIdx: idx,
+        firstStt: stt,
+        profile: profile,
+        indices: [idx]
+      };
+      compactClusters.set(profile.normCompact, cluster);
+      clustersList.push(cluster);
+    } else {
+      compactClusters.get(profile.normCompact).indices.push(idx);
+    }
+  });
+
+  // 2. Tầng 2 (Bucket Blocking): So sánh >= 90% giữa các cụm đại diện trong cùng bucket
+  const buckets = new Map();
+  const rootClusterFor = clustersList.map(c => c); // Mặc định mỗi cụm là gốc của chính nó
+
+  clustersList.forEach((cluster, cIdx) => {
+    let matchedRoot = null;
+    const candidateRoots = new Set();
+
+    cluster.profile.bucketKeys.forEach(bk => {
+      const list = buckets.get(bk);
+      if (list) {
+        for (let i = 0; i < list.length; i++) {
+          candidateRoots.add(list[i]);
+        }
+      }
+    });
+
+    for (const rootCluster of candidateRoots) {
+      if (getStrictAddressDupSimilarity(cluster.profile, rootCluster.profile) >= THRESHOLD) {
+        if (!matchedRoot || rootCluster.firstIdx < matchedRoot.firstIdx) {
+          matchedRoot = rootCluster;
+        }
+      }
+    }
+
+    if (matchedRoot) {
+      rootClusterFor[cIdx] = matchedRoot;
+      matchedRoot.indices.push(...cluster.indices);
+    } else {
+      // Cluster này trở thành đại diện gốc mới trong các bucket của nó
+      cluster.profile.bucketKeys.forEach(bk => {
+        if (!buckets.has(bk)) buckets.set(bk, []);
+        buckets.get(bk).push(cluster);
+      });
+    }
+  });
+
+  // 3. Xuất bảng tra cứu theo index
+  const entryByIdx = new Map();
+  clustersList.forEach((cluster, cIdx) => {
+    const root = rootClusterFor[cIdx];
+    if (root === cluster) {
+      const entry = {
+        firstStt: root.firstStt,
+        firstIdx: root.firstIdx,
+        count: root.indices.length,
+        matchKey: 'addr:' + root.profile.normCompact
+      };
+      root.indices.forEach(idx => {
+        entryByIdx.set(idx, entry);
+      });
+    }
+  });
+
+  return entryByIdx;
 }
 
 // TÍNH TOÁN DANH SÁCH DÒNG BỊ XÓA THEO QUY TẮC XÓA THÔNG MINH (PHÂN NHÁNH THEO ĐỊA CHỈ TƯƠNG ĐỒNG >= 80% & BÁO GIÁ)
