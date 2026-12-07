@@ -287,20 +287,36 @@ function escapeCompareHtml(str) {
     .replace(/'/g, '&#39;');
 }
 
-function buildOrderBadgeHtml(orderNumber, colName) {
+function buildOrderBadgeHtml(orderNumber, colName, isSelected = true) {
   const safeCol = escapeCompareHtml(colName);
+  const removeSvg = `
+    <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true">
+      <line x1="6" y1="6" x2="18" y2="18"></line>
+      <line x1="18" y1="6" x2="6" y2="18"></line>
+    </svg>
+  `;
+
+  if (!isSelected) {
+    return `
+      <span class="compare-col-order-badge is-empty-slot" aria-hidden="true"></span>
+    `;
+  }
+
   return `
     <span class="compare-col-order-badge"
           title="Bỏ chọn cột này"
           onclick="removeCompareColumn(this.dataset.col, event)"
           data-col="${safeCol}">
       <span class="badge-num">${orderNumber}</span>
-      <span class="badge-remove" aria-hidden="true">×</span>
+      <span class="badge-remove" aria-hidden="true">${removeSvg}</span>
     </span>
   `;
 }
 
 function renderCompareColumnsModal() {
+  const modalBody = document.querySelector('#compareColumnsModal .compare-cols-modal-body');
+  const prevScrollTop = modalBody ? modalBody.scrollTop : 0;
+
   const selectedContainer = document.getElementById('compareSelectedColsContainer');
   const allContainer = document.getElementById('compareAllColsContainer');
   const selectedCountEl = document.getElementById('compareSelectedColsCount');
@@ -320,14 +336,14 @@ function renderCompareColumnsModal() {
         return `
           <div class="compare-col-chip is-selected-chip" data-col="${safeCol}">
             <span class="compare-col-chip-label">${safeCol}</span>
-            ${buildOrderBadgeHtml(idx + 1, col)}
+            ${buildOrderBadgeHtml(idx + 1, col, true)}
           </div>
         `;
       }).join('');
     }
   }
 
-  // 2. Render phần dưới: Danh sách các cột (ô bo nét đứt, tổng hợp từ cả 2 file)
+  // 2. Render phần dưới: Danh sách các cột (ô bo nét đứt, luôn có sẵn ô tròn nhỏ rỗng ở sau để tránh nhảy layout)
   if (allContainer) {
     if (allCols.length === 0) {
       allContainer.innerHTML = `<div class="compare-cols-empty-hint">Chưa có dữ liệu cột. Vui lòng bỏ tệp Excel, CSV hoặc JSON vào 2 ô phía trên trước.</div>`;
@@ -349,7 +365,7 @@ function renderCompareColumnsModal() {
           const orderIdx = compareSelectedColumns.indexOf(col);
           const isSelected = orderIdx !== -1;
           const safeCol = escapeCompareHtml(col);
-          const badgeHtml = isSelected ? buildOrderBadgeHtml(orderIdx + 1, col) : '';
+          const badgeHtml = buildOrderBadgeHtml(isSelected ? orderIdx + 1 : '', col, isSelected);
 
           return `
             <div class="compare-col-chip is-catalog-chip ${isSelected ? 'is-active' : ''}"
@@ -363,6 +379,10 @@ function renderCompareColumnsModal() {
         }).join('');
       }
     }
+  }
+
+  if (modalBody) {
+    modalBody.scrollTop = prevScrollTop;
   }
 }
 
