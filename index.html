@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
   <script src="xlsx.full.min.js"></script>
-  <link rel="stylesheet" href="css/style.css?v=20261119_export_split">
+  <link rel="stylesheet" href="css/style.css?v=20261214_v2">
 </head>
 <body>
 
@@ -1762,6 +1762,62 @@
   <!-- TOOLTIP CẢNH BÁO LỌC BỊ ĐỘNG -->
   <div id="passiveWarningTooltip" class="passive-warning-tooltip" style="display: none;"></div>
 
+  <!-- HOVER PREVIEW CARD CHO LINK GOOGLE MAPS -->
+  <div id="mapsPreviewCard" class="maps-preview-card" role="dialog" aria-hidden="true">
+    <div class="maps-preview-header">
+      <div class="maps-preview-header-left">
+        <span class="maps-preview-pin" aria-hidden="true">📍</span>
+        <div class="maps-preview-header-text">
+          <div class="maps-preview-header-title" id="mapsPreviewHeaderTitle">Địa điểm</div>
+          <div class="maps-preview-header-url" id="mapsPreviewHeaderUrl">google.com/maps/place/...</div>
+        </div>
+      </div>
+      <div class="maps-preview-header-actions">
+        <button type="button" class="maps-preview-icon-btn" id="mapsPreviewCopyBtn" title="Sao chép liên kết Google Maps">📋</button>
+      </div>
+    </div>
+
+    <div class="maps-preview-image-box" id="mapsPreviewImageBox">
+      <img id="mapsPreviewImg" class="maps-preview-img" referrerpolicy="no-referrer" alt="Ảnh đại diện địa điểm" style="display: none;" />
+      <div id="mapsPreviewNoImage" class="maps-preview-no-image">
+        <span class="maps-preview-no-img-icon">🖼️</span>
+        <span id="mapsPreviewNoImageText">Không có ảnh đại diện</span>
+      </div>
+    </div>
+
+    <div class="maps-preview-body">
+      <div class="maps-preview-name" id="mapsPreviewName">Tên địa điểm</div>
+      <div class="maps-preview-cat" id="mapsPreviewCat">Loại hình</div>
+      <div class="maps-preview-addr" id="mapsPreviewAddr">Địa chỉ</div>
+      <div class="maps-preview-actions">
+        <a id="mapsPreviewOpenLink" class="maps-preview-open-btn" href="#" target="_blank" rel="noreferrer">
+          <span>🗺️</span> Mở Google Maps
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <!-- GLOBAL LOADING PROGRESS MODAL (CHỐNG CRASH & PHẢN ÁNH TIẾN ĐỘ THỰC TẾ) -->
+  <div class="modal-backdrop loading-modal-backdrop" id="globalLoadingModal">
+    <div class="modal-dialog loading-modal-dialog" role="status" aria-live="polite">
+      <div class="loading-modal-header">
+        <div class="loading-spinner" aria-hidden="true"></div>
+        <div class="loading-modal-title" id="loadingModalTitle">Đang xử lý dữ liệu...</div>
+      </div>
+      <div class="loading-modal-stage" id="loadingModalStage">Đang khởi tạo...</div>
+      <div class="loading-progress-row">
+        <div class="loading-progress-track">
+          <div class="loading-progress-fill" id="loadingProgressFill"></div>
+        </div>
+        <div class="loading-modal-percent" id="loadingModalPercent">0%</div>
+      </div>
+      <div class="loading-modal-meta">
+        <span id="loadingModalCount">0 / 0 dòng</span>
+        <span>Thời gian: <strong id="loadingModalElapsed">0ms</strong></span>
+      </div>
+    </div>
+  </div>
+
   <!-- TOAST CONTAINER -->
   <div class="toast-container" id="toastContainer"></div>
 
@@ -1771,15 +1827,17 @@
   <script src="js/data-passive-keywords.js?v=20261117_passive"></script>
   <script src="js/constants.js?v=20261116_restaurant_28col"></script>
   <script src="js/state.js?v=20261116_restaurant_28col"></script>
+  <script src="js/loading.js?v=20261214_v2"></script>
   <script src="js/utils.js?v=20261116_restaurant_28col"></script>
   <script src="js/bulk-select.js"></script>
   <script src="js/sample-data.js"></script>
   <script src="js/db.js"></script>
   <script src="js/history.js?v=20261116_restaurant_28col"></script>
-  <script src="js/filters.js?v=20261119_export_split"></script>
-  <script src="js/duplicates.js?v=20261116_restaurant_28col"></script>
-  <script src="js/parser.js?v=20261119_export_split"></script>
-  <script src="js/table.js?v=20261116_restaurant_28col"></script>
+  <script src="js/filters.js?v=20261214_v2"></script>
+  <script src="js/duplicates.js?v=20261214_v2"></script>
+  <script src="js/parser.js?v=20261214_v2"></script>
+  <script src="js/table.js?v=20261214_v2"></script>
+  <script src="js/maps-preview.js?v=20261214_v4"></script>
   <script src="js/compare.js?v=20261202_compare"></script>
   <script src="js/inline-edit.js?v=20261116_restaurant_28col"></script>
   <script src="js/app.js?v=20261119_export_split"></script>

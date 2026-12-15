@@ -246,7 +246,7 @@ function onDupCriteriaChange(selectedKey) {
 // ========================================================
 // 1. KIỂM TRA TRÙNG LẶP TRONG TỆP (GIỮ NGUYÊN ĐÁNH DẤU GỐC)
 // ========================================================
-function runDuplicateCheckFile() {
+async function runDuplicateCheckFile() {
   if (hotelDataset.length === 0) {
     showToast('Chưa có dữ liệu để kiểm tra trùng lặp! Vui lòng nạp tệp trước.', 'warning');
     return;
@@ -270,34 +270,45 @@ function runDuplicateCheckFile() {
   const targetItems = (typeof getMainActiveDataset === 'function') ? getMainActiveDataset() : hotelDataset;
   const targetSet = new Set(targetItems);
 
-  // 1. Reset all duplicate flags
-  hotelDataset.forEach((item, idx) => {
-    if (!item.originalStt) item.originalStt = idx + 1;
-    item.isDup = false;
-    item.isDupFirst = false;
-    item.isDupDb = false;
-    item.dupRootStt = null;
-    item.dupNameFirstStt = null;
-    item.dupPhoneFirstStt = null;
-    item.dupEmailFirstStt = null;
-    item.dupAddressFirstStt = null;
-    item.hasDupNameFollowers = false;
-    item.hasDupPhoneFollowers = false;
-    item.hasDupEmailFollowers = false;
-    item.hasDupAddressFollowers = false;
-    item.dupDbName = false;
-    item.dupDbPhone = false;
-    item.dupDbEmail = false;
-    item.dupDbAddress = false;
-    item.dupCriteriaReason = null;
-    item.dupMatchKey = null;
-  });
-
   let dupNameCount = 0;
   let dupPhoneCount = 0;
   let dupEmailCount = 0;
   let dupAddressCount = 0;
   let totalDupRows = 0;
+
+  await ProcessingOverlay.runTask(
+    'Đang kiểm tra trùng lặp trong tệp',
+    `Chuẩn bị kiểm tra ${targetItems.length.toLocaleString()} dòng...`,
+    hotelDataset.length,
+    async (overlay) => {
+      // 1. Reset all duplicate flags
+      await overlay.runChunked(hotelDataset, {
+        stagePrefix: 'Đang làm mới trạng thái trùng lặp',
+        processItem: (item, idx) => {
+          if (!item.originalStt) item.originalStt = idx + 1;
+          item.isDup = false;
+          item.isDupFirst = false;
+          item.isDupDb = false;
+          item.dupRootStt = null;
+          item.dupNameFirstStt = null;
+          item.dupPhoneFirstStt = null;
+          item.dupEmailFirstStt = null;
+          item.dupAddressFirstStt = null;
+          item.hasDupNameFollowers = false;
+          item.hasDupPhoneFollowers = false;
+          item.hasDupEmailFollowers = false;
+          item.hasDupAddressFollowers = false;
+          item.dupDbName = false;
+          item.dupDbPhone = false;
+          item.dupDbEmail = false;
+          item.dupDbAddress = false;
+          item.dupCriteriaReason = null;
+          item.dupMatchKey = null;
+        }
+      });
+
+      overlay.update({ percent: 35, processed: 0, total: targetItems.length, stage: 'Đang lập chỉ mục và đối chiếu trùng lặp...' });
+      await overlay.yieldToMain();
 
   if (dupCriteriaMode === 1) {
     // ----------------------------------------------------
@@ -609,6 +620,11 @@ function runDuplicateCheckFile() {
     }
   }
 
+      overlay.update({ percent: 100, processed: targetItems.length, total: targetItems.length, stage: 'Đang cập nhật bảng kết quả...' });
+      await overlay.yieldToMain();
+    }
+  );
+
   dupCheckPerformed = true;
   dupStats = {
     total: totalDupRows,
@@ -662,22 +678,37 @@ async function runDuplicateCheckDb() {
     return;
   }
 
-  showToast('Đang kiểm tra trùng lặp dữ liệu với kho IndexedDB...', 'info');
   if (typeof switchActiveWarningType === 'function') switchActiveWarningType('dup');
+
+  ProcessingOverlay.show(
+    'Đang kiểm tra trùng lặp với Kho DB',
+    'Đang tải dữ liệu từ IndexedDB...',
+    hotelDataset.length
+  );
 
   const tx = dbInstance.transaction(STORE_NAME, 'readonly');
   const store = tx.objectStore(STORE_NAME);
   const getAllReq = store.getAll();
 
-  getAllReq.onsuccess = () => {
-    const dbRecords = getAllReq.result || [];
-    if (dbRecords.length === 0) {
-      showToast('Kho dữ liệu IndexedDB đang trống, không thể tương tác!', 'warning');
-      if (typeof updateDbCheckButtonState === 'function') updateDbCheckButtonState(0);
-      return;
-    }
+  getAllReq.onsuccess = async () => {
+    try {
+      const dbRecords = getAllReq.result || [];
+      if (dbRecords.length === 0) {
+        ProcessingOverlay.hide();
+        showToast('Kho dữ liệu IndexedDB đang trống, không thể tương tác!', 'warning');
+        if (typeof updateDbCheckButtonState === 'function') updateDbCheckButtonState(0);
+        return;
+      }
 
-    dupCheckMode = 'db';
+      ProcessingOverlay.update({
+        percent: 25,
+        processed: 0,
+        total: hotelDataset.length,
+        stage: `Đã nạp ${dbRecords.length.toLocaleString()} bản ghi DB. Đang đối chiếu...`
+      });
+      await ProcessingOverlay.yieldToMain();
+
+      dupCheckMode = 'db';
 
     // 1. Reset all duplicate flags (Không đánh dấu theo gốc)
     hotelDataset.forEach((item, idx) => {
@@ -863,6 +894,15 @@ async function runDuplicateCheckDb() {
       mode: 'db'
     };
 
+    ProcessingOverlay.update({
+      percent: 100,
+      processed: hotelDataset.length,
+      total: hotelDataset.length,
+      stage: 'Đang cập nhật giao diện kết quả...'
+    });
+    await ProcessingOverlay.yieldToMain();
+    ProcessingOverlay.hide();
+
     updateGeneralStats();
     updateDupUIStats();
 
@@ -874,9 +914,14 @@ async function runDuplicateCheckDb() {
       applyFilters();
       showToast(`Tuyệt vời! Không có dòng nào trong tệp bị trùng với ${dbRecords.length} cơ sở trong kho DB.`, 'success');
     }
+    } catch (err) {
+      ProcessingOverlay.hide();
+      showToast('Lỗi khi đối chiếu kho IndexedDB: ' + err.message, 'error');
+    }
   };
 
   getAllReq.onerror = (e) => {
+    ProcessingOverlay.hide();
     showToast('Lỗi khi truy xuất dữ liệu kho IndexedDB: ' + e.target.error, 'error');
   };
 }
@@ -1548,7 +1593,7 @@ async function openDupDeleteModal(mode = 'normal') {
   }
 
   if (!dupCheckPerformed) {
-    runDuplicateCheck();
+    await runDuplicateCheck();
   }
 
   // Điều chỉnh tiêu đề, icon và mô tả modal theo chế độ

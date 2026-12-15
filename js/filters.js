@@ -28,6 +28,29 @@ function matchExactVietnamese(text, keyword) {
   return t.includes(kw);
 }
 
+// Chuẩn hóa chuỗi tiếng Việt một lần để tái sử dụng trong vòng lặp dữ liệu lớn
+function normalizeVietnameseFast(text) {
+  if (text === null || text === undefined) return '';
+  let t = String(text);
+  if (typeof t.normalize === 'function') {
+    t = t.normalize('NFC');
+  }
+  return t.trim().replace(/\s+/g, ' ').toLocaleLowerCase('vi-VN');
+}
+
+function prepareNormalizedKeywords(keywords) {
+  if (!Array.isArray(keywords) || keywords.length === 0) return [];
+  const prepared = [];
+  for (let i = 0; i < keywords.length; i++) {
+    const raw = keywords[i];
+    const norm = normalizeVietnameseFast(raw);
+    if (norm) {
+      prepared.push({ raw: String(raw), norm });
+    }
+  }
+  return prepared;
+}
+
 function setSmartFilterMode(mode) {
   smartFilterMode = mode;
   document.getElementById('modeBtnExclude').classList.toggle('active', mode === 'exclude');
@@ -294,7 +317,7 @@ function addFormatKeywordChip(keyword) {
   }
 }
 
-function executeFormatNameCheck() {
+async function executeFormatNameCheck() {
   if (!hotelDataset || hotelDataset.length === 0) {
     showToast('Chưa có dữ liệu trong bảng để kiểm tra tên chuẩn! Vui lòng nạp tệp trước.', 'warning');
     closeFormatKeywordsModal();
@@ -313,76 +336,79 @@ function executeFormatNameCheck() {
     localStorage.setItem('format_valid_keywords', JSON.stringify(formatKeywords));
   } catch (e) {}
 
-  // Kích hoạt chế độ cảnh báo format, nhường chỗ từ các bộ lọc khác
   switchActiveWarningType('format');
   closeFormatKeywordsModal();
 
-  // NGUYÊN TẮC CÁCH LY: Chỉ áp dụng kiểm tra tên chuẩn trên bảng hiển thị chính hiện tại
   const targetItems = (typeof getMainActiveDataset === 'function') ? getMainActiveDataset() : hotelDataset;
   const targetSet = new Set(targetItems);
+  const dashEnabled = (typeof isFormatDashEnabled !== 'undefined' ? isFormatDashEnabled : true);
+  const preparedFormatKws = formatKeywords
+    .map(kw => {
+      const k = kw.trim().toLowerCase();
+      if (!k) return null;
+      const kNoTone = (typeof removeVietnameseTones === 'function') ? removeVietnameseTones(k) : '';
+      return { k, kNoTone };
+    })
+    .filter(Boolean);
 
   let warnedDash = 0;
   let warnedKeywords = 0;
-  hotelDataset.forEach(item => {
-    // Không thuộc bảng chính hiện tại (bị ẩn bởi bộ lọc bảng) -> Bỏ qua và xóa sạch cờ cảnh báo format
-    if (!targetSet.has(item)) {
-      item.isFormatWarned = false;
-      item.formatWarnReason = '';
-      return;
-    }
 
-    // 1. Kiểm tra phạm vi an toàn: CÓ SỐ SAO VÀ CÓ SỐ ĐIỆN THOẠI
-    const catVal = item.cells[3] || '';
-    const phoneVal = item.cells[2] || '';
-    const hasStar = extractStarRating(catVal) > 0;
-    const hasPhone = hasValidPhone(phoneVal);
+  await ProcessingOverlay.runTask(
+    'Đang kiểm tra tên chuẩn',
+    `Chuẩn bị kiểm tra ${hotelDataset.length.toLocaleString()} dòng...`,
+    hotelDataset.length,
+    async (overlay) => {
+      await overlay.runChunked(hotelDataset, {
+        stagePrefix: 'Đang kiểm tra định dạng tên',
+        processItem: (item) => {
+          if (!targetSet.has(item)) {
+            item.isFormatWarned = false;
+            item.formatWarnReason = '';
+            return;
+          }
 
-    if (hasStar && hasPhone) {
-      // AN TOÀN TUYỆT ĐỐI: Cơ sở có số sao (1-5 sao tại CategoryName) VÀ có số điện thoại
-      item.isFormatWarned = false;
-      item.formatWarnReason = '';
-      return;
-    }
+          const catVal = item.cells[3] || '';
+          const phoneVal = item.cells[2] || '';
+          const hasStar = extractStarRating(catVal) > 0;
+          const hasPhone = hasValidPhone(phoneVal);
 
-    // 2. Với các cơ sở ngoài phạm vi an toàn (KHÔNG đồng thời có số sao và số điện thoại):
-    // Tập trung kiểm tra cột Tên khách sạn (item.cells[0])
-    const rawHotelName = String(item.cells[0] || '').trim();
-    const hotelName = rawHotelName.toLowerCase();
-    const nameNoTone = (typeof removeVietnameseTones === 'function') ? removeVietnameseTones(hotelName) : hotelName;
+          if (hasStar && hasPhone) {
+            item.isFormatWarned = false;
+            item.formatWarnReason = '';
+            return;
+          }
 
-    // Tự động kiểm tra ký tự gạch nối (-)
-    // Hỗ trợ các biến thể gạch ngang: '-' (hyphen), '–' (en-dash), '—' (em-dash), '‐' (hyphen), '−' (minus)
-    const hasDash = (typeof isFormatDashEnabled !== "undefined" ? isFormatDashEnabled : true) && /[-\u2010-\u2015\u2212]/.test(rawHotelName);
+          const rawHotelName = String(item.cells[0] || '').trim();
+          const hotelName = rawHotelName.toLowerCase();
+          const nameNoTone = (typeof removeVietnameseTones === 'function') ? removeVietnameseTones(hotelName) : hotelName;
+          const hasDash = dashEnabled && /[-\u2010-\u2015\u2212]/.test(rawHotelName);
 
-    if (hasDash) {
-      // Nguyên nhân 1: Tên chứa ký tự gạch nối (-)
-      item.isFormatWarned = true;
-      item.formatWarnReason = 'Tên chứa dấu (-)';
-      warnedDash++;
-    } else {
-      // Nguyên nhân 2 (Logic cũ): Khách sạn trong tên phải bao gồm ít nhất một từ khóa hợp lệ
-      const isNameValid = formatKeywords.some(kw => {
-        const k = kw.trim().toLowerCase();
-        if (!k) return false;
-        if (hotelName.includes(k)) return true;
-        if (typeof removeVietnameseTones === 'function') {
-          const kNoTone = removeVietnameseTones(k);
-          if (kNoTone && nameNoTone.includes(kNoTone)) return true;
+          if (hasDash) {
+            item.isFormatWarned = true;
+            item.formatWarnReason = 'Tên chứa dấu (-)';
+            warnedDash++;
+          } else {
+            const isNameValid = preparedFormatKws.some(({ k, kNoTone }) =>
+              hotelName.includes(k) || (kNoTone && nameNoTone.includes(kNoTone))
+            );
+
+            if (isNameValid) {
+              item.isFormatWarned = false;
+              item.formatWarnReason = '';
+            } else {
+              item.isFormatWarned = true;
+              item.formatWarnReason = 'Sai loại hình';
+              warnedKeywords++;
+            }
+          }
         }
-        return false;
       });
 
-      if (isNameValid) {
-        item.isFormatWarned = false;
-        item.formatWarnReason = '';
-      } else {
-        // Bị cảnh báo loại bỏ vì SAI LOẠI HÌNH (không chứa từ khóa chuẩn)
-        item.isFormatWarned = true;
-        item.formatWarnReason = 'Sai loại hình';
-        warnedKeywords++;
-      }
+      overlay.update({ percent: 100, stage: 'Đang cập nhật bảng hiển thị...' });
+      await overlay.yieldToMain();
     }
-  });
+  );
 
   const warned = warnedDash + warnedKeywords;
   formatCheckPerformed = true;
@@ -2877,147 +2903,167 @@ async function executePassiveFilter() {
     return;
   }
 
-  const kwConfig = await getPassiveFilterKeywordsConfig();
-  if (!kwConfig) {
-    if (typeof showToast === 'function') {
-      showToast('Không thể nạp file cấu hình từ khóa lọc bị động!', 'error');
-    }
-    return;
-  }
-
-  const nameKeywords = (kwConfig.restaurant_name && Array.isArray(kwConfig.restaurant_name.keywords))
-    ? kwConfig.restaurant_name.keywords
-    : [];
-  const protectedConfig = kwConfig.protected_keywords
-    || (typeof PASSIVE_PROTECTED_KEYWORDS !== 'undefined' ? PASSIVE_PROTECTED_KEYWORDS : null);
-  const protectedNameKeywords = (protectedConfig && protectedConfig.restaurant_name && Array.isArray(protectedConfig.restaurant_name.keywords))
-    ? protectedConfig.restaurant_name.keywords
-    : [];
-  const catKeywords = (kwConfig.category && Array.isArray(kwConfig.category.keywords))
-    ? kwConfig.category.keywords
-    : [];
-  const addrKeywords = (kwConfig.address && Array.isArray(kwConfig.address.keywords))
-    ? kwConfig.address.keywords
-    : [];
-
-  const nameWarnLabel = kwConfig.restaurant_name?.warning_label || 'Nhà cung cấp không phù hợp';
-  const unprotectedWarnLabel = protectedConfig?.restaurant_name?.warning_label || 'Chưa nhận diện loại hình quán ăn (Ưu tiên 3)';
-  const catWarnLabel = kwConfig.category?.warning_label || 'Loại hình không phù hợp';
-  const addrWarnLabel = kwConfig.address?.warning_label || 'Địa điểm không phù hợp';
-
   let totalFiltered = 0;
   let supplierMatchCount = 0;
   let catMatchCount = 0;
   let addrMatchCount = 0;
 
-  hotelDataset.forEach(item => {
-    item.passiveFilterReasons = [];
-    item.isPassiveFiltered = false;
-
-    const resName = String(item.cells[0] || '').trim();
-    const catName = String(item.cells[3] || '').trim();
-    const addrName = String(item.cells[24] || '').trim();
-
-    // 1. Kiểm tra Cột 0: Tên nhà hàng theo 3 mức độ ưu tiên
-    // - Ưu tiên 1: Khớp từ khóa cấm trong PASSIVE_FILTER_KEYWORDS.restaurant_name -> Cảnh báo ngay lập tức
-    let matchedNameKw = null;
-    if (resName && nameKeywords.length > 0) {
-      for (const kw of nameKeywords) {
-        if (matchExactVietnamese(resName, kw)) {
-          matchedNameKw = kw;
-          break;
+  const aborted = await ProcessingOverlay.runTask(
+    'Đang chạy Lọc bị động',
+    'Đang nạp cấu hình từ khóa lọc bị động...',
+    hotelDataset.length,
+    async (overlay) => {
+      const kwConfig = await getPassiveFilterKeywordsConfig();
+      if (!kwConfig) {
+        if (typeof showToast === 'function') {
+          showToast('Không thể nạp file cấu hình từ khóa lọc bị động!', 'error');
         }
+        return true;
       }
-    }
 
-    if (matchedNameKw) {
-      supplierMatchCount++;
-      item.passiveFilterReasons.push({
-        type: 'supplier',
-        label: nameWarnLabel,
-        title: `Ưu tiên 1 - Tên nhà hàng khớp từ khóa: "${matchedNameKw}"`,
-        keyword: matchedNameKw
-      });
-    } else if (protectedNameKeywords.length > 0) {
-      // - Ưu tiên 2: Không dính Ưu tiên 1, kiểm tra Bộ từ khóa bảo vệ (PASSIVE_PROTECTED_KEYWORDS.restaurant_name)
-      let matchedProtectedKw = null;
-      if (resName) {
-        for (const kw of protectedNameKeywords) {
-          if (matchExactVietnamese(resName, kw)) {
-            matchedProtectedKw = kw;
-            break;
+      const nameKeywords = (kwConfig.restaurant_name && Array.isArray(kwConfig.restaurant_name.keywords))
+        ? kwConfig.restaurant_name.keywords
+        : [];
+      const protectedConfig = kwConfig.protected_keywords
+        || (typeof PASSIVE_PROTECTED_KEYWORDS !== 'undefined' ? PASSIVE_PROTECTED_KEYWORDS : null);
+      const protectedNameKeywords = (protectedConfig && protectedConfig.restaurant_name && Array.isArray(protectedConfig.restaurant_name.keywords))
+        ? protectedConfig.restaurant_name.keywords
+        : [];
+      const catKeywords = (kwConfig.category && Array.isArray(kwConfig.category.keywords))
+        ? kwConfig.category.keywords
+        : [];
+      const addrKeywords = (kwConfig.address && Array.isArray(kwConfig.address.keywords))
+        ? kwConfig.address.keywords
+        : [];
+
+      // Chuẩn hóa toàn bộ từ khóa 1 lần duy nhất trước vòng lặp (tăng tốc ~30 lần)
+      overlay.update({ stage: 'Đang chuẩn hóa bộ từ khóa...', percent: 0 });
+      await overlay.yieldToMain();
+
+      const preparedNameKws = prepareNormalizedKeywords(nameKeywords);
+      const preparedProtectedKws = prepareNormalizedKeywords(protectedNameKeywords);
+      const preparedCatKws = prepareNormalizedKeywords(catKeywords);
+      const preparedAddrKws = prepareNormalizedKeywords(addrKeywords);
+
+      const nameWarnLabel = kwConfig.restaurant_name?.warning_label || 'Nhà cung cấp không phù hợp';
+      const unprotectedWarnLabel = protectedConfig?.restaurant_name?.warning_label || 'Chưa nhận diện loại hình quán ăn (Ưu tiên 3)';
+      const catWarnLabel = kwConfig.category?.warning_label || 'Loại hình không phù hợp';
+      const addrWarnLabel = kwConfig.address?.warning_label || 'Địa điểm không phù hợp';
+
+      await overlay.runChunked(hotelDataset, {
+        stagePrefix: 'Đang lọc bị động dữ liệu',
+        processItem: (item) => {
+          item.passiveFilterReasons = [];
+          item.isPassiveFiltered = false;
+
+          const resNameNorm = normalizeVietnameseFast(item.cells[0] || '');
+          const catNameNorm = normalizeVietnameseFast(item.cells[3] || '');
+          const addrNameNorm = normalizeVietnameseFast(item.cells[24] || '');
+
+          // 1. Kiểm tra Cột 0: Tên nhà hàng theo 3 mức độ ưu tiên
+          let matchedNameKw = null;
+          if (resNameNorm && preparedNameKws.length > 0) {
+            for (let i = 0; i < preparedNameKws.length; i++) {
+              if (resNameNorm.includes(preparedNameKws[i].norm)) {
+                matchedNameKw = preparedNameKws[i].raw;
+                break;
+              }
+            }
+          }
+
+          if (matchedNameKw) {
+            supplierMatchCount++;
+            item.passiveFilterReasons.push({
+              type: 'supplier',
+              label: nameWarnLabel,
+              title: `Ưu tiên 1 - Tên nhà hàng khớp từ khóa: "${matchedNameKw}"`,
+              keyword: matchedNameKw
+            });
+          } else if (preparedProtectedKws.length > 0) {
+            let matchedProtectedKw = null;
+            if (resNameNorm) {
+              for (let i = 0; i < preparedProtectedKws.length; i++) {
+                if (resNameNorm.includes(preparedProtectedKws[i].norm)) {
+                  matchedProtectedKw = preparedProtectedKws[i].raw;
+                  break;
+                }
+              }
+            }
+            if (!matchedProtectedKw) {
+              supplierMatchCount++;
+              item.passiveFilterReasons.push({
+                type: 'supplier',
+                label: unprotectedWarnLabel,
+                title: resNameNorm
+                  ? 'Ưu tiên 3 - Tên nhà hàng không chứa từ khóa bảo vệ (không xác định được loại hình quán ăn/nhà hàng)'
+                  : 'Ưu tiên 3 - Tên nhà hàng trống',
+                keyword: ''
+              });
+            }
+          }
+
+          // 2. Kiểm tra Cột 3: CategoryName
+          let matchedCatKw = null;
+          if (catNameNorm && preparedCatKws.length > 0) {
+            for (let i = 0; i < preparedCatKws.length; i++) {
+              if (catNameNorm.includes(preparedCatKws[i].norm)) {
+                matchedCatKw = preparedCatKws[i].raw;
+                break;
+              }
+            }
+          }
+          if (matchedCatKw) {
+            catMatchCount++;
+            item.passiveFilterReasons.push({
+              type: 'category',
+              label: catWarnLabel,
+              title: `Loại hình khớp từ khóa: "${matchedCatKw}"`,
+              keyword: matchedCatKw
+            });
+          }
+
+          // 3. Kiểm tra Cột 24: Address
+          let matchedAddrKw = null;
+          if (addrNameNorm && preparedAddrKws.length > 0) {
+            for (let i = 0; i < preparedAddrKws.length; i++) {
+              if (addrNameNorm.includes(preparedAddrKws[i].norm)) {
+                matchedAddrKw = preparedAddrKws[i].raw;
+                break;
+              }
+            }
+          }
+          if (matchedAddrKw) {
+            addrMatchCount++;
+            item.passiveFilterReasons.push({
+              type: 'address',
+              label: addrWarnLabel,
+              title: `Địa chỉ khớp từ khóa: "${matchedAddrKw}"`,
+              keyword: matchedAddrKw
+            });
+          }
+
+          if (item.passiveFilterReasons.length > 0) {
+            item.isPassiveFiltered = true;
+            totalFiltered++;
           }
         }
-      }
-      // - Ưu tiên 3: Không khớp cả Ưu tiên 1 và Ưu tiên 2 (tên riêng, địa chỉ đơn thuần, trống...) -> Cảnh báo
-      if (!matchedProtectedKw) {
-        supplierMatchCount++;
-        item.passiveFilterReasons.push({
-          type: 'supplier',
-          label: unprotectedWarnLabel,
-          title: resName
-            ? 'Ưu tiên 3 - Tên nhà hàng không chứa từ khóa bảo vệ (không xác định được loại hình quán ăn/nhà hàng)'
-            : 'Ưu tiên 3 - Tên nhà hàng trống',
-          keyword: ''
-        });
-      }
-    }
-
-    // 2. Kiểm tra Cột 3: CategoryName
-    let matchedCatKw = null;
-    if (catName && catKeywords.length > 0) {
-      for (const kw of catKeywords) {
-        if (matchExactVietnamese(catName, kw)) {
-          matchedCatKw = kw;
-          break;
-        }
-      }
-    }
-    if (matchedCatKw) {
-      catMatchCount++;
-      item.passiveFilterReasons.push({
-        type: 'category',
-        label: catWarnLabel,
-        title: `Loại hình khớp từ khóa: "${matchedCatKw}"`,
-        keyword: matchedCatKw
       });
-    }
 
-    // 3. Kiểm tra Cột 24: Address
-    let matchedAddrKw = null;
-    if (addrName && addrKeywords.length > 0) {
-      for (const kw of addrKeywords) {
-        if (matchExactVietnamese(addrName, kw)) {
-          matchedAddrKw = kw;
-          break;
-        }
-      }
+      overlay.update({ percent: 100, stage: 'Đang cập nhật giao diện kết quả...' });
+      await overlay.yieldToMain();
+      return false;
     }
-    if (matchedAddrKw) {
-      addrMatchCount++;
-      item.passiveFilterReasons.push({
-        type: 'address',
-        label: addrWarnLabel,
-        title: `Địa chỉ khớp từ khóa: "${matchedAddrKw}"`,
-        keyword: matchedAddrKw
-      });
-    }
+  );
 
-    if (item.passiveFilterReasons.length > 0) {
-      item.isPassiveFiltered = true;
-      totalFiltered++;
-    }
-  });
+  if (aborted) return;
 
   if (typeof workspaces !== 'undefined' && workspaces.restaurant) {
     workspaces.restaurant.isPassiveFilterRun = true;
   }
 
-  // Cập nhật số đếm trên pill Lọc bị động
   const countEl = document.getElementById('countPassiveFilter');
   if (countEl) countEl.textContent = totalFiltered.toLocaleString();
 
-  // Chuyển sang tab Lọc bị động để hiển thị toàn bộ dữ liệu cảnh báo
   setFilter('passive-filter');
 
   if (typeof showToast === 'function') {

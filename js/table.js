@@ -954,7 +954,7 @@ function renderTable() {
         rowHtml += `<td class="${editableClass}" data-col-id="${colId}"><span class="cell-ai-chk">✨ ${escapeHtml(val)}</span></td>`;
       } else if (colDef.type === 'url') {
         const linkHref = val.startsWith('http') ? val : `https://${val}`;
-        rowHtml += `<td class="col-maps" data-col-id="${colId}" style="text-align: center;"><a class="cell-link" href="${escapeHtml(linkHref)}" target="_blank" rel="noreferrer">📍 Mở Maps</a></td>`;
+        rowHtml += `<td class="col-maps" data-col-id="${colId}" style="text-align: center;"><a class="cell-link" data-maps-preview="1" data-row-id="${row.id}" href="${escapeHtml(linkHref)}" target="_blank" rel="noreferrer">📍 Mở Maps</a></td>`;
       } else if (colDef.key === 'address') {
         let addrDupTag = '';
         if (row.isDup && row.isDupDb && row.dupDbAddress) {
