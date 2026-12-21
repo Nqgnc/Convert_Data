@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
   <script src="xlsx.full.min.js"></script>
-  <link rel="stylesheet" href="css/style.css?v=20261119_export_split">
+  <link rel="stylesheet" href="css/style.css?v=20261214_v2">
 </head>
 <body>
 
@@ -24,10 +24,13 @@
 
     <div class="nav-actions">
       <button class="nav-btn active" id="navBtnMain" onclick="switchTab('main')">
-        <span>🏠</span> Trang chủ
+        <span>🏨</span> Khách sạn
       </button>
       <button class="nav-btn" id="navBtnRestaurant" onclick="switchTab('restaurant')">
         <span>🍽️</span> Nhà hàng
+      </button>
+      <button class="nav-btn" id="navBtnCompare" onclick="switchTab('compare')">
+        <span>⚖️</span> So sánh File
       </button>
       <button class="nav-btn" id="navBtnSchema" onclick="switchTab('schema')">
         <span>📋</span> Quy chuẩn 26 Cột
@@ -728,6 +731,112 @@
         </div>
       </div>
 
+    </div>
+
+        <!-- ================== TAB SO SÁNH FILE ================== -->
+    <div id="tab-compare" class="tab-content">
+      <div class="compare-workspace-card">
+        <!-- 2 Ô KÉO THẢ FILE -->
+        <div class="compare-dropzones-grid">
+          <!-- Ô FILE 1 -->
+          <div class="compare-file-column">
+            <div class="compare-file-name-box is-empty" id="compareFileNameBox1" title="Chưa có tệp nào được chọn">
+              <span class="compare-file-name-text" id="compareFileNameText1">Chưa chọn tệp 1</span>
+              <button type="button" class="compare-file-clear-btn" id="compareFileClearBtn1" onclick="clearCompareSlotFile(1, event)" title="Xóa tệp đã chọn" style="display: none;">
+                <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true">
+                  <line x1="6" y1="6" x2="18" y2="18"></line>
+                  <line x1="18" y1="6" x2="6" y2="18"></line>
+                </svg>
+              </button>
+            </div>
+            <div class="compare-dropzone" id="compareDropzone1"
+                 onclick="document.getElementById('compareFileInput1').click()"
+                 ondragover="handleCompareDragOver(event, 1)"
+                 ondragleave="handleCompareDragLeave(event, 1)"
+                 ondrop="handleCompareDrop(event, 1)">
+              <input type="file" id="compareFileInput1" accept=".xlsx, .xls, .csv, .json" style="display: none" onchange="handleCompareFileInput(event, 1)">
+              <div class="compare-plus-icon">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">
+                  <line x1="12" y1="5" x2="12" y2="19"></line>
+                  <line x1="5" y1="12" x2="19" y2="12"></line>
+                </svg>
+              </div>
+              <div class="compare-dropzone-hint">Kéo thả hoặc bấm để chọn File 1</div>
+            </div>
+          </div>
+
+          <!-- Ô FILE 2 -->
+          <div class="compare-file-column">
+            <div class="compare-file-name-box is-empty" id="compareFileNameBox2" title="Chưa có tệp nào được chọn">
+              <span class="compare-file-name-text" id="compareFileNameText2">Chưa chọn tệp 2</span>
+              <button type="button" class="compare-file-clear-btn" id="compareFileClearBtn2" onclick="clearCompareSlotFile(2, event)" title="Xóa tệp đã chọn" style="display: none;">
+                <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true">
+                  <line x1="6" y1="6" x2="18" y2="18"></line>
+                  <line x1="18" y1="6" x2="6" y2="18"></line>
+                </svg>
+              </button>
+            </div>
+            <div class="compare-dropzone" id="compareDropzone2"
+                 onclick="document.getElementById('compareFileInput2').click()"
+                 ondragover="handleCompareDragOver(event, 2)"
+                 ondragleave="handleCompareDragLeave(event, 2)"
+                 ondrop="handleCompareDrop(event, 2)">
+              <input type="file" id="compareFileInput2" accept=".xlsx, .xls, .csv, .json" style="display: none" onchange="handleCompareFileInput(event, 2)">
+              <div class="compare-plus-icon">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">
+                  <line x1="12" y1="5" x2="12" y2="19"></line>
+                  <line x1="5" y1="12" x2="19" y2="12"></line>
+                </svg>
+              </div>
+              <div class="compare-dropzone-hint">Kéo thả hoặc bấm để chọn File 2</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- THANH CÔNG CỤ CÁC NÚT CHỨC NĂNG -->
+        <div class="compare-actions-bar">
+          <div class="compare-actions-left">
+            <button type="button" class="btn compare-btn-config" id="btnCompareConfig">
+              <span>⚙️</span> Cấu hình so
+            </button>
+            <button type="button" class="btn compare-btn-cols" id="btnCompareSelectCols" onclick="openCompareColumnsModal()">
+              <span>📑</span> Lựa chọn cột <span id="compareSelectColsCountBadge" style="display: none; font-weight: 700;"></span>
+            </button>
+          </div>
+          <div class="compare-actions-right">
+            <button type="button" class="btn compare-btn-copy-json" id="btnCompareCopyJson">
+              <span>📋</span> Copy json
+            </button>
+            <button type="button" class="btn btn-outline-green compare-btn-copy-data" id="btnCompareCopyData">
+              <span>📋</span> Copy Dữ liệu
+            </button>
+            <button type="button" class="btn compare-btn-export-excel" id="btnCompareExportExcel">
+              <span>📤</span> Xuất excel
+            </button>
+            <button type="button" class="btn compare-btn-execute" id="btnCompareExecute">
+              <span>⚖️</span> So sánh
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- BẢNG HIỂN THỊ KẾT QUẢ SO SÁNH -->
+      <div class="table-wrapper" id="compareTableWrapper" style="margin-top: 20px;">
+        <div class="table-container table-sticky" id="compareTableContainer">
+          <!-- EMPTY STATE -->
+          <div class="empty-state" id="compareEmptyState">
+            <div class="empty-state-icon">📂</div>
+            <div style="font-weight: 700; color: var(--text-main); font-size: 1.05rem;">Chưa có dữ liệu hiển thị.</div>
+            <div>Vui lòng chọn 2 tệp ở phía trên và nhấn nút <strong>So sánh</strong> để bắt đầu.</div>
+          </div>
+
+          <!-- DATA TABLE (chỉ hiển thị khi nút So sánh thực thi) -->
+          <table id="compareDataTable" style="display: none;">
+            <thead id="compareTableHead"></thead>
+            <tbody id="compareTableBody"></tbody>
+          </table>
+        </div>
+      </div>
     </div>
 
         <!-- ================== TAB 4: DANH SÁCH 26 CỘT CHUẨN ================== -->
@@ -1592,8 +1701,122 @@
     </div>
   </div>
 
+  <!-- ========================================================
+       MODAL LỰA CHỌN CỘT (TAB SO SÁNH FILE)
+       ======================================================== -->
+  <div class="modal-backdrop" id="compareColumnsModal" onclick="if (event.target === this) closeCompareColumnsModal()">
+    <div class="modal-dialog compare-cols-modal-dialog" style="max-width: 860px; width: 96%; max-height: 90vh; display: flex; flex-direction: column;">
+      <div class="modal-header" style="border-bottom: 1px solid var(--border-color); padding: 16px 20px;">
+        <div class="modal-title" style="display: flex; align-items: center; gap: 10px; font-size: 1.08rem; font-weight: 700;">
+          <span style="font-size: 1.3rem;">📑</span>
+          <div>
+            <div>Lựa chọn cột so sánh</div>
+            <div style="font-size: 0.76rem; font-weight: 500; color: var(--text-muted); margin-top: 2px;">
+              Tổng hợp toàn bộ cột từ 2 tệp — Bấm để chọn hoặc bỏ chọn theo thứ tự ưu tiên
+            </div>
+          </div>
+        </div>
+        <button class="close-btn" onclick="closeCompareColumnsModal()">✕</button>
+      </div>
+
+      <div class="modal-body compare-cols-modal-body" style="padding: 18px 20px; overflow-y: auto; flex: 1; display: flex; flex-direction: column; gap: 18px;">
+        <!-- PHẦN 1: CỘT ĐƯỢC LỰA CHỌN -->
+        <div class="compare-cols-section compare-cols-selected-section">
+          <div class="compare-cols-section-header">
+            <div class="compare-cols-section-title">
+              <span>✅</span> Cột được lựa chọn (<span id="compareSelectedColsCount">0</span>)
+            </div>
+            <button type="button" class="btn-tiny btn-tiny-muted" onclick="clearAllCompareSelectedColumns()">Bỏ chọn tất cả</button>
+          </div>
+          <div class="compare-cols-grid" id="compareSelectedColsContainer">
+            <!-- Selected column chips rendered dynamically -->
+          </div>
+        </div>
+
+        <!-- PHẦN 2: DANH SÁCH CÁC CỘT (NÉT ĐỨT) -->
+        <div class="compare-cols-section compare-cols-catalog-section">
+          <div class="compare-cols-section-header" style="gap: 10px; flex-wrap: wrap;">
+            <div class="compare-cols-section-title">
+              <span>📋</span> Danh sách các cột (<span id="compareAllColsCount">0</span>)
+            </div>
+            <input type="text"
+                   id="compareColSearchInput"
+                   class="compare-col-search-input"
+                   placeholder="🔍 Tìm tên cột..."
+                   oninput="filterCompareColumnsCatalog(this.value)">
+          </div>
+          <div class="compare-cols-grid" id="compareAllColsContainer">
+            <!-- Catalog column chips (dashed) rendered dynamically -->
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-footer" style="padding: 12px 20px; border-top: 1px solid var(--border-color); display: flex; justify-content: flex-end; gap: 10px;">
+        <button type="button" class="btn compare-btn-execute" onclick="closeCompareColumnsModal()" style="padding: 7px 18px; font-size: 0.86rem;">
+          Hoàn tất
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- TOOLTIP CẢNH BÁO LỌC BỊ ĐỘNG -->
   <div id="passiveWarningTooltip" class="passive-warning-tooltip" style="display: none;"></div>
+
+  <!-- HOVER PREVIEW CARD CHO LINK GOOGLE MAPS -->
+  <div id="mapsPreviewCard" class="maps-preview-card" role="dialog" aria-hidden="true">
+    <div class="maps-preview-header">
+      <div class="maps-preview-header-left">
+        <span class="maps-preview-pin" aria-hidden="true">📍</span>
+        <div class="maps-preview-header-text">
+          <div class="maps-preview-header-title" id="mapsPreviewHeaderTitle">Địa điểm</div>
+          <div class="maps-preview-header-url" id="mapsPreviewHeaderUrl">google.com/maps/place/...</div>
+        </div>
+      </div>
+      <div class="maps-preview-header-actions">
+        <button type="button" class="maps-preview-icon-btn" id="mapsPreviewCopyBtn" title="Sao chép liên kết Google Maps">📋</button>
+      </div>
+    </div>
+
+    <div class="maps-preview-image-box" id="mapsPreviewImageBox">
+      <img id="mapsPreviewImg" class="maps-preview-img" referrerpolicy="no-referrer" alt="Ảnh đại diện địa điểm" style="display: none;" />
+      <div id="mapsPreviewNoImage" class="maps-preview-no-image">
+        <span class="maps-preview-no-img-icon">🖼️</span>
+        <span id="mapsPreviewNoImageText">Không có ảnh đại diện</span>
+      </div>
+    </div>
+
+    <div class="maps-preview-body">
+      <div class="maps-preview-name" id="mapsPreviewName">Tên địa điểm</div>
+      <div class="maps-preview-cat" id="mapsPreviewCat">Loại hình</div>
+      <div class="maps-preview-addr" id="mapsPreviewAddr">Địa chỉ</div>
+      <div class="maps-preview-actions">
+        <a id="mapsPreviewOpenLink" class="maps-preview-open-btn" href="#" target="_blank" rel="noreferrer">
+          <span>🗺️</span> Mở Google Maps
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <!-- GLOBAL LOADING PROGRESS MODAL (CHỐNG CRASH & PHẢN ÁNH TIẾN ĐỘ THỰC TẾ) -->
+  <div class="modal-backdrop loading-modal-backdrop" id="globalLoadingModal">
+    <div class="modal-dialog loading-modal-dialog" role="status" aria-live="polite">
+      <div class="loading-modal-header">
+        <div class="loading-spinner" aria-hidden="true"></div>
+        <div class="loading-modal-title" id="loadingModalTitle">Đang xử lý dữ liệu...</div>
+      </div>
+      <div class="loading-modal-stage" id="loadingModalStage">Đang khởi tạo...</div>
+      <div class="loading-progress-row">
+        <div class="loading-progress-track">
+          <div class="loading-progress-fill" id="loadingProgressFill"></div>
+        </div>
+        <div class="loading-modal-percent" id="loadingModalPercent">0%</div>
+      </div>
+      <div class="loading-modal-meta">
+        <span id="loadingModalCount">0 / 0 dòng</span>
+        <span>Thời gian: <strong id="loadingModalElapsed">0ms</strong></span>
+      </div>
+    </div>
+  </div>
 
   <!-- TOAST CONTAINER -->
   <div class="toast-container" id="toastContainer"></div>
@@ -1604,15 +1827,18 @@
   <script src="js/data-passive-keywords.js?v=20261117_passive"></script>
   <script src="js/constants.js?v=20261116_restaurant_28col"></script>
   <script src="js/state.js?v=20261116_restaurant_28col"></script>
+  <script src="js/loading.js?v=20261214_v2"></script>
   <script src="js/utils.js?v=20261116_restaurant_28col"></script>
   <script src="js/bulk-select.js"></script>
   <script src="js/sample-data.js"></script>
   <script src="js/db.js"></script>
   <script src="js/history.js?v=20261116_restaurant_28col"></script>
-  <script src="js/filters.js?v=20261119_export_split"></script>
-  <script src="js/duplicates.js?v=20261116_restaurant_28col"></script>
-  <script src="js/parser.js?v=20261119_export_split"></script>
-  <script src="js/table.js?v=20261116_restaurant_28col"></script>
+  <script src="js/filters.js?v=20261214_v2"></script>
+  <script src="js/duplicates.js?v=20261214_v2"></script>
+  <script src="js/parser.js?v=20261214_v2"></script>
+  <script src="js/table.js?v=20261214_v2"></script>
+  <script src="js/maps-preview.js?v=20261214_v4"></script>
+  <script src="js/compare.js?v=20261202_compare"></script>
   <script src="js/inline-edit.js?v=20261116_restaurant_28col"></script>
   <script src="js/app.js?v=20261119_export_split"></script>
 </body>

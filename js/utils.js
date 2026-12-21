@@ -769,12 +769,36 @@ function isItemHiddenByTableFilters(item) {
 
   // 2. Lọc theo Phân loại (Category - cells[3])
   if (typeof selectedCategories !== 'undefined' && selectedCategories && selectedCategories.size > 0) {
-    const catVal = String((item.cells && item.cells[3]) || '').trim();
-    if (!selectedCategories.has(catVal)) {
+    const itemCat = String((item.cells && item.cells[3]) || '').trim();
+    const isEmpty = (!itemCat || itemCat === '-' || itemCat === '');
+    const matched = (isEmpty && selectedCategories.has('__EMPTY__')) || (!isEmpty && selectedCategories.has(itemCat));
+    if (!matched) {
       return true;
     }
   } else if (typeof filterCategoryVal !== 'undefined' && filterCategoryVal && item.cells && item.cells[3] !== filterCategoryVal) {
     return true;
+  }
+
+  // 2.1 Lọc theo Dữ liệu mục tiêu (khi Hiển thị dữ liệu mục tiêu BẬT)
+  if (typeof isTargetDataFilterEnabled !== 'undefined' && isTargetDataFilterEnabled && typeof activeTargetColIds !== 'undefined' && activeTargetColIds && activeTargetColIds.size > 0) {
+    const mainColLimit = (typeof currentWorkspace !== 'undefined' && currentWorkspace === 'restaurant') ? 28 : 26;
+    const applicableMainTargets = Array.from(activeTargetColIds).filter(colId =>
+      colId < mainColLimit && (!activeDisplayColIds || activeDisplayColIds.has(colId))
+    );
+    if (applicableMainTargets.length > 0) {
+      let hasTargetData = false;
+      for (const colId of applicableMainTargets) {
+        const cellVal = item.cells ? item.cells[colId] : undefined;
+        if (cellVal !== undefined && cellVal !== null) {
+          const s = String(cellVal).trim();
+          if (s !== '' && s !== '-') {
+            hasTargetData = true;
+            break;
+          }
+        }
+      }
+      if (!hasTargetData) return true;
+    }
   }
 
   // 3. Lọc theo Nhân viên gọi (Staff - cells[6])

@@ -50,14 +50,28 @@ let historyVirtualState = {
 let currentHistorySource = 'all'; // 'all' | 'dup' | 'smart' | 'table'
 let selectedHistoryReasons = null; // null = chọn tất cả; hoặc Set các lý do được chọn
 let lastComputedReasonCounts = {};
+
 let selectedHistoryProvinces = null; // null = chọn tất cả tỉnh; hoặc Set các tỉnh được chọn
 let lastComputedProvinceCounts = {};
 let isProvinceSubmenuExpanded = false;
 let provinceSearchFilterQuery = '';
+
+let selectedHistoryCategories = null; // null = chọn tất cả category; hoặc Set các category được chọn
+let lastComputedCategoryCounts = {};
+let isCategorySubmenuExpanded = false;
+let categorySearchFilterQuery = '';
+
+let selectedHistoryTargets = null; // null = chọn tất cả mục tiêu; hoặc Set các mục tiêu được chọn
+let lastComputedTargetCounts = {};
+let isTargetSubmenuExpanded = false;
+let targetSearchFilterQuery = '';
+
 let currentHistoryFilteredItems = []; // Lưu danh sách các dòng đang hiển thị thực tế sau khi lọc
 let lastRenderedDropdownTab = null;
 let lastRenderedDropdownKeys = '';
 let lastRenderedTotalProvinces = -1;
+let lastRenderedTotalCategories = -1;
+let lastRenderedTotalTargets = -1;
 
 
 // ========================================================
@@ -69,6 +83,8 @@ function createDefaultHistoryTabState() {
     selectedIds: new Set(),
     selectedHistoryReasons: null,
     selectedHistoryProvinces: null,
+    selectedHistoryCategories: null,
+    selectedHistoryTargets: null,
     searchQuery: '',
     searchColumn: 'all',
     currentPage: 1,
@@ -107,6 +123,8 @@ function saveCurrentTabState() {
 
   state.selectedHistoryReasons = selectedHistoryReasons ? new Set(selectedHistoryReasons) : null;
   state.selectedHistoryProvinces = selectedHistoryProvinces ? new Set(selectedHistoryProvinces) : null;
+  state.selectedHistoryCategories = selectedHistoryCategories ? new Set(selectedHistoryCategories) : null;
+  state.selectedHistoryTargets = selectedHistoryTargets ? new Set(selectedHistoryTargets) : null;
 
   const searchInput = document.getElementById('historySearchInput');
   state.searchQuery = searchInput ? searchInput.value : '';
@@ -131,11 +149,17 @@ function saveCurrentTabState() {
 function restoreTabState(targetTab) {
   const state = getHistoryTabState(targetTab);
 
-  // 1. Phục hồi bộ lọc nguyên nhân & tỉnh thành
+  // 1. Phục hồi bộ lọc nguyên nhân & các bộ lọc con (tỉnh thành, category, mục tiêu)
   selectedHistoryReasons = state.selectedHistoryReasons ? new Set(state.selectedHistoryReasons) : null;
   selectedHistoryProvinces = state.selectedHistoryProvinces ? new Set(state.selectedHistoryProvinces) : null;
+  selectedHistoryCategories = state.selectedHistoryCategories ? new Set(state.selectedHistoryCategories) : null;
+  selectedHistoryTargets = state.selectedHistoryTargets ? new Set(state.selectedHistoryTargets) : null;
   isProvinceSubmenuExpanded = false;
+  isCategorySubmenuExpanded = false;
+  isTargetSubmenuExpanded = false;
   provinceSearchFilterQuery = '';
+  categorySearchFilterQuery = '';
+  targetSearchFilterQuery = '';
   lastRenderedDropdownTab = null;
   closeHistoryReasonDropdown();
 
@@ -301,10 +325,12 @@ const REASON_METADATA = {
   'Trùng địa chỉ (DB)': { label: 'Trùng địa chỉ (DB)', icon: '🗄️' },
   'Trùng lặp': { label: 'Trùng lặp khác', icon: '📑' },
   'Khác tỉnh thành': { label: 'Khác tỉnh thành', icon: '📍' },
+  'Khác category': { label: 'Khác category', icon: '🏷️' },
+  'Khác dữ liệu được chọn': { label: 'Khác dữ liệu được chọn', icon: '🎯' },
   'Từ khóa Smart Filter': { label: 'Từ khóa (Smart Filter)', icon: '🔍' },
   'Tên chứa dấu (-)': { label: 'Tên chứa dấu (-) (Bộ lọc Format)', icon: '➖' },
   'Sai loại hình': { label: 'Sai loại hình (Bộ lọc Format)', icon: '🏷️' },
-  'Khác phân loại': { label: 'Khác phân loại', icon: '📂' },
+  'Khác phân loại': { label: 'Khác category', icon: '🏷️' },
   'Khác NV gọi': { label: 'Khác NV gọi', icon: '👤' },
   'Không khớp tab': { label: 'Không khớp tab', icon: '📑' },
   'Không khớp tìm kiếm': { label: 'Không khớp tìm kiếm', icon: '🔎' },
@@ -350,11 +376,12 @@ function getHistoryReasonKey(reason) {
   if (r.includes('Trùng Email')) return 'Trùng Email';
   if (r.includes('Trùng địa chỉ')) return 'Trùng địa chỉ';
   if (r.includes('Trùng lặp')) return 'Trùng lặp';
+  if (r.includes('dữ liệu được chọn') || r.includes('dữ liệu mục tiêu') || r.includes('Khác dữ liệu')) return 'Khác dữ liệu được chọn';
   if (r.includes('tỉnh thành')) return 'Khác tỉnh thành';
   if (r.includes('từ khóa') || r.includes('cảnh báo')) return 'Từ khóa Smart Filter';
   if (r.includes('dấu -') || r.includes('dấu (-)') || r.includes('Chứa dấu -') || r.includes('chứa dấu -') || r.includes('Tên chứa dấu (-)')) return 'Tên chứa dấu (-)';
   if (r.includes('Sai loại hình') || r.includes('sai loại hình')) return 'Sai loại hình';
-  if (r.includes('phân loại')) return 'Khác phân loại';
+  if (r.includes('category') || r.includes('loại hình') || r.includes('phân loại')) return 'Khác category';
   if (r.includes('NV gọi')) return 'Khác NV gọi';
   if (r.includes('Không khớp tab')) return 'Không khớp tab';
   if (r.includes('tìm kiếm')) return 'Không khớp tìm kiếm';
@@ -367,6 +394,20 @@ function extractProvinceFromReason(reason) {
   const m = String(reason || '').match(/Khác tỉnh thành \((.+?)\)/i);
   if (m && m[1]) return m[1].trim();
   return 'Khác / Không rõ';
+}
+
+function extractCategoryFromReason(reason) {
+  const m = String(reason || '').match(/Khác (?:category|loại hình|phân loại) \((.+?)\)/i);
+  if (m && m[1]) return m[1].trim();
+  return 'Khác / Không rõ';
+}
+
+function extractTargetListFromReason(reason) {
+  const m = String(reason || '').match(/Khác dữ liệu (?:được chọn|mục tiêu) \((.+?)\)/i);
+  if (!m || !m[1]) return ['Khác / Không rõ'];
+  const raw = m[1].trim();
+  const parts = raw.split(',').map(s => s.trim()).filter(Boolean);
+  return parts.length > 0 ? parts : [raw];
 }
 
 // ========================================================
@@ -416,6 +457,7 @@ function getTableFilteredOutItems() {
 
   return hiddenItems.map(item => {
     let reason = 'Ẩn bởi bộ lọc';
+    // 1. Lọc theo 63 tỉnh thành
     if (selectedProvinces && selectedProvinces.size > 0 && (typeof isAddressMatchingProvince === 'function')) {
       const address = String((item.cells && item.cells[24]) || item.address || '').trim();
       const matchesAnyProvince = Array.from(selectedProvinces).some(p => isAddressMatchingProvince(address, p));
@@ -423,18 +465,57 @@ function getTableFilteredOutItems() {
         const extracted = (typeof extractProvinceFromAddress === 'function') ? extractProvinceFromAddress(address) : '';
         reason = extracted ? `Khác tỉnh thành (${extracted})` : 'Khác tỉnh thành';
       }
-    } else if (typeof selectedCategories !== 'undefined' && selectedCategories && selectedCategories.size > 0) {
+    }
+    // 2. Lọc theo Category
+    if (reason === 'Ẩn bởi bộ lọc' && typeof selectedCategories !== 'undefined' && selectedCategories && selectedCategories.size > 0) {
       const itemCat = String((item.cells && item.cells[3]) || '').trim();
       const isEmpty = (!itemCat || itemCat === '-' || itemCat === '');
       const matched = (isEmpty && selectedCategories.has('__EMPTY__')) || (!isEmpty && selectedCategories.has(itemCat));
       if (!matched) {
-        reason = isEmpty ? 'Khác loại hình (Rỗng)' : (itemCat ? `Khác loại hình (${itemCat})` : 'Khác loại hình');
+        reason = isEmpty ? 'Khác category (Rỗng)' : (itemCat ? `Khác category (${itemCat})` : 'Khác category');
       }
-    } else if (filterCategoryVal && item.cells && item.cells[3] !== filterCategoryVal) {
-      reason = `Khác phân loại (${filterCategoryVal})`;
-    } else if (filterStaffVal && item.cells && item.cells[6] !== filterStaffVal) {
+    } else if (reason === 'Ẩn bởi bộ lọc' && typeof filterCategoryVal !== 'undefined' && filterCategoryVal && item.cells && item.cells[3] !== filterCategoryVal) {
+      const itemCat = String((item.cells && item.cells[3]) || '').trim();
+      reason = itemCat ? `Khác category (${itemCat})` : 'Khác category (Rỗng)';
+    }
+    // 3. Lọc theo Dữ liệu mục tiêu (Hiển thị dữ liệu mục tiêu)
+    if (reason === 'Ẩn bởi bộ lọc' && typeof isTargetDataFilterEnabled !== 'undefined' && isTargetDataFilterEnabled && typeof activeTargetColIds !== 'undefined' && activeTargetColIds && activeTargetColIds.size > 0) {
+      const isRes = (typeof currentWorkspace !== 'undefined' && currentWorkspace === 'restaurant');
+      const mainColLimit = isRes ? 28 : 26;
+      const applicableMainTargets = Array.from(activeTargetColIds).filter(colId =>
+        colId < mainColLimit && (!activeDisplayColIds || activeDisplayColIds.has(colId))
+      );
+      if (applicableMainTargets.length > 0) {
+        let hasTargetData = false;
+        for (const colId of applicableMainTargets) {
+          const cellVal = item.cells ? item.cells[colId] : undefined;
+          if (cellVal !== undefined && cellVal !== null) {
+            const s = String(cellVal).trim();
+            if (s !== '' && s !== '-') {
+              hasTargetData = true;
+              break;
+            }
+          }
+        }
+        if (!hasTargetData) {
+          const fullSchema = (typeof getActiveDisplayFullSchema === 'function')
+            ? getActiveDisplayFullSchema(isRes ? 'restaurant' : 'hotel')
+            : [];
+          const colNames = applicableMainTargets.map(id => {
+            const c = fullSchema.find(col => col.id === id);
+            return c ? c.name : `Cột ${id + 1}`;
+          });
+          const targetColsLabel = colNames.join(', ');
+          reason = `Khác dữ liệu được chọn (${targetColsLabel})`;
+        }
+      }
+    }
+    // 4. Lọc theo Nhân viên gọi
+    if (reason === 'Ẩn bởi bộ lọc' && typeof filterStaffVal !== 'undefined' && filterStaffVal && item.cells && item.cells[6] !== filterStaffVal) {
       reason = `Khác NV gọi (${filterStaffVal})`;
-    } else if (searchQuery) {
+    }
+    // 5. Lọc theo Từ khóa tìm kiếm
+    if (reason === 'Ẩn bởi bộ lọc' && typeof searchQuery !== 'undefined' && searchQuery) {
       reason = 'Không khớp từ khóa tìm kiếm';
     }
 
@@ -498,6 +579,10 @@ function updateFilterHistoryButtons() {
     btnTable.style.opacity = '1';
     btnTable.style.cursor = 'pointer';
     btnTable.title = `Xem danh sách ${totalTableHistoryCount} dữ liệu bị ẩn/loại bỏ bởi bộ lọc hoặc xóa chủ động`;
+  }
+
+  if (isHistoryModalOpen && typeof renderFilterHistoryTable === 'function') {
+    renderFilterHistoryTable();
   }
 }
 
@@ -766,9 +851,253 @@ function deselectAllHistoryProvinces(e) {
   renderFilterHistoryTable();
 }
 
-function updateReasonDropdownUI(reasonCounts, provinceCounts) {
+// ----------------------------------------------------
+// SUBMENU CHO NGUYÊN NHÂN "KHÁC CATEGORY"
+// ----------------------------------------------------
+function toggleCategorySubmenu(e) {
+  if (e) {
+    e.stopPropagation();
+    e.preventDefault();
+  }
+  isCategorySubmenuExpanded = !isCategorySubmenuExpanded;
+  const submenu = document.getElementById('historyCategorySubmenu');
+  const btn = document.getElementById('btnCategoryAccordion');
+  if (submenu) {
+    submenu.style.display = isCategorySubmenuExpanded ? 'block' : 'none';
+  }
+  if (btn) {
+    const totalCats = Object.keys(lastComputedCategoryCounts).filter(c => (lastComputedCategoryCounts[c] || 0) > 0).length;
+    btn.innerHTML = `${isCategorySubmenuExpanded ? '▼' : '▶'} ${totalCats} category`;
+  }
+}
+
+function renderCategorySubmenuList() {
+  const listContainer = document.getElementById('historyCategorySubList');
+  if (!listContainer) return;
+
+  const prevScroll = listContainer.scrollTop;
+  const allCats = Object.keys(lastComputedCategoryCounts).filter(c => (lastComputedCategoryCounts[c] || 0) > 0);
+  let filtered = allCats;
+  if (categorySearchFilterQuery) {
+    filtered = allCats.filter(c => c.toLowerCase().includes(categorySearchFilterQuery));
+  }
+
+  if (filtered.length === 0) {
+    listContainer.innerHTML = '<div style="padding: 8px; text-align: center; color: var(--text-muted); font-size: 0.74rem;">Không tìm thấy category</div>';
+    return;
+  }
+
+  const sorted = filtered.sort((a, b) => (lastComputedCategoryCounts[b] || 0) - (lastComputedCategoryCounts[a] || 0));
+
+  listContainer.innerHTML = sorted.map((cat, idx) => {
+    const isParentActive = selectedHistoryReasons ? selectedHistoryReasons.has('Khác category') : true;
+    const isChecked = isParentActive && ((selectedHistoryCategories === null) || selectedHistoryCategories.has(cat));
+    const count = (lastComputedCategoryCounts[cat] || 0).toLocaleString();
+    const safeCatId = `chkCat_${idx}_${encodeURIComponent(cat).replace(/%/g, '_')}`;
+
+    return `
+      <div class="history-category-item">
+        <label for="${safeCatId}" style="display: flex; align-items: center; gap: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; flex: 1; user-select: none;">
+          <input type="checkbox" id="${safeCatId}" data-cat="${escapeHtml(cat)}" ${isChecked ? 'checked' : ''} onchange="toggleCategoryFilter(this.dataset.cat, this.checked, event)">
+          <span>${escapeHtml(cat)}</span>
+        </label>
+        <span class="history-category-badge">${count} dòng</span>
+      </div>
+    `;
+  }).join('');
+
+  listContainer.scrollTop = prevScroll;
+}
+
+function onCategorySearchInput(val) {
+  categorySearchFilterQuery = String(val || '').trim().toLowerCase();
+  renderCategorySubmenuList();
+}
+
+function toggleCategoryFilter(cat, isChecked, event) {
+  if (event) {
+    event.stopPropagation();
+  }
+  const validCats = Object.keys(lastComputedCategoryCounts).filter(c => (lastComputedCategoryCounts[c] || 0) > 0);
+  if (selectedHistoryCategories === null) {
+    selectedHistoryCategories = new Set(validCats);
+  }
+
+  if (isChecked) {
+    selectedHistoryCategories.add(cat);
+  } else {
+    selectedHistoryCategories.delete(cat);
+  }
+
+  if (!selectedHistoryReasons) {
+    selectedHistoryReasons = new Set(Object.keys(lastComputedReasonCounts));
+  }
+
+  if (selectedHistoryCategories.size === 0) {
+    selectedHistoryReasons.delete('Khác category');
+  } else {
+    selectedHistoryReasons.add('Khác category');
+  }
+
+  historyCurrentPage = 1;
+  renderFilterHistoryTable();
+}
+
+function selectAllHistoryCategories(e) {
+  if (e) {
+    e.stopPropagation();
+    e.preventDefault();
+  }
+  const validCats = Object.keys(lastComputedCategoryCounts).filter(c => (lastComputedCategoryCounts[c] || 0) > 0);
+  selectedHistoryCategories = new Set(validCats);
+  if (!selectedHistoryReasons) {
+    selectedHistoryReasons = new Set(Object.keys(lastComputedReasonCounts));
+  }
+  selectedHistoryReasons.add('Khác category');
+  historyCurrentPage = 1;
+  renderFilterHistoryTable();
+}
+
+function deselectAllHistoryCategories(e) {
+  if (e) {
+    e.stopPropagation();
+    e.preventDefault();
+  }
+  selectedHistoryCategories = new Set();
+  if (!selectedHistoryReasons) {
+    selectedHistoryReasons = new Set(Object.keys(lastComputedReasonCounts));
+  }
+  selectedHistoryReasons.delete('Khác category');
+  historyCurrentPage = 1;
+  renderFilterHistoryTable();
+}
+
+// ----------------------------------------------------
+// SUBMENU CHO NGUYÊN NHÂN "KHÁC DỮ LIỆU ĐƯỢC CHỌN"
+// ----------------------------------------------------
+function toggleTargetSubmenu(e) {
+  if (e) {
+    e.stopPropagation();
+    e.preventDefault();
+  }
+  isTargetSubmenuExpanded = !isTargetSubmenuExpanded;
+  const submenu = document.getElementById('historyTargetSubmenu');
+  const btn = document.getElementById('btnTargetAccordion');
+  if (submenu) {
+    submenu.style.display = isTargetSubmenuExpanded ? 'block' : 'none';
+  }
+  if (btn) {
+    const totalTargets = Object.keys(lastComputedTargetCounts).filter(t => (lastComputedTargetCounts[t] || 0) > 0).length;
+    btn.innerHTML = `${isTargetSubmenuExpanded ? '▼' : '▶'} ${totalTargets} mục tiêu`;
+  }
+}
+
+function renderTargetSubmenuList() {
+  const listContainer = document.getElementById('historyTargetSubList');
+  if (!listContainer) return;
+
+  const prevScroll = listContainer.scrollTop;
+  const allTargets = Object.keys(lastComputedTargetCounts).filter(t => (lastComputedTargetCounts[t] || 0) > 0);
+  let filtered = allTargets;
+  if (targetSearchFilterQuery) {
+    filtered = allTargets.filter(t => t.toLowerCase().includes(targetSearchFilterQuery));
+  }
+
+  if (filtered.length === 0) {
+    listContainer.innerHTML = '<div style="padding: 8px; text-align: center; color: var(--text-muted); font-size: 0.74rem;">Không tìm thấy mục tiêu</div>';
+    return;
+  }
+
+  const sorted = filtered.sort((a, b) => (lastComputedTargetCounts[b] || 0) - (lastComputedTargetCounts[a] || 0));
+
+  listContainer.innerHTML = sorted.map((target, idx) => {
+    const isParentActive = selectedHistoryReasons ? selectedHistoryReasons.has('Khác dữ liệu được chọn') : true;
+    const isChecked = isParentActive && ((selectedHistoryTargets === null) || selectedHistoryTargets.has(target));
+    const count = (lastComputedTargetCounts[target] || 0).toLocaleString();
+    const safeTargetId = `chkTarget_${idx}_${encodeURIComponent(target).replace(/%/g, '_')}`;
+
+    return `
+      <div class="history-target-item">
+        <label for="${safeTargetId}" style="display: flex; align-items: center; gap: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; flex: 1; user-select: none;">
+          <input type="checkbox" id="${safeTargetId}" data-target="${escapeHtml(target)}" ${isChecked ? 'checked' : ''} onchange="toggleTargetFilter(this.dataset.target, this.checked, event)">
+          <span>${escapeHtml(target)}</span>
+        </label>
+        <span class="history-target-badge">${count} dòng</span>
+      </div>
+    `;
+  }).join('');
+
+  listContainer.scrollTop = prevScroll;
+}
+
+function onTargetSearchInput(val) {
+  targetSearchFilterQuery = String(val || '').trim().toLowerCase();
+  renderTargetSubmenuList();
+}
+
+function toggleTargetFilter(target, isChecked, event) {
+  if (event) {
+    event.stopPropagation();
+  }
+  const validTargets = Object.keys(lastComputedTargetCounts).filter(t => (lastComputedTargetCounts[t] || 0) > 0);
+  if (selectedHistoryTargets === null) {
+    selectedHistoryTargets = new Set(validTargets);
+  }
+
+  if (isChecked) {
+    selectedHistoryTargets.add(target);
+  } else {
+    selectedHistoryTargets.delete(target);
+  }
+
+  if (!selectedHistoryReasons) {
+    selectedHistoryReasons = new Set(Object.keys(lastComputedReasonCounts));
+  }
+
+  if (selectedHistoryTargets.size === 0) {
+    selectedHistoryReasons.delete('Khác dữ liệu được chọn');
+  } else {
+    selectedHistoryReasons.add('Khác dữ liệu được chọn');
+  }
+
+  historyCurrentPage = 1;
+  renderFilterHistoryTable();
+}
+
+function selectAllHistoryTargets(e) {
+  if (e) {
+    e.stopPropagation();
+    e.preventDefault();
+  }
+  const validTargets = Object.keys(lastComputedTargetCounts).filter(t => (lastComputedTargetCounts[t] || 0) > 0);
+  selectedHistoryTargets = new Set(validTargets);
+  if (!selectedHistoryReasons) {
+    selectedHistoryReasons = new Set(Object.keys(lastComputedReasonCounts));
+  }
+  selectedHistoryReasons.add('Khác dữ liệu được chọn');
+  historyCurrentPage = 1;
+  renderFilterHistoryTable();
+}
+
+function deselectAllHistoryTargets(e) {
+  if (e) {
+    e.stopPropagation();
+    e.preventDefault();
+  }
+  selectedHistoryTargets = new Set();
+  if (!selectedHistoryReasons) {
+    selectedHistoryReasons = new Set(Object.keys(lastComputedReasonCounts));
+  }
+  selectedHistoryReasons.delete('Khác dữ liệu được chọn');
+  historyCurrentPage = 1;
+  renderFilterHistoryTable();
+}
+
+function updateReasonDropdownUI(reasonCounts, provinceCounts, categoryCounts, targetCounts) {
   lastComputedReasonCounts = reasonCounts;
   lastComputedProvinceCounts = provinceCounts || {};
+  lastComputedCategoryCounts = categoryCounts || {};
+  lastComputedTargetCounts = targetCounts || {};
   const container = document.getElementById('historyReasonList');
   const btnText = document.getElementById('historyReasonBtnText');
   const summaryText = document.getElementById('historyReasonSummaryText');
@@ -785,7 +1114,13 @@ function updateReasonDropdownUI(reasonCounts, provinceCounts) {
   const validProvinces = Object.keys(lastComputedProvinceCounts).filter(p => (lastComputedProvinceCounts[p] || 0) > 0);
   const totalProvinces = validProvinces.length;
 
-  // Dọn dẹp các tỉnh không còn dữ liệu trong selectedHistoryProvinces (nếu có)
+  const validCategories = Object.keys(lastComputedCategoryCounts).filter(c => (lastComputedCategoryCounts[c] || 0) > 0);
+  const totalCategories = validCategories.length;
+
+  const validTargets = Object.keys(lastComputedTargetCounts).filter(t => (lastComputedTargetCounts[t] || 0) > 0);
+  const totalTargets = validTargets.length;
+
+  // Dọn dẹp selectedHistoryProvinces
   if (selectedHistoryProvinces !== null && selectedHistoryProvinces.size > 0) {
     Array.from(selectedHistoryProvinces).forEach(p => {
       if (!lastComputedProvinceCounts[p] || lastComputedProvinceCounts[p] <= 0) {
@@ -794,18 +1129,53 @@ function updateReasonDropdownUI(reasonCounts, provinceCounts) {
     });
   }
 
-  const isReasonActive = selectedHistoryReasons.has('Khác tỉnh thành');
-  const selProvincesCount = !isReasonActive
+  // Dọn dẹp selectedHistoryCategories
+  if (selectedHistoryCategories !== null && selectedHistoryCategories.size > 0) {
+    Array.from(selectedHistoryCategories).forEach(c => {
+      if (!lastComputedCategoryCounts[c] || lastComputedCategoryCounts[c] <= 0) {
+        selectedHistoryCategories.delete(c);
+      }
+    });
+  }
+
+  // Dọn dẹp selectedHistoryTargets
+  if (selectedHistoryTargets !== null && selectedHistoryTargets.size > 0) {
+    Array.from(selectedHistoryTargets).forEach(t => {
+      if (!lastComputedTargetCounts[t] || lastComputedTargetCounts[t] <= 0) {
+        selectedHistoryTargets.delete(t);
+      }
+    });
+  }
+
+  const isProvActive = selectedHistoryReasons.has('Khác tỉnh thành');
+  const selProvincesCount = !isProvActive
     ? 0
     : (selectedHistoryProvinces === null ? totalProvinces : selectedHistoryProvinces.size);
+
+  const isCatActive = selectedHistoryReasons.has('Khác category');
+  const selCategoriesCount = !isCatActive
+    ? 0
+    : (selectedHistoryCategories === null ? totalCategories : selectedHistoryCategories.size);
+
+  const isTargetActive = selectedHistoryReasons.has('Khác dữ liệu được chọn');
+  const selTargetsCount = !isTargetActive
+    ? 0
+    : (selectedHistoryTargets === null ? totalTargets : selectedHistoryTargets.size);
 
   if (btnText) {
     if (totalKeys === 0 || selectedCount === 0) {
       btnText.textContent = `🏷️ Nguyên nhân: 0/${totalKeys} ▾`;
-    } else if (selectedCount === totalKeys && (selectedHistoryProvinces === null || selProvincesCount === totalProvinces)) {
+    } else if (selectedCount === totalKeys &&
+      (selectedHistoryProvinces === null || selProvincesCount === totalProvinces) &&
+      (selectedHistoryCategories === null || selCategoriesCount === totalCategories) &&
+      (selectedHistoryTargets === null || selTargetsCount === totalTargets)) {
       btnText.textContent = `🏷️ Nguyên nhân: Tất cả (${totalKeys}) ▾`;
-    } else if (totalProvinces > 0 && selectedCount === 1 && isReasonActive && selProvincesCount < totalProvinces) {
+    } else if (totalProvinces > 0 && selectedCount === 1 && isProvActive && selProvincesCount < totalProvinces) {
       btnText.textContent = `🏷️ Nguyên nhân: ${selProvincesCount}/${totalProvinces} tỉnh ▾`;
+    } else if (totalCategories > 0 && selectedCount === 1 && isCatActive && selCategoriesCount < totalCategories) {
+      btnText.textContent = `🏷️ Nguyên nhân: ${selCategoriesCount}/${totalCategories} category ▾`;
+    } else if (totalTargets > 0 && selectedCount === 1 && isTargetActive && selTargetsCount < totalTargets) {
+      btnText.textContent = `🏷️ Nguyên nhân: ${selTargetsCount}/${totalTargets} mục tiêu ▾`;
     } else {
       btnText.textContent = `🏷️ Nguyên nhân: ${selectedCount}/${totalKeys} ▾`;
     }
@@ -823,6 +1193,16 @@ function updateReasonDropdownUI(reasonCounts, provinceCounts) {
           } else {
             totalLines += (reasonCounts[k] || 0);
           }
+        } else if (k === 'Khác category') {
+          if (selectedHistoryCategories !== null) {
+            selectedHistoryCategories.forEach(c => {
+              totalLines += (lastComputedCategoryCounts[c] || 0);
+            });
+          } else {
+            totalLines += (reasonCounts[k] || 0);
+          }
+        } else if (k === 'Khác dữ liệu được chọn') {
+          totalLines += (reasonCounts[k] || 0);
         } else {
           totalLines += (reasonCounts[k] || 0);
         }
@@ -830,8 +1210,12 @@ function updateReasonDropdownUI(reasonCounts, provinceCounts) {
     });
     if (selectedCount === 0) {
       summaryText.innerHTML = `Đang chọn: <strong>0/${totalKeys}</strong> lý do (<strong>0</strong> dòng)`;
-    } else if (totalProvinces > 0 && selectedCount === 1 && isReasonActive && selProvincesCount < totalProvinces) {
+    } else if (totalProvinces > 0 && selectedCount === 1 && isProvActive && selProvincesCount < totalProvinces) {
       summaryText.innerHTML = `Đang chọn: <strong>${selProvincesCount}/${totalProvinces}</strong> tỉnh (<strong>${totalLines.toLocaleString()}</strong> dòng)`;
+    } else if (totalCategories > 0 && selectedCount === 1 && isCatActive && selCategoriesCount < totalCategories) {
+      summaryText.innerHTML = `Đang chọn: <strong>${selCategoriesCount}/${totalCategories}</strong> category (<strong>${totalLines.toLocaleString()}</strong> dòng)`;
+    } else if (totalTargets > 0 && selectedCount === 1 && isTargetActive && selTargetsCount < totalTargets) {
+      summaryText.innerHTML = `Đang chọn: <strong>${selTargetsCount}/${totalTargets}</strong> mục tiêu (<strong>${totalLines.toLocaleString()}</strong> dòng)`;
     } else {
       summaryText.innerHTML = `Đang chọn: <strong>${selectedCount}/${totalKeys}</strong> lý do (<strong>${totalLines.toLocaleString()}</strong> dòng)`;
     }
@@ -842,15 +1226,19 @@ function updateReasonDropdownUI(reasonCounts, provinceCounts) {
     lastRenderedDropdownTab = currentHistorySource;
     lastRenderedDropdownKeys = '';
     lastRenderedTotalProvinces = 0;
+    lastRenderedTotalCategories = 0;
+    lastRenderedTotalTargets = 0;
     return;
   }
 
   const sortedKeys = allKeys.sort((a, b) => (reasonCounts[b] || 0) - (reasonCounts[a] || 0));
   const currentKeysKey = sortedKeys.join('|');
-  const isDOMValid = container.children.length > 0 &&
+  const isDOMValid = container.children && container.children.length > 0 &&
     lastRenderedDropdownTab === currentHistorySource &&
     lastRenderedDropdownKeys === currentKeysKey &&
-    lastRenderedTotalProvinces === totalProvinces;
+    lastRenderedTotalProvinces === totalProvinces &&
+    lastRenderedTotalCategories === totalCategories &&
+    lastRenderedTotalTargets === totalTargets;
 
   if (!isDOMValid) {
     const prevScroll = container.scrollTop;
@@ -860,6 +1248,7 @@ function updateReasonDropdownUI(reasonCounts, provinceCounts) {
       const count = (reasonCounts[key] || 0).toLocaleString();
       const safeKeyId = `chkReason_${kIdx}_${encodeURIComponent(key).replace(/%/g, '_')}`;
 
+      // 1. Accordion Khác tỉnh thành
       if (key === 'Khác tỉnh thành' && totalProvinces > 0) {
         return `
           <div class="history-reason-group">
@@ -893,6 +1282,74 @@ function updateReasonDropdownUI(reasonCounts, provinceCounts) {
         `;
       }
 
+      // 2. Accordion Khác category
+      if (key === 'Khác category' && totalCategories > 0) {
+        return `
+          <div class="history-reason-group">
+            <div class="history-reason-item">
+              <div class="history-reason-item-left">
+                <input type="checkbox" id="${safeKeyId}" data-reason="${escapeHtml(key)}" ${isChecked ? 'checked' : ''} onchange="toggleReasonFilter(this.dataset.reason, this.checked, event)">
+                <label for="${safeKeyId}" style="display: inline-flex; align-items: center; gap: 6px; cursor: pointer; user-select: none;">
+                  <span>${meta.icon}</span>
+                  <span style="font-weight: 600;">${escapeHtml(meta.label)}</span>
+                </label>
+                <button type="button" class="btn-accordion-toggle" id="btnCategoryAccordion" onclick="toggleCategorySubmenu(event)" title="Xem danh sách chi tiết các category và số lượng dòng">
+                  ${isCategorySubmenuExpanded ? '▼' : '▶'} ${totalCategories} category
+                </button>
+              </div>
+              <span class="history-reason-count-badge">${count} dòng</span>
+            </div>
+
+            <div class="history-category-submenu" id="historyCategorySubmenu" style="display: ${isCategorySubmenuExpanded ? 'block' : 'none'};">
+              <div class="history-category-sub-header">
+                <input type="text" class="history-category-search" placeholder="🔍 Tìm category..." value="${escapeHtml(categorySearchFilterQuery)}" oninput="onCategorySearchInput(this.value)">
+                <div style="display: flex; gap: 4px;">
+                  <button type="button" class="btn-tiny" onclick="selectAllHistoryCategories(event)">Tất cả</button>
+                  <button type="button" class="btn-tiny btn-tiny-muted" onclick="deselectAllHistoryCategories(event)">Bỏ chọn</button>
+                </div>
+              </div>
+              <div class="history-category-sub-list" id="historyCategorySubList">
+                <!-- RENDER CATEGORIES -->
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      // 3. Accordion Khác dữ liệu được chọn
+      if (key === 'Khác dữ liệu được chọn' && totalTargets > 0) {
+        return `
+          <div class="history-reason-group">
+            <div class="history-reason-item">
+              <div class="history-reason-item-left">
+                <input type="checkbox" id="${safeKeyId}" data-reason="${escapeHtml(key)}" ${isChecked ? 'checked' : ''} onchange="toggleReasonFilter(this.dataset.reason, this.checked, event)">
+                <label for="${safeKeyId}" style="display: inline-flex; align-items: center; gap: 6px; cursor: pointer; user-select: none;">
+                  <span>${meta.icon}</span>
+                  <span style="font-weight: 600;">${escapeHtml(meta.label)}</span>
+                </label>
+                <button type="button" class="btn-accordion-toggle" id="btnTargetAccordion" onclick="toggleTargetSubmenu(event)" title="Xem danh sách chi tiết các dữ liệu mục tiêu và số lượng dòng">
+                  ${isTargetSubmenuExpanded ? '▼' : '▶'} ${totalTargets} mục tiêu
+                </button>
+              </div>
+              <span class="history-reason-count-badge">${count} dòng</span>
+            </div>
+
+            <div class="history-target-submenu" id="historyTargetSubmenu" style="display: ${isTargetSubmenuExpanded ? 'block' : 'none'};">
+              <div class="history-target-sub-header">
+                <input type="text" class="history-target-search" placeholder="🔍 Tìm mục tiêu..." value="${escapeHtml(targetSearchFilterQuery)}" oninput="onTargetSearchInput(this.value)">
+                <div style="display: flex; gap: 4px;">
+                  <button type="button" class="btn-tiny" onclick="selectAllHistoryTargets(event)">Tất cả</button>
+                  <button type="button" class="btn-tiny btn-tiny-muted" onclick="deselectAllHistoryTargets(event)">Bỏ chọn</button>
+                </div>
+              </div>
+              <div class="history-target-sub-list" id="historyTargetSubList">
+                <!-- RENDER TARGETS -->
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
       return `
         <div class="history-reason-item">
           <div class="history-reason-item-left">
@@ -911,17 +1368,19 @@ function updateReasonDropdownUI(reasonCounts, provinceCounts) {
     lastRenderedDropdownTab = currentHistorySource;
     lastRenderedDropdownKeys = currentKeysKey;
     lastRenderedTotalProvinces = totalProvinces;
+    lastRenderedTotalCategories = totalCategories;
+    lastRenderedTotalTargets = totalTargets;
 
-    if (totalProvinces > 0) {
-      renderProvinceSubmenuList();
-    }
+    if (totalProvinces > 0) renderProvinceSubmenuList();
+    if (totalCategories > 0) renderCategorySubmenuList();
+    if (totalTargets > 0) renderTargetSubmenuList();
   } else {
     // Đã có DOM: cập nhật số lượng dòng và trạng thái checkbox cho từng nguyên nhân
     container.querySelectorAll('.history-reason-item').forEach(itemEl => {
       const cb = itemEl.querySelector('input[data-reason]');
       if (cb) {
         const k = cb.dataset.reason;
-        if (k !== 'Khác tỉnh thành') {
+        if (k !== 'Khác tỉnh thành' && k !== 'Khác category' && k !== 'Khác dữ liệu được chọn') {
           cb.checked = selectedHistoryReasons.has(k);
         }
         const countBadge = itemEl.querySelector('.history-reason-count-badge');
@@ -931,17 +1390,16 @@ function updateReasonDropdownUI(reasonCounts, provinceCounts) {
       }
     });
 
-    // Luôn cập nhật lại danh sách tỉnh trong submenu để hiển thị số lượng mới nhất
-    if (totalProvinces > 0) {
-      renderProvinceSubmenuList();
-    }
+    if (totalProvinces > 0) renderProvinceSubmenuList();
+    if (totalCategories > 0) renderCategorySubmenuList();
+    if (totalTargets > 0) renderTargetSubmenuList();
   }
 
-  // Cập nhật trạng thái indeterminate & checked của checkbox cha "Khác tỉnh thành"
+  // 1. Cập nhật trạng thái indeterminate & checked của checkbox cha "Khác tỉnh thành"
   if (totalProvinces > 0) {
     const parentCb = container.querySelector('input[data-reason="Khác tỉnh thành"]');
     if (parentCb) {
-      if (!isReasonActive || selProvincesCount === 0) {
+      if (!isProvActive || selProvincesCount === 0) {
         parentCb.indeterminate = false;
         parentCb.checked = false;
       } else if (selProvincesCount === totalProvinces) {
@@ -961,6 +1419,56 @@ function updateReasonDropdownUI(reasonCounts, provinceCounts) {
       submenu.style.display = isProvinceSubmenuExpanded ? 'block' : 'none';
     }
   }
+
+  // 2. Cập nhật trạng thái indeterminate & checked của checkbox cha "Khác category"
+  if (totalCategories > 0) {
+    const parentCb = container.querySelector('input[data-reason="Khác category"]');
+    if (parentCb) {
+      if (!isCatActive || selCategoriesCount === 0) {
+        parentCb.indeterminate = false;
+        parentCb.checked = false;
+      } else if (selCategoriesCount === totalCategories) {
+        parentCb.indeterminate = false;
+        parentCb.checked = true;
+      } else {
+        parentCb.indeterminate = true;
+        parentCb.checked = false;
+      }
+    }
+    const btn = document.getElementById('btnCategoryAccordion');
+    if (btn) {
+      btn.innerHTML = `${isCategorySubmenuExpanded ? '▼' : '▶'} ${totalCategories} category`;
+    }
+    const submenu = document.getElementById('historyCategorySubmenu');
+    if (submenu) {
+      submenu.style.display = isCategorySubmenuExpanded ? 'block' : 'none';
+    }
+  }
+
+  // 3. Cập nhật trạng thái indeterminate & checked của checkbox cha "Khác dữ liệu được chọn"
+  if (totalTargets > 0) {
+    const parentCb = container.querySelector('input[data-reason="Khác dữ liệu được chọn"]');
+    if (parentCb) {
+      if (!isTargetActive || selTargetsCount === 0) {
+        parentCb.indeterminate = false;
+        parentCb.checked = false;
+      } else if (selTargetsCount === totalTargets) {
+        parentCb.indeterminate = false;
+        parentCb.checked = true;
+      } else {
+        parentCb.indeterminate = true;
+        parentCb.checked = false;
+      }
+    }
+    const btn = document.getElementById('btnTargetAccordion');
+    if (btn) {
+      btn.innerHTML = `${isTargetSubmenuExpanded ? '▼' : '▶'} ${totalTargets} mục tiêu`;
+    }
+    const submenu = document.getElementById('historyTargetSubmenu');
+    if (submenu) {
+      submenu.style.display = isTargetSubmenuExpanded ? 'block' : 'none';
+    }
+  }
 }
 
 function toggleReasonFilter(key, isChecked, e) {
@@ -973,11 +1481,21 @@ function toggleReasonFilter(key, isChecked, e) {
     if (key === 'Khác tỉnh thành') {
       const validProvinces = Object.keys(lastComputedProvinceCounts).filter(p => (lastComputedProvinceCounts[p] || 0) > 0);
       selectedHistoryProvinces = new Set(validProvinces);
+    } else if (key === 'Khác category') {
+      const validCats = Object.keys(lastComputedCategoryCounts).filter(c => (lastComputedCategoryCounts[c] || 0) > 0);
+      selectedHistoryCategories = new Set(validCats);
+    } else if (key === 'Khác dữ liệu được chọn') {
+      const validTargets = Object.keys(lastComputedTargetCounts).filter(t => (lastComputedTargetCounts[t] || 0) > 0);
+      selectedHistoryTargets = new Set(validTargets);
     }
   } else {
     selectedHistoryReasons.delete(key);
     if (key === 'Khác tỉnh thành') {
       selectedHistoryProvinces = new Set();
+    } else if (key === 'Khác category') {
+      selectedHistoryCategories = new Set();
+    } else if (key === 'Khác dữ liệu được chọn') {
+      selectedHistoryTargets = new Set();
     }
   }
   historyCurrentPage = 1;
@@ -991,6 +1509,8 @@ function selectAllHistoryReasons(e) {
   }
   selectedHistoryReasons = new Set(Object.keys(lastComputedReasonCounts));
   selectedHistoryProvinces = null;
+  selectedHistoryCategories = null;
+  selectedHistoryTargets = null;
   historyCurrentPage = 1;
   renderFilterHistoryTable();
 }
@@ -1002,6 +1522,8 @@ function deselectAllHistoryReasons(e) {
   }
   selectedHistoryReasons = new Set();
   selectedHistoryProvinces = new Set();
+  selectedHistoryCategories = new Set();
+  selectedHistoryTargets = new Set();
   historyCurrentPage = 1;
   renderFilterHistoryTable();
 }
@@ -1527,20 +2049,30 @@ function renderFilterHistoryTable() {
     activeItems = [...filterHistoryList, ...tableHidden];
   }
 
-  // TỔNG HỢP VÀ ĐẾM NGUYÊN NHÂN & TỈNH THÀNH THEO TAB HIỆN TẠI
+  // TỔNG HỢP VÀ ĐẾM NGUYÊN NHÂN, TỈNH THÀNH, CATEGORY, MỤC TIÊU THEO TAB HIỆN TẠI
   const reasonCounts = {};
   const provinceCounts = {};
+  const categoryCounts = {};
+  const targetCounts = {};
   activeItems.forEach(entry => {
     const k = getHistoryReasonKey(entry.reason);
     reasonCounts[k] = (reasonCounts[k] || 0) + 1;
     if (k === 'Khác tỉnh thành') {
       const prov = extractProvinceFromReason(entry.reason);
       provinceCounts[prov] = (provinceCounts[prov] || 0) + 1;
+    } else if (k === 'Khác category') {
+      const cat = extractCategoryFromReason(entry.reason);
+      categoryCounts[cat] = (categoryCounts[cat] || 0) + 1;
+    } else if (k === 'Khác dữ liệu được chọn') {
+      const targets = extractTargetListFromReason(entry.reason);
+      targets.forEach(t => {
+        targetCounts[t] = (targetCounts[t] || 0) + 1;
+      });
     }
   });
-  updateReasonDropdownUI(reasonCounts, provinceCounts);
+  updateReasonDropdownUI(reasonCounts, provinceCounts, categoryCounts, targetCounts);
 
-  // LỌC THEO CÁC NGUYÊN NHÂN VÀ TỈNH THÀNH ĐƯỢC CHỌN
+  // LỌC THEO CÁC NGUYÊN NHÂN VÀ CÁC DANH SÁCH CON (TỈNH THÀNH, CATEGORY, MỤC TIÊU) ĐƯỢC CHỌN
   if (selectedHistoryReasons) {
     activeItems = activeItems.filter(entry => {
       const k = getHistoryReasonKey(entry.reason);
@@ -1548,6 +2080,15 @@ function renderFilterHistoryTable() {
       if (k === 'Khác tỉnh thành' && selectedHistoryProvinces !== null) {
         const prov = extractProvinceFromReason(entry.reason);
         if (!selectedHistoryProvinces.has(prov)) return false;
+      }
+      if (k === 'Khác category' && selectedHistoryCategories !== null) {
+        const cat = extractCategoryFromReason(entry.reason);
+        if (!selectedHistoryCategories.has(cat)) return false;
+      }
+      if (k === 'Khác dữ liệu được chọn' && selectedHistoryTargets !== null) {
+        const targets = extractTargetListFromReason(entry.reason);
+        const matchesTarget = targets.some(t => selectedHistoryTargets.has(t));
+        if (!matchesTarget) return false;
       }
       return true;
     });
@@ -2206,6 +2747,8 @@ function restoreAllHistoryItems() {
   // Reset bộ lọc trong modal
   selectedHistoryReasons = null;
   selectedHistoryProvinces = null;
+  selectedHistoryCategories = null;
+  selectedHistoryTargets = null;
   lastRenderedDropdownTab = null;
 
   if (isHistoryModalOpen) {
@@ -2263,6 +2806,8 @@ function clearAllHistoryItems() {
   // Reset bộ lọc trong modal
   selectedHistoryReasons = null;
   selectedHistoryProvinces = null;
+  selectedHistoryCategories = null;
+  selectedHistoryTargets = null;
   lastRenderedDropdownTab = null;
   if (historyBulkManager) historyBulkManager.clearSelection();
 
