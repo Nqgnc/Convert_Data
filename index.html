@@ -741,6 +741,7 @@
           <!-- Ô FILE 1 -->
           <div class="compare-file-column">
             <div class="compare-file-name-box is-empty" id="compareFileNameBox1" title="Chưa có tệp nào được chọn">
+              <span class="compare-master-badge" id="compareMasterBadge1" style="display: none;">Chuẩn</span>
               <span class="compare-file-name-text" id="compareFileNameText1">Chưa chọn tệp 1</span>
               <button type="button" class="compare-file-clear-btn" id="compareFileClearBtn1" onclick="clearCompareSlotFile(1, event)" title="Xóa tệp đã chọn" style="display: none;">
                 <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true">
@@ -768,6 +769,7 @@
           <!-- Ô FILE 2 -->
           <div class="compare-file-column">
             <div class="compare-file-name-box is-empty" id="compareFileNameBox2" title="Chưa có tệp nào được chọn">
+              <span class="compare-master-badge" id="compareMasterBadge2" style="display: none;">Chuẩn</span>
               <span class="compare-file-name-text" id="compareFileNameText2">Chưa chọn tệp 2</span>
               <button type="button" class="compare-file-clear-btn" id="compareFileClearBtn2" onclick="clearCompareSlotFile(2, event)" title="Xóa tệp đã chọn" style="display: none;">
                 <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true">
@@ -796,11 +798,8 @@
         <!-- THANH CÔNG CỤ CÁC NÚT CHỨC NĂNG -->
         <div class="compare-actions-bar">
           <div class="compare-actions-left">
-            <button type="button" class="btn compare-btn-config" id="btnCompareConfig">
-              <span>⚙️</span> Cấu hình so
-            </button>
-            <button type="button" class="btn compare-btn-cols" id="btnCompareSelectCols" onclick="openCompareColumnsModal()">
-              <span>📑</span> Lựa chọn cột <span id="compareSelectColsCountBadge" style="display: none; font-weight: 700;"></span>
+            <button type="button" class="btn compare-btn-config" id="btnCompareSelectCols" onclick="openCompareColumnsModal()">
+              <span>⚙️</span> Cấu hình so <span id="compareSelectColsCountBadge" style="display: none; font-weight: 700;"></span>
             </button>
           </div>
           <div class="compare-actions-right">
@@ -810,10 +809,13 @@
             <button type="button" class="btn btn-outline-green compare-btn-copy-data" id="btnCompareCopyData">
               <span>📋</span> Copy Dữ liệu
             </button>
+            <button type="button" class="filter-select btn-history-table" id="btnCompareHistory" onclick="openCompareHistoryModal()" title="Xem lịch sử lọc của tab So sánh File" style="cursor: pointer; display: inline-flex; align-items: center; gap: 5px; font-weight: 600;">
+              <span>📜</span> Lịch sử lọc (<span id="compareHistoryCount">0</span>)
+            </button>
             <button type="button" class="btn compare-btn-export-excel" id="btnCompareExportExcel">
               <span>📤</span> Xuất excel
             </button>
-            <button type="button" class="btn compare-btn-execute" id="btnCompareExecute">
+            <button type="button" class="btn compare-btn-execute" id="btnCompareExecute" onclick="openCompareModeModal()">
               <span>⚖️</span> So sánh
             </button>
           </div>
@@ -835,6 +837,42 @@
             <thead id="compareTableHead"></thead>
             <tbody id="compareTableBody"></tbody>
           </table>
+        </div>
+
+        <!-- THANH PHÂN TRANG CHO BẢNG KẾT QUẢ SO SÁNH -->
+        <div class="pagination-bar" id="comparePaginationBar" style="display: none;">
+          <div class="pagination-left">
+            <span>Hiển thị</span>
+            <span id="comparePageStart" class="page-num-highlight">0</span>
+            <span>-</span>
+            <span id="comparePageEnd" class="page-num-highlight">0</span>
+            <span>trong</span>
+            <span id="comparePageTotal" class="page-num-total">0</span>
+            <span>dòng</span>
+          </div>
+          <div class="pagination-center">
+            <label class="pagination-size-label" for="comparePageSizeSelect">
+              <span>Số dòng / trang:</span>
+              <select id="comparePageSizeSelect" class="pagination-size-select" onchange="changeComparePageSize(this.value)">
+                <option value="50" selected>50 dòng</option>
+                <option value="100">100 dòng</option>
+                <option value="200">200 dòng</option>
+                <option value="500">500 dòng</option>
+                <option value="all">Tất cả</option>
+              </select>
+            </label>
+          </div>
+          <div class="pagination-controls">
+            <button type="button" class="page-btn page-btn-nav" id="btnCompareFirstPage" onclick="goToComparePage(1)">« Đầu</button>
+            <button type="button" class="page-btn page-btn-nav" id="btnComparePrevPage" onclick="changeComparePage(-1)">‹ Trước</button>
+            <div class="pagination-current-page">
+              <span>Trang</span>
+              <input type="number" id="comparePageJumpInput" class="page-jump-input" min="1" value="1" onchange="goToComparePage(this.value)" onkeydown="if(event.key==='Enter') goToComparePage(this.value)">
+              <span>/ <strong id="compareTotalPages">1</strong></span>
+            </div>
+            <button type="button" class="page-btn page-btn-nav" id="btnCompareNextPage" onclick="changeComparePage(1)">Sau ›</button>
+            <button type="button" class="page-btn page-btn-nav" id="btnCompareLastPage" onclick="goToCompareLastPage()">Cuối »</button>
+          </div>
         </div>
       </div>
     </div>
@@ -1708,9 +1746,9 @@
     <div class="modal-dialog compare-cols-modal-dialog" style="max-width: 860px; width: 96%; max-height: 90vh; display: flex; flex-direction: column;">
       <div class="modal-header" style="border-bottom: 1px solid var(--border-color); padding: 16px 20px;">
         <div class="modal-title" style="display: flex; align-items: center; gap: 10px; font-size: 1.08rem; font-weight: 700;">
-          <span style="font-size: 1.3rem;">📑</span>
+          <span style="font-size: 1.3rem;">⚙️</span>
           <div>
-            <div>Lựa chọn cột so sánh</div>
+            <div>Cấu hình so sánh</div>
             <div style="font-size: 0.76rem; font-weight: 500; color: var(--text-muted); margin-top: 2px;">
               Tổng hợp toàn bộ cột từ 2 tệp — Bấm để chọn hoặc bỏ chọn theo thứ tự ưu tiên
             </div>
@@ -1755,6 +1793,259 @@
         <button type="button" class="btn compare-btn-execute" onclick="closeCompareColumnsModal()" style="padding: 7px 18px; font-size: 0.86rem;">
           Hoàn tất
         </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================
+       MODAL CHẾ ĐỘ SO SÁNH (BIỂU ĐỒ VENN + LẤY / LOẠI)
+       ======================================================== -->
+  <div class="modal-backdrop" id="compareModeModal" onclick="if (event.target === this) closeCompareModeModal()">
+    <div class="modal-dialog compare-mode-modal-dialog" style="max-width: 760px; width: 96%; max-height: 90vh; display: flex; flex-direction: column;">
+      <div class="modal-header" style="border-bottom: 1px solid var(--border-color); padding: 16px 20px;">
+        <div class="modal-title" style="display: flex; align-items: center; gap: 10px; font-size: 1.08rem; font-weight: 700;">
+          <span style="font-size: 1.3rem;">⚖️</span>
+          <div>
+            <div>Lựa chọn chế độ so sánh</div>
+            <div style="font-size: 0.76rem; font-weight: 500; color: var(--text-muted); margin-top: 2px;">
+              Quan sát vùng dữ liệu giữa 2 tệp và chọn cơ chế Lấy / Loại phù hợp
+            </div>
+          </div>
+        </div>
+        <button class="close-btn" onclick="closeCompareModeModal()">✕</button>
+      </div>
+
+      <div class="modal-body" style="padding: 18px 20px; overflow-y: auto; flex: 1; display: flex; flex-direction: column; gap: 18px;">
+        <!-- PHẦN TRÊN: BIỂU ĐỒ VENN 2 HÌNH TRÒN TƯƠNG TÁC 3 VÙNG -->
+        <div class="compare-venn-box">
+          <svg class="compare-venn-svg" id="compareVennSvg" viewBox="0 0 360 210" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Biểu đồ 2 hình tròn giao nhau giữa File 1 và File 2">
+            <!-- Vùng 1: Chỉ có ở File 1 (trăng khuyết trái) -->
+            <path id="compareVennRegionOnly1"
+                  class="compare-venn-region is-only1"
+                  d="M 180 171.48 A 82 82 0 1 1 180 38.52 A 82 82 0 0 0 180 171.48 Z"
+                  onclick="toggleCompareVennRegion('only1')"
+                  role="button"
+                  tabindex="0"
+                  aria-pressed="false">
+              <title>Chỉ có ở File 1 (Bấm để chọn / bỏ chọn)</title>
+            </path>
+            <!-- Vùng 2: Phần chung giữa File 1 và File 2 -->
+            <path id="compareVennRegionBoth"
+                  class="compare-venn-region is-both"
+                  d="M 180 38.52 A 82 82 0 0 0 180 171.48 A 82 82 0 0 0 180 38.52 Z"
+                  onclick="toggleCompareVennRegion('both')"
+                  role="button"
+                  tabindex="0"
+                  aria-pressed="false">
+              <title>Phần chung của File 1 và File 2 (Bấm để chọn / bỏ chọn)</title>
+            </path>
+            <!-- Vùng 3: Chỉ có ở File 2 (trăng khuyết phải) -->
+            <path id="compareVennRegionOnly2"
+                  class="compare-venn-region is-only2"
+                  d="M 180 38.52 A 82 82 0 1 1 180 171.48 A 82 82 0 0 0 180 38.52 Z"
+                  onclick="toggleCompareVennRegion('only2')"
+                  role="button"
+                  tabindex="0"
+                  aria-pressed="false">
+              <title>Chỉ có ở File 2 (Bấm để chọn / bỏ chọn)</title>
+            </path>
+
+            <!-- Nhãn chữ trên 3 vùng (không cản sự kiện click) -->
+            <text id="compareVennTextOnly1" class="compare-venn-text" x="95" y="109" text-anchor="middle" fill="#ffffff" font-size="13" font-weight="700" pointer-events="none">File 1</text>
+            <text id="compareVennTextBoth" class="compare-venn-text" x="180" y="109" text-anchor="middle" fill="#ffffff" font-size="11.5" font-weight="700" pointer-events="none">Chung</text>
+            <text id="compareVennTextOnly2" class="compare-venn-text" x="265" y="109" text-anchor="middle" fill="#ffffff" font-size="13" font-weight="700" pointer-events="none">File 2</text>
+          </svg>
+          <div class="compare-venn-legend">
+            <div class="compare-venn-legend-item">
+              <span class="compare-venn-dot is-file1"></span>
+              <span id="compareVennLabel1">File 1: Chưa chọn tệp</span>
+            </div>
+            <div class="compare-venn-legend-item">
+              <span class="compare-venn-dot is-file2"></span>
+              <span id="compareVennLabel2">File 2: Chưa chọn tệp</span>
+            </div>
+          </div>
+          <div class="compare-venn-selected-hint" id="compareVennSelectedHint">
+            Bấm trực tiếp vào từng vùng trên biểu đồ để chọn (có thể chọn nhiều vùng)
+          </div>
+        </div>
+
+        <!-- PHẦN DƯỚI: 2 CƠ CHẾ CHIA ĐỀU 2 BÊN (LẤY / LOẠI) -->
+        <div class="compare-mode-columns-grid">
+          <div class="compare-mode-panel is-include" id="compareModeIncludePanel">
+            <div class="compare-mode-panel-header">
+              <span>✅</span>
+              <span>Lấy</span>
+            </div>
+            <div class="compare-mode-panel-body" id="compareModeIncludeBody">
+              <button type="button" class="compare-mode-action-btn is-include" id="btnCompareModeInclude" onclick="selectCompareActionMode('include')">
+                <span class="compare-mode-action-icon">✅</span>
+                <span>Lấy dữ liệu</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="compare-mode-panel is-exclude" id="compareModeExcludePanel">
+            <div class="compare-mode-panel-header">
+              <span>🚫</span>
+              <span>Loại</span>
+            </div>
+            <div class="compare-mode-panel-body" id="compareModeExcludeBody">
+              <button type="button" class="compare-mode-action-btn is-exclude" id="btnCompareModeExclude" onclick="selectCompareActionMode('exclude')">
+                <span class="compare-mode-action-icon">🚫</span>
+                <span>Loại dữ liệu</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-footer" style="padding: 12px 20px; border-top: 1px solid var(--border-color); display: flex; justify-content: flex-end; gap: 10px;">
+        <button type="button" class="btn btn-subtle" onclick="closeCompareModeModal()">Hủy</button>
+        <button type="button" class="btn compare-btn-execute" id="btnConfirmCompareMode" onclick="executeCompareFiles()" style="padding: 7px 18px; font-size: 0.86rem;">
+          <span>⚖️</span> Thực hiện so sánh
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================
+       MODAL LỊCH SỬ LỌC - TAB SO SÁNH FILE
+       ======================================================== -->
+  <div class="modal-backdrop" id="compareHistoryModal" onclick="if (event.target === this) closeCompareHistoryModal()">
+    <div class="modal-dialog history-modal-dialog">
+      <div class="modal-header">
+        <div class="modal-title" style="display: flex; align-items: center; gap: 8px;">
+          <span>📜</span>
+          <span>Lịch Sử Lọc &amp; Dữ Liệu Đã Loại Bỏ (So sánh File)</span>
+          <span class="badge-history-count" id="compareHistoryTotalBadge">0 mục</span>
+        </div>
+        <button class="close-btn" onclick="closeCompareHistoryModal()">✕</button>
+      </div>
+
+      <!-- THANH CÔNG CỤ TÌM KIẾM VÀ TABS PHÂN LOẠI -->
+      <div class="history-modal-toolbar">
+        <div class="history-tabs">
+          <button type="button" class="history-tab-btn active">
+            Tất cả (<span id="compareHistCountAll">0</span>)
+          </button>
+        </div>
+
+        <div class="history-toolbar-actions">
+          <div class="history-search-wrapper" title="Tìm kiếm trong lịch sử">
+            <span class="history-search-icon">🔍</span>
+            <input type="text" id="compareHistorySearchInput" class="history-search-input" placeholder="Tìm kiếm trong lịch sử..." oninput="onCompareHistorySearchInput(this.value)">
+          </div>
+
+          <div class="history-reason-dropdown-wrapper" id="compareHistoryReasonDropdownWrapper">
+            <button type="button" class="btn btn-subtle btn-history-sticky" id="compareHistoryReasonBtn" onclick="toggleCompareHistoryReasonDropdown(event)" title="Xem và lọc theo danh sách tổng hợp nguyên nhân bị loại bỏ">
+              <span id="compareHistoryReasonBtnText">🏷️ Nguyên nhân: Tất cả ▾</span>
+            </button>
+            <div class="history-reason-dropdown-menu" id="compareHistoryReasonDropdownMenu" style="display: none;" onclick="event.stopPropagation()">
+              <div class="history-reason-dropdown-header">
+                <span>🏷️ Tổng hợp nguyên nhân bị lọc</span>
+                <div style="display: flex; gap: 6px;">
+                  <button type="button" class="btn-tiny" onclick="selectAllCompareHistoryReasons(event)">Tất cả</button>
+                  <button type="button" class="btn-tiny btn-tiny-muted" onclick="deselectAllCompareHistoryReasons(event)">Bỏ chọn</button>
+                </div>
+              </div>
+              <div class="history-reason-list" id="compareHistoryReasonList"></div>
+              <div class="history-reason-dropdown-footer">
+                <span id="compareHistoryReasonSummaryText">Đang chọn: 0/0 lý do</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-body history-modal-body">
+        <div class="history-table-container table-sticky" id="compareHistoryTableContainer">
+          <table id="compareHistoryTable">
+            <thead id="compareHistoryTableHead">
+              <tr>
+                <th style="width: 44px; text-align: center;">
+                  <input type="checkbox" id="compareHistorySelectAll" onchange="toggleSelectAllCompareHistory(this.checked)">
+                </th>
+                <th style="width: 60px; text-align: center;">STT</th>
+                <th>Dữ liệu</th>
+                <th style="width: 110px; text-align: center;">Nguồn tệp</th>
+                <th style="min-width: 180px;">Nguyên nhân</th>
+                <th style="width: 120px; text-align: center;">Action</th>
+              </tr>
+            </thead>
+            <tbody id="compareHistoryTableBody"></tbody>
+          </table>
+
+          <div class="history-empty" id="compareHistoryEmptyState" style="display: flex;">
+            <span style="font-size: 2.2rem;">📂</span>
+            <div style="font-weight: 700; color: var(--text-main); font-size: 1rem;">Không có dữ liệu trong lịch sử lọc.</div>
+            <div style="font-size: 0.82rem; color: var(--text-muted);">Các dữ liệu bị loại bỏ khi so sánh hoặc xóa khỏi bảng kết quả sẽ xuất hiện tại đây.</div>
+          </div>
+        </div>
+
+        <!-- CỐ ĐỊNH PAGINATION BAR CHO POPUP LỊCH SỬ LỌC -->
+        <div class="pagination-bar history-pagination-bar" id="compareHistoryPaginationBar" style="display: none;">
+          <div class="pagination-left">
+            <span>Hiển thị</span>
+            <span id="compareHistoryPageStart" class="page-num-highlight">0</span>
+            <span>-</span>
+            <span id="compareHistoryPageEnd" class="page-num-highlight">0</span>
+            <span>trong</span>
+            <span id="compareHistoryTotalItems" class="page-num-total">0</span>
+            <span>dòng</span>
+          </div>
+
+          <div class="pagination-center">
+            <label class="pagination-size-label" for="compareHistoryPageSizeSelect">
+              <span>Số dòng / trang:</span>
+              <select id="compareHistoryPageSizeSelect" class="pagination-size-select" onchange="changeCompareHistoryPageSize(this.value)">
+                <option value="10">10 dòng</option>
+                <option value="25">25 dòng</option>
+                <option value="50" selected>50 dòng</option>
+                <option value="100">100 dòng</option>
+                <option value="200">200 dòng</option>
+                <option value="500">500 dòng</option>
+                <option value="all">Tất cả</option>
+              </select>
+            </label>
+          </div>
+
+          <div class="pagination-controls">
+            <button type="button" class="page-btn page-btn-nav" id="btnCompareHistoryFirstPage" onclick="goToCompareHistoryPage(1)" title="Trang đầu">« Đầu</button>
+            <button type="button" class="page-btn page-btn-nav" id="btnCompareHistoryPrevPage" onclick="changeCompareHistoryPage(-1)" title="Trang trước">‹ Trước</button>
+            <div class="pagination-current-page">
+              <span>Trang</span>
+              <input type="number" id="compareHistoryPageJumpInput" class="page-jump-input" min="1" value="1" onchange="goToCompareHistoryPage(this.value)" onkeydown="if(event.key==='Enter') goToCompareHistoryPage(this.value)" title="Nhập số trang và bấm Enter để nhảy tới">
+              <span>/ <strong id="compareHistoryTotalPages">1</strong></span>
+            </div>
+            <button type="button" class="page-btn page-btn-nav" id="btnCompareHistoryNextPage" onclick="changeCompareHistoryPage(1)" title="Trang sau">Sau ›</button>
+            <button type="button" class="page-btn page-btn-nav" id="btnCompareHistoryLastPage" onclick="goToCompareHistoryLastPage()" title="Trang cuối">Cuối »</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- FOOTER THAO TÁC HÀNG LOẠT -->
+      <div class="modal-footer" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+        <div style="font-size: 0.84rem; color: var(--text-muted); display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
+          <span>Đang hiển thị: <strong id="compareHistoryShowingCount" style="color: var(--accent);">0</strong> mục</span>
+          <button type="button" class="btn btn-danger" id="btnCompareHistoryBulkDelete" style="display: none; padding: 5px 12px; font-size: 0.82rem; font-weight: 700; align-items: center; gap: 6px;" onclick="bulkDeleteCompareHistoryItems()">
+            🗑️ Xóa đã chọn (0)
+          </button>
+        </div>
+        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+          <button type="button" class="btn btn-outline-green" onclick="copyCompareHistoryData()" title="Sao chép dữ liệu lịch sử đang hiển thị">
+            <span>📋</span> Copy dữ liệu
+          </button>
+          <button type="button" class="btn btn-outline-blue" onclick="restoreAllCompareHistoryItems()" title="Khôi phục toàn bộ các dòng đang hiển thị trở lại bảng so sánh">
+            ↩️ Khôi phục tất cả
+          </button>
+          <button type="button" class="btn btn-danger" onclick="clearAllCompareHistoryData()" title="Xóa bỏ vĩnh viễn toàn bộ các dòng này khỏi lịch sử">
+            🗑️ Loại bỏ tất cả
+          </button>
+          <button type="button" class="btn btn-subtle" onclick="closeCompareHistoryModal()">
+            Đóng
+          </button>
+        </div>
       </div>
     </div>
   </div>

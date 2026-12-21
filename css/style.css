@@ -5875,7 +5875,7 @@ body[data-workspace="compare"] .nav-btn.active:hover {
   position: relative;
   width: 100%;
   max-width: 100%;
-  padding: 6px 32px;
+  padding: 6px 58px;
   border-radius: var(--radius-sm);
   border: 1px solid var(--border-color);
   background: var(--bg-card-subtle);
@@ -5889,11 +5889,32 @@ body[data-workspace="compare"] .nav-btn.active:hover {
 }
 
 .compare-file-name-text {
-  width: 100%;
+  flex: 1;
+  min-width: 0;
   text-align: center;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.compare-master-badge {
+  position: absolute;
+  left: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #374151;
+  color: #ffffff;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.2px;
+  pointer-events: none;
+}
+
+[data-theme="dark"] .compare-master-badge {
+  background: #6b7280;
+  color: #ffffff;
 }
 
 .compare-file-clear-btn {
@@ -6010,7 +6031,8 @@ body[data-workspace="compare"] .nav-btn.active:hover {
   gap: 10px;
 }
 
-.compare-actions-bar .btn {
+.compare-actions-bar .btn,
+.compare-actions-bar .btn-history-table {
   padding: 8px 16px;
   font-size: 0.84rem;
   font-weight: 600;
@@ -6284,6 +6306,414 @@ body[data-workspace="compare"] .nav-btn.active:hover {
 
 .compare-col-order-badge:not(.is-empty-slot):hover .badge-remove {
   display: inline-flex;
+}
+
+/* ========================================================
+   POPUP CHẾ ĐỘ SO SÁNH (BIỂU ĐỒ VENN + LẤY / LOẠI)
+   ======================================================== */
+.compare-venn-box {
+  background: var(--bg-card-subtle);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.compare-venn-svg {
+  width: 100%;
+  max-width: 340px;
+  height: auto;
+  display: block;
+  overflow: visible;
+}
+
+.compare-venn-region {
+  cursor: pointer;
+  transition: filter 0.18s ease, fill-opacity 0.18s ease, stroke-width 0.18s ease;
+  stroke: var(--bg-card-subtle);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+.compare-venn-region.is-only1 {
+  fill: #f58220;
+  fill-opacity: 0.88;
+}
+
+.compare-venn-region.is-both {
+  fill: #2dd4bf;
+  fill-opacity: 0.78;
+}
+
+.compare-venn-region.is-only2 {
+  fill: #38bdf8;
+  fill-opacity: 0.82;
+}
+
+.compare-venn-region:hover {
+  filter: brightness(1.08);
+}
+
+/* Khi đã chọn ít nhất 1 vùng -> các vùng CHƯA chọn mờ hẳn xuống để tránh nhầm lẫn */
+.compare-venn-svg.has-any-selection .compare-venn-region:not(.is-selected) {
+  fill-opacity: 0.18;
+  filter: grayscale(0.55);
+}
+
+.compare-venn-svg.has-any-selection .compare-venn-region:not(.is-selected):hover {
+  fill-opacity: 0.35;
+  filter: grayscale(0.2);
+}
+
+.compare-venn-text {
+  transition: opacity 0.18s ease;
+  user-select: none;
+}
+
+.compare-venn-svg.has-any-selection .compare-venn-text.is-dimmed {
+  opacity: 0.38;
+}
+
+.compare-venn-region.is-selected {
+  fill-opacity: 1;
+  stroke: #ffffff;
+  stroke-width: 3.2;
+  stroke-dasharray: 6 4;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 0 6px rgba(255, 255, 255, 0.7));
+}
+
+[data-theme="light"] .compare-venn-region.is-selected,
+body:not([data-theme="dark"]) .compare-venn-region.is-selected {
+  stroke: #111827;
+  filter: drop-shadow(0 0 5px rgba(17, 24, 39, 0.45));
+}
+
+.compare-venn-selected-hint {
+  font-size: 0.76rem;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.compare-venn-legend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 18px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-main);
+}
+
+.compare-venn-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 300px;
+}
+
+.compare-venn-legend-item span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.compare-venn-dot {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.compare-venn-dot.is-file1 {
+  background: #f58220;
+}
+
+.compare-venn-dot.is-file2 {
+  background: #4dd0e1;
+}
+
+.compare-mode-columns-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+@media (max-width: 640px) {
+  .compare-mode-columns-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.compare-mode-panel {
+  background: var(--bg-card-subtle);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.compare-mode-panel-header {
+  padding: 10px 14px;
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--text-main);
+  background: var(--bg-card);
+  border-bottom: 1px solid var(--border-color);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.compare-mode-panel.is-include .compare-mode-panel-header {
+  border-top: 3px solid #10b981;
+}
+
+.compare-mode-panel.is-exclude .compare-mode-panel-header {
+  border-top: 3px solid #ef4444;
+}
+
+.compare-mode-panel-body {
+  padding: 14px;
+  min-height: 92px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 8px;
+}
+
+.compare-mode-action-btn {
+  width: 100%;
+  padding: 12px 16px;
+  border-radius: var(--radius-sm);
+  border: 1.5px solid var(--border-color);
+  background: var(--bg-card);
+  color: var(--text-main);
+  font-size: 0.9rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+.compare-mode-action-btn:hover {
+  transform: translateY(-1px);
+  border-color: var(--border-blue);
+}
+
+.compare-mode-action-btn.is-include.is-active {
+  background: #10b981;
+  border-color: #059669;
+  color: #ffffff;
+  box-shadow: 0 4px 14px rgba(16, 185, 129, 0.35);
+}
+
+.compare-mode-action-btn.is-exclude.is-active {
+  background: #ef4444;
+  border-color: #dc2626;
+  color: #ffffff;
+  box-shadow: 0 4px 14px rgba(239, 68, 68, 0.35);
+}
+
+.compare-mode-action-btn.is-dimmed {
+  opacity: 0.42;
+  filter: grayscale(0.5);
+}
+
+.compare-mode-action-btn.is-dimmed:hover {
+  opacity: 0.72;
+  filter: grayscale(0.2);
+}
+
+.compare-mode-placeholder {
+  margin: auto;
+  text-align: center;
+  font-size: 0.82rem;
+  color: var(--text-muted);
+}
+
+/* ========================================================
+   SỬA LỖI STICKY & HIỂN THỊ BẢNG CHÍNH + POPUP TAB SO SÁNH FILE
+   (Kế thừa giao diện & nền đặc khi hover giống bảng Khách sạn / Nhà hàng)
+   ======================================================== */
+#compareTableContainer.table-sticky table,
+#compareHistoryTableContainer.table-sticky table {
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+/* --- 1. Bảng chính (#compareTableContainer: STT=0px, Cột đầu=60px) --- */
+#compareTableContainer.table-sticky .col-stt {
+  position: sticky;
+  left: 0 !important;
+  width: 60px;
+  min-width: 60px;
+  max-width: 60px;
+  z-index: 12;
+  background-color: #ffffff;
+  border-right: 1px solid var(--border-color);
+  text-align: center;
+}
+
+#compareTableContainer.table-sticky thead th.col-stt {
+  position: sticky !important;
+  top: 0 !important;
+  left: 0 !important;
+  z-index: 32 !important;
+  background-color: #e2e8f0 !important;
+}
+
+#compareTableContainer.table-sticky .compare-col-first {
+  position: sticky;
+  left: 60px !important;
+  width: 250px;
+  min-width: 250px;
+  max-width: 250px;
+  z-index: 11;
+  background-color: #ffffff;
+  border-right: 2px solid var(--border-blue);
+  box-shadow: 4px 0 10px rgba(0, 0, 0, 0.05);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#compareTableContainer.table-sticky thead th.compare-col-first {
+  position: sticky !important;
+  top: 0 !important;
+  left: 60px !important;
+  z-index: 31 !important;
+  background-color: #e2e8f0 !important;
+  border-right: 2px solid var(--border-blue) !important;
+}
+
+/* --- 2. Bảng popup Lịch sử lọc (#compareHistoryTableContainer: Checkbox=0px, STT=44px, Cột đầu=104px) --- */
+#compareHistoryTableContainer.table-sticky .col-checkbox {
+  position: sticky;
+  left: 0 !important;
+  width: 44px;
+  min-width: 44px;
+  max-width: 44px;
+  z-index: 13;
+  background-color: #ffffff;
+  border-right: 1px solid var(--border-color);
+  text-align: center;
+}
+
+#compareHistoryTableContainer.table-sticky thead th.col-checkbox {
+  position: sticky !important;
+  top: 0 !important;
+  left: 0 !important;
+  z-index: 33 !important;
+  background-color: #e2e8f0 !important;
+}
+
+#compareHistoryTableContainer.table-sticky .col-stt {
+  position: sticky;
+  left: 44px !important;
+  width: 60px;
+  min-width: 60px;
+  max-width: 60px;
+  z-index: 12;
+  background-color: #ffffff;
+  border-right: 1px solid var(--border-color);
+  text-align: center;
+}
+
+#compareHistoryTableContainer.table-sticky thead th.col-stt {
+  position: sticky !important;
+  top: 0 !important;
+  left: 44px !important;
+  z-index: 32 !important;
+  background-color: #e2e8f0 !important;
+}
+
+#compareHistoryTableContainer.table-sticky .compare-col-first {
+  position: sticky;
+  left: 104px !important;
+  width: 250px;
+  min-width: 250px;
+  max-width: 250px;
+  z-index: 11;
+  background-color: #ffffff;
+  border-right: 2px solid var(--border-blue);
+  box-shadow: 4px 0 10px rgba(0, 0, 0, 0.05);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#compareHistoryTableContainer.table-sticky thead th.compare-col-first {
+  position: sticky !important;
+  top: 0 !important;
+  left: 104px !important;
+  z-index: 31 !important;
+  background-color: #e2e8f0 !important;
+  border-right: 2px solid var(--border-blue) !important;
+}
+
+/* --- 3. Nền đặc cho Dark Mode, hàng chẵn và trạng thái Hover (tránh chữ cột sau đè lên cột cố định) --- */
+[data-theme="dark"] #compareTableContainer.table-sticky thead th.col-stt,
+[data-theme="dark"] #compareTableContainer.table-sticky thead th.compare-col-first,
+[data-theme="dark"] #compareHistoryTableContainer.table-sticky thead th.col-checkbox,
+[data-theme="dark"] #compareHistoryTableContainer.table-sticky thead th.col-stt,
+[data-theme="dark"] #compareHistoryTableContainer.table-sticky thead th.compare-col-first {
+  background-color: #1e293b !important;
+}
+
+[data-theme="dark"] #compareTableContainer.table-sticky tbody td.col-stt,
+[data-theme="dark"] #compareTableContainer.table-sticky tbody td.compare-col-first,
+[data-theme="dark"] #compareHistoryTableContainer.table-sticky tbody td.col-checkbox,
+[data-theme="dark"] #compareHistoryTableContainer.table-sticky tbody td.col-stt,
+[data-theme="dark"] #compareHistoryTableContainer.table-sticky tbody td.compare-col-first {
+  background-color: #0f172a;
+}
+
+#compareTableContainer.table-sticky tbody tr:nth-child(even) td.col-stt,
+#compareTableContainer.table-sticky tbody tr:nth-child(even) td.compare-col-first,
+#compareHistoryTableContainer.table-sticky tbody tr:nth-child(even) td.col-checkbox,
+#compareHistoryTableContainer.table-sticky tbody tr:nth-child(even) td.col-stt,
+#compareHistoryTableContainer.table-sticky tbody tr:nth-child(even) td.compare-col-first {
+  background-color: #fbfdff;
+}
+
+[data-theme="dark"] #compareTableContainer.table-sticky tbody tr:nth-child(even) td.col-stt,
+[data-theme="dark"] #compareTableContainer.table-sticky tbody tr:nth-child(even) td.compare-col-first,
+[data-theme="dark"] #compareHistoryTableContainer.table-sticky tbody tr:nth-child(even) td.col-checkbox,
+[data-theme="dark"] #compareHistoryTableContainer.table-sticky tbody tr:nth-child(even) td.col-stt,
+[data-theme="dark"] #compareHistoryTableContainer.table-sticky tbody tr:nth-child(even) td.compare-col-first {
+  background-color: #141d2e;
+}
+
+#compareTableContainer.table-sticky tbody tr:hover td.col-stt,
+#compareTableContainer.table-sticky tbody tr:hover td.compare-col-first,
+#compareHistoryTableContainer.table-sticky tbody tr:hover td.col-checkbox,
+#compareHistoryTableContainer.table-sticky tbody tr:hover td.col-stt,
+#compareHistoryTableContainer.table-sticky tbody tr:hover td.compare-col-first {
+  background-color: #e8f2fe !important;
+}
+
+[data-theme="dark"] #compareTableContainer.table-sticky tbody tr:hover td.col-stt,
+[data-theme="dark"] #compareTableContainer.table-sticky tbody tr:hover td.compare-col-first,
+[data-theme="dark"] #compareHistoryTableContainer.table-sticky tbody tr:hover td.col-checkbox,
+[data-theme="dark"] #compareHistoryTableContainer.table-sticky tbody tr:hover td.col-stt,
+[data-theme="dark"] #compareHistoryTableContainer.table-sticky tbody tr:hover td.compare-col-first {
+  background-color: #1a273a !important;
+}
+
+#compareTableContainer .compare-col-data,
+#compareHistoryTableContainer .compare-col-data {
+  max-width: 320px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* ========================================================

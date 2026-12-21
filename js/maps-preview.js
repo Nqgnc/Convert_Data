@@ -148,9 +148,19 @@
 
     activeUrl = url;
 
-    const name = row && row.cells ? (row.cells[0] || 'Địa điểm chưa có tên') : 'Địa điểm Google Maps';
-    const category = row && row.cells ? (row.cells[3] || 'Chưa phân loại') : '';
-    const address = row && row.cells ? (row.cells[24] || 'Chưa có địa chỉ') : '';
+    const attrName = anchorEl.getAttribute('data-maps-name') || '';
+    const attrCat = anchorEl.getAttribute('data-maps-cat') || '';
+    const attrAddr = anchorEl.getAttribute('data-maps-addr') || '';
+
+    const name = row && row.cells
+      ? (row.cells[0] || 'Địa điểm chưa có tên')
+      : (attrName || 'Địa điểm Google Maps');
+    const category = row && row.cells
+      ? (row.cells[3] || 'Chưa phân loại')
+      : attrCat;
+    const address = row && row.cells
+      ? (row.cells[24] || 'Chưa có địa chỉ')
+      : attrAddr;
     const directImage = row ? (row.previewImage || '') : '';
 
     const headerTitle = document.getElementById('mapsPreviewHeaderTitle');
