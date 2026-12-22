@@ -1088,25 +1088,105 @@ function clearAllCompareHistoryData() {
   }
 }
 
+function copyCompareTsvUsingTextarea(text, count, colDesc) {
+  try {
+    const textarea = document.createElement('textarea');
+    textarea.value = text;
+    textarea.style.position = 'fixed';
+    textarea.style.left = '-9999px';
+    textarea.style.top = '0';
+    document.body.appendChild(textarea);
+    textarea.focus();
+    textarea.select();
+    const successful = document.execCommand('copy');
+    document.body.removeChild(textarea);
+    if (typeof showToast === 'function') {
+      if (successful) {
+        showToast(`Đã sao chép thành công ${count.toLocaleString()} hàng dữ liệu (${colDesc}) vào Clipboard!`, 'success');
+      } else {
+        showToast('Không thể tự động sao chép! Trình duyệt chặn quyền truy cập Clipboard.', 'error');
+      }
+    }
+  } catch (err) {
+    if (typeof showToast === 'function') {
+      showToast('Lỗi khi sao chép vào Clipboard: ' + (err.message || err), 'error');
+    }
+  }
+}
+
+function copyCompareTsvToClipboard(tsvText, rowCount, colDesc) {
+  if (typeof showToast === 'function') {
+    showToast(`Đang sao chép ${rowCount.toLocaleString()} hàng dữ liệu (${colDesc}) vào Clipboard...`, 'info');
+  }
+  if (typeof navigator !== 'undefined' && navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(tsvText).then(() => {
+      if (typeof showToast === 'function') {
+        showToast(`Đã sao chép thành công ${rowCount.toLocaleString()} hàng dữ liệu (${colDesc}) vào Clipboard!`, 'success');
+      }
+    }).catch(() => {
+      copyCompareTsvUsingTextarea(tsvText, rowCount, colDesc);
+    });
+  } else {
+    copyCompareTsvUsingTextarea(tsvText, rowCount, colDesc);
+  }
+}
+
+function copyCompareResultData() {
+  if (!compareResultDataset || compareResultDataset.length === 0) {
+    if (typeof showToast === 'function') {
+      showToast('Không có dữ liệu trong bảng để sao chép!', 'warning');
+    }
+    return;
+  }
+
+  const cols = (compareResultHeaders && compareResultHeaders.length > 0)
+    ? compareResultHeaders
+    : ((compareResultDataset[0] && Array.isArray(compareResultDataset[0].headers)) ? compareResultDataset[0].headers : []);
+
+  const colCount = cols.length > 0
+    ? cols.length
+    : (Array.isArray(compareResultDataset[0].cells) ? compareResultDataset[0].cells.length : 0);
+
+  const lines = compareResultDataset.map(row => {
+    const cells = Array.isArray(row.cells) ? row.cells : [];
+    const rowVals = [];
+    for (let c = 0; c < colCount; c++) {
+      const raw = (cells[c] !== undefined && cells[c] !== null) ? String(cells[c]) : '';
+      rowVals.push(raw.replace(/\t/g, ' ').replace(/\r?\n/g, ' ').trim());
+    }
+    return rowVals.join('\t');
+  });
+
+  const tsvText = lines.join('\r\n');
+  copyCompareTsvToClipboard(tsvText, compareResultDataset.length, `${colCount} cột`);
+}
+
 function copyCompareHistoryData() {
   const filtered = getFilteredCompareHistoryItems();
   if (filtered.length === 0) {
-    if (typeof showToast === 'function') showToast('Không có dữ liệu để sao chép!', 'warning');
+    if (typeof showToast === 'function') showToast('Không có dữ liệu trong bảng lịch sử để sao chép!', 'warning');
     return;
   }
   const cols = getCompareHistoryColumns();
-  const headerLine = [...cols, 'Nguồn tệp', 'Nguyên nhân'].join('\t');
+  const dataColCount = cols.length > 0
+    ? cols.length
+    : (Array.isArray(filtered[0].cells) ? filtered[0].cells.length : 0);
+  const totalColCount = dataColCount + 2; // + Nguồn tệp + Nguyên nhân
+
   const lines = filtered.map(entry => {
     const cells = Array.isArray(entry.cells) ? entry.cells : [];
-    const rowVals = cols.length > 0 ? cols.map((_, i) => String(cells[i] ?? '').replace(/[\t\r\n]+/g, ' ')) : [cells.join(' ')];
-    return [...rowVals, entry.sourceLabel || '', entry.reason || ''].join('\t');
+    const rowVals = [];
+    for (let c = 0; c < dataColCount; c++) {
+      const raw = (cells[c] !== undefined && cells[c] !== null) ? String(cells[c]) : '';
+      rowVals.push(raw.replace(/\t/g, ' ').replace(/\r?\n/g, ' ').trim());
+    }
+    rowVals.push(String(entry.sourceLabel || '').replace(/\t/g, ' ').replace(/\r?\n/g, ' ').trim());
+    rowVals.push(String(entry.reason || '').replace(/\t/g, ' ').replace(/\r?\n/g, ' ').trim());
+    return rowVals.join('\t');
   });
-  const text = [headerLine, ...lines].join('\n');
-  if (typeof navigator !== 'undefined' && navigator.clipboard && navigator.clipboard.writeText) {
-    navigator.clipboard.writeText(text).then(() => {
-      if (typeof showToast === 'function') showToast(`Đã sao chép ${filtered.length} dòng lịch sử lọc!`, 'success');
-    }).catch(() => {});
-  }
+
+  const tsvText = lines.join('\r\n');
+  copyCompareTsvToClipboard(tsvText, filtered.length, `${totalColCount} cột`);
 }
 
 if (typeof document !== 'undefined' && document.addEventListener) {
@@ -1705,5 +1785,6 @@ if (typeof window !== 'undefined') {
   window.bulkDeleteCompareHistoryItems = bulkDeleteCompareHistoryItems;
   window.clearAllCompareHistoryData = clearAllCompareHistoryData;
   window.copyCompareHistoryData = copyCompareHistoryData;
+  window.copyCompareResultData = copyCompareResultData;
   window.updateCompareHistoryButtonUI = updateCompareHistoryButtonUI;
 }
