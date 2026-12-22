@@ -544,6 +544,14 @@ function toggleStickyMode() {
 // GENERAL STATS (TOTAL, PHONES, EMAIL X, ZALO X, AI READS & NEW METRICS)
 // ========================================================
 function updateGeneralStats() {
+  const hasRawData = (typeof hotelDataset !== 'undefined' && Array.isArray(hotelDataset) && hotelDataset.length > 0);
+  const kpiSource = hasRawData
+    ? ((typeof displayedDataset !== 'undefined' && Array.isArray(displayedDataset)) ? displayedDataset : hotelDataset)
+    : [];
+  const tabSource = hasRawData
+    ? ((typeof getFilteredDatasetForContext === 'function') ? getFilteredDatasetForContext({ ignoreStatusTab: true }) : hotelDataset)
+    : [];
+
   let validPhoneCount = 0;
   let emailAddrCount = 0;
   let emailSendCount = 0;
@@ -554,7 +562,7 @@ function updateGeneralStats() {
   let zaloSendCountOnly = 0;
   let zaloContractCount = 0;
 
-  hotelDataset.forEach(item => {
+  kpiSource.forEach(item => {
     const phone = String(item.cells[2] || '').replace(/[^\d]/g, '');
     if (phone && phone.length >= 8) validPhoneCount++;
 
@@ -583,8 +591,8 @@ function updateGeneralStats() {
     if (item.cells[19] && String(item.cells[19]).trim() !== '') zaloContractCount++;
   });
 
-  const total = hotelDataset.length;
-  document.getElementById('statTotal').textContent = total.toLocaleString();
+  const totalDisplayed = kpiSource.length;
+  document.getElementById('statTotal').textContent = totalDisplayed.toLocaleString();
   document.getElementById('statPhone').textContent = validPhoneCount.toLocaleString();
 
   const elEmailAddr = document.getElementById('statEmailAddr');
@@ -613,55 +621,62 @@ function updateGeneralStats() {
   const dupCardElem = document.getElementById('statDuplicates');
   if (dupCardElem) {
     if (dupCheckPerformed) {
-      dupCardElem.textContent = dupStats.total.toLocaleString();
-      dupCardElem.style.color = dupStats.total > 0 ? 'var(--danger)' : 'var(--text-main)';
+      const kpiDupCount = kpiSource.filter(i => i.isDup || i.isDupFirst).length;
+      dupCardElem.textContent = kpiDupCount.toLocaleString();
+      dupCardElem.style.color = kpiDupCount > 0 ? 'var(--danger)' : 'var(--text-main)';
     } else {
       dupCardElem.textContent = 'Chưa KT';
       dupCardElem.style.color = 'var(--text-muted)';
     }
   }
 
-  const passiveProtectedCount = hotelDataset.filter(i => i.isPassiveProtected).length;
+  const kpiPassiveProtectedCount = kpiSource.filter(i => i.isPassiveProtected).length;
   const statPassiveElem = document.getElementById('statPassiveProtected');
-  if (statPassiveElem) statPassiveElem.textContent = passiveProtectedCount.toLocaleString();
+  if (statPassiveElem) statPassiveElem.textContent = kpiPassiveProtectedCount.toLocaleString();
 
+  // Các nút tab trạng thái đếm theo tập dữ liệu đã qua bộ lọc bảng hiện tại (trước khi tách tab)
+  const tabPassiveProtectedCount = tabSource.filter(i => i.isPassiveProtected).length;
   const countPassiveElem = document.getElementById('countPassiveProtected');
-  if (countPassiveElem) countPassiveElem.textContent = passiveProtectedCount.toLocaleString();
+  if (countPassiveElem) countPassiveElem.textContent = tabPassiveProtectedCount.toLocaleString();
 
   const countAllElem = document.getElementById('countAll');
-  if (countAllElem) countAllElem.textContent = total;
+  if (countAllElem) countAllElem.textContent = tabSource.length.toLocaleString();
 
   const countDupElem = document.getElementById('countDup');
-  if (countDupElem) countDupElem.textContent = dupCheckPerformed ? dupStats.total : 0;
+  if (countDupElem) {
+    const tabDupCount = dupCheckPerformed ? tabSource.filter(i => i.isDup || i.isDupFirst).length : 0;
+    countDupElem.textContent = tabDupCount.toLocaleString();
+  }
 
   const countEmailElem = document.getElementById('countEmailX');
-  if (countEmailElem) countEmailElem.textContent = emailSendCount;
+  if (countEmailElem) countEmailElem.textContent = tabSource.filter(i => i.cells[7] === 'x' || i.cells[8]).length.toLocaleString();
 
   const countZaloElem = document.getElementById('countZaloX');
-  if (countZaloElem) countZaloElem.textContent = zaloSendCount;
+  if (countZaloElem) countZaloElem.textContent = tabSource.filter(i => i.cells[15] === 'x' || i.cells[16]).length.toLocaleString();
 
   const countAiReadElem = document.getElementById('countAiRead');
   if (countAiReadElem) {
-    const aiReadCount = hotelDataset.filter(i => (i.cells[13] || i.cells[21])).length;
-    countAiReadElem.textContent = aiReadCount;
+    const aiReadCount = tabSource.filter(i => (i.cells[13] || i.cells[21])).length;
+    countAiReadElem.textContent = aiReadCount.toLocaleString();
   }
 
   const countSelectedElem = document.getElementById('countSelected');
   if (countSelectedElem) {
     const selCount = (typeof mainTableBulkManager !== 'undefined' && mainTableBulkManager)
-      ? mainTableBulkManager.selectedIds.size
+      ? tabSource.filter(i => mainTableBulkManager.isSelected(i.id)).length
       : 0;
     countSelectedElem.textContent = selCount.toLocaleString();
   }
 
   const countPassiveFilterElem = document.getElementById('countPassiveFilter');
   if (countPassiveFilterElem) {
-    const passiveFilterCount = hotelDataset.filter(i => i.isPassiveFiltered).length;
+    const passiveFilterCount = tabSource.filter(i => i.isPassiveFiltered).length;
     countPassiveFilterElem.textContent = passiveFilterCount.toLocaleString();
   }
 
-  document.getElementById('statsGrid').style.display = total > 0 ? 'grid' : 'none';
-  document.getElementById('filterBar').style.display = total > 0 ? 'flex' : 'none';
+  const hasAny = hasRawData;
+  document.getElementById('statsGrid').style.display = hasAny ? 'grid' : 'none';
+  document.getElementById('filterBar').style.display = hasAny ? 'flex' : 'none';
 }
 
 // ALIAS FOR BACKWARD COMPATIBILITY

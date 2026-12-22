@@ -1957,8 +1957,12 @@ function populateProvinceDropdown() {
     PROVINCES_63.forEach(p => provCountMap.set(p.name, 0));
   }
 
-  // Đếm số lượng cơ sở thuộc từng tỉnh thành trong bộ dữ liệu hiện tại
-  if (typeof hotelDataset !== 'undefined' && Array.isArray(hotelDataset) && hotelDataset.length > 0) {
+  // Đếm số lượng cơ sở thuộc từng tỉnh thành trong bộ dữ liệu hiện tại (theo ngữ cảnh bộ lọc trừ tỉnh thành)
+  const provSource = (typeof getFilteredDatasetForContext === 'function')
+    ? getFilteredDatasetForContext({ ignoreProvince: true })
+    : ((typeof hotelDataset !== 'undefined' && Array.isArray(hotelDataset)) ? hotelDataset : []);
+
+  if (provSource.length > 0) {
     const isRestaurant = (typeof currentWorkspace !== 'undefined' && currentWorkspace === 'restaurant');
 
     // Bảng tra cứu nhanh tên tỉnh thành và bí danh
@@ -1992,7 +1996,7 @@ function populateProvinceDropdown() {
       });
     }
 
-    hotelDataset.forEach(item => {
+    provSource.forEach(item => {
       // 1. Ở Tab Nhà hàng: ưu tiên đọc cột 26 (Tỉnh thành trích xuất sẵn)
       const directProv = (isRestaurant && item.cells && item.cells[26]) ? String(item.cells[26]).trim() : '';
       if (directProv && provCountMap.has(directProv)) {
@@ -2213,8 +2217,12 @@ function populateCategoryDropdown() {
   const catCountMap = new Map();
   let emptyCount = 0;
 
-  if (typeof hotelDataset !== 'undefined' && Array.isArray(hotelDataset)) {
-    hotelDataset.forEach(item => {
+  const catSource = (typeof getFilteredDatasetForContext === 'function')
+    ? getFilteredDatasetForContext({ ignoreCategory: true })
+    : ((typeof hotelDataset !== 'undefined' && Array.isArray(hotelDataset)) ? hotelDataset : []);
+
+  if (Array.isArray(catSource)) {
+    catSource.forEach(item => {
       const val = (item.cells && item.cells[3] !== undefined && item.cells[3] !== null) 
         ? String(item.cells[3]).trim() 
         : '';
@@ -2233,13 +2241,8 @@ function populateCategoryDropdown() {
     selectedCategories = new Set();
   }
 
-  // Loại bỏ các category đã chọn nhưng không còn trong dataset mới
-  for (const c of Array.from(selectedCategories)) {
-    if (c === '__EMPTY__') {
-      if (emptyCount === 0) selectedCategories.delete('__EMPTY__');
-    } else if (!catCountMap.has(c)) {
-      selectedCategories.delete(c);
-    }
+  if (!hotelDataset || hotelDataset.length === 0) {
+    selectedCategories.clear();
   }
 
   if (totalCats === 0) {
@@ -3072,32 +3075,19 @@ async function executePassiveFilter() {
 }
 
 // ========================================================
-// ÁP DỤNG TẤT CẢ BỘ LỌC (SMART KEYWORDS + TỈNH THÀNH + PILLS)
-// ========================================================
-function applyFilters() {
-  const staffElem = document.getElementById('filterStaff');
-  filterStaffVal = staffElem ? staffElem.value : '';
-  const catElem = document.getElementById('filterCategory');
-  filterCategoryVal = catElem ? catElem.value : '';
-  const searchElem = document.getElementById('searchInput');
-  if (searchElem) {
-    searchQuery = searchElem.value.trim().toLowerCase();
-  }
+function getFilteredDatasetForContext(options = {}) {
+  if (!hotelDataset || hotelDataset.length === 0) return [];
 
-  if (hotelDataset.length === 0) {
-    document.getElementById('emptyState').style.display = 'flex';
-    document.getElementById('dataTable').style.display = 'none';
-    document.getElementById('paginationBar').style.display = 'none';
-    document.getElementById('smartStatDisplay').textContent = '0';
-    return;
-  }
+  const ignoreStatusTab = !!options.ignoreStatusTab;
+  const ignoreProvince = !!options.ignoreProvince;
+  const ignoreCategory = !!options.ignoreCategory;
 
   const hasSmartKeywordActive = smartTitleKeywords.length > 0 || smartCategoryKeywords.length > 0 || smartProtectKeywords.length > 0;
   const qLower = searchQuery ? searchQuery.toLowerCase() : '';
   const qNoTone = (qLower && typeof removeVietnameseTones === 'function') ? removeVietnameseTones(qLower) : qLower;
   const qDigits = qLower ? qLower.replace(/[^\d]/g, '') : '';
 
-  displayedDataset = hotelDataset.filter(item => {
+  return hotelDataset.filter(item => {
     // 1. TÌM KIẾM TỪ KHÓA TRỰC TIẾP (THEO CỘT CHỈ ĐỊNH HOẶC TẤT CẢ)
     if (qLower) {
       const targetCol = (typeof currentMainSearchColumn !== 'undefined') ? currentMainSearchColumn : 'all';
@@ -3114,22 +3104,17 @@ function applyFilters() {
     }
 
     // 2. BỘ LỌC THEO TAB TRẠNG THÁI (PILLS)
-    if (currentFilter === 'passive-protect' && !item.isPassiveProtected) return false;
-    if (currentFilter === 'duplicate' && !item.isDup && !item.isDupFirst) return false;
-    if (currentFilter === 'passive-filter' && !item.isPassiveFiltered) return false;
-    if (currentFilter === 'selected') {
-      const isSelected = (typeof mainTableBulkManager !== 'undefined' && mainTableBulkManager)
-        ? mainTableBulkManager.isSelected(item.id)
-        : false;
-      if (!isSelected) return false;
-      if (qLower) {
-        const targetCol = (typeof currentMainSearchColumn !== 'undefined') ? currentMainSearchColumn : 'all';
-        const match = (typeof isItemMatchingSearch === 'function')
-          ? isItemMatchingSearch(item, qLower, qNoTone, qDigits, targetCol)
-          : true;
-        if (!match) return false;
+    if (!ignoreStatusTab) {
+      if (currentFilter === 'passive-protect' && !item.isPassiveProtected) return false;
+      if (currentFilter === 'duplicate' && !item.isDup && !item.isDupFirst) return false;
+      if (currentFilter === 'passive-filter' && !item.isPassiveFiltered) return false;
+      if (currentFilter === 'selected') {
+        const isSelected = (typeof mainTableBulkManager !== 'undefined' && mainTableBulkManager)
+          ? mainTableBulkManager.isSelected(item.id)
+          : false;
+        if (!isSelected) return false;
+        return true;
       }
-      return true;
     }
 
     // 2.1 BỘ LỌC NGUYÊN NHÂN FORMAT (KHI CHỌN QUA NGUYÊN NHÂN DẤU GẠCH HOẶC SAI LOẠI HÌNH)
@@ -3148,7 +3133,7 @@ function applyFilters() {
     if (item._forceVisible) return true;
 
     // 4. BỘ LỌC 63 TỈNH THÀNH (Chỉ tập trung duy nhất vào cột Address, ẩn toàn bộ địa chỉ khác tỉnh thành đã chọn)
-    if (selectedProvinces.size > 0) {
+    if (!ignoreProvince && selectedProvinces.size > 0) {
       const address = String(item.cells[24] || '').trim();
       const matchesAnyProvince = Array.from(selectedProvinces).some(pName => {
         return isAddressMatchingProvince(address, pName);
@@ -3159,17 +3144,18 @@ function applyFilters() {
 
     // 5. BỘ LỌC NHÂN VIÊN & LOẠI HÌNH (Staff & Category filter)
     if (filterStaffVal && item.cells[6] !== filterStaffVal) return false;
-    if (typeof selectedCategories !== 'undefined' && selectedCategories && selectedCategories.size > 0) {
-      const itemCat = String((item.cells && item.cells[3]) || '').trim();
-      const isEmpty = (!itemCat || itemCat === '-' || itemCat === '');
-      const matched = (isEmpty && selectedCategories.has('__EMPTY__')) || (!isEmpty && selectedCategories.has(itemCat));
-      if (!matched) return false;
-    } else if (filterCategoryVal && item.cells[3] !== filterCategoryVal) {
-      return false;
+    if (!ignoreCategory) {
+      if (typeof selectedCategories !== 'undefined' && selectedCategories && selectedCategories.size > 0) {
+        const itemCat = String((item.cells && item.cells[3]) || '').trim();
+        const isEmpty = (!itemCat || itemCat === '-' || itemCat === '');
+        const matched = (isEmpty && selectedCategories.has('__EMPTY__')) || (!isEmpty && selectedCategories.has(itemCat));
+        if (!matched) return false;
+      } else if (filterCategoryVal && item.cells[3] !== filterCategoryVal) {
+        return false;
+      }
     }
 
     // 5.1 BỘ LỌC DỮ LIỆU MỤC TIÊU (HIỂN THỊ DỮ LIỆU MỤC TIÊU)
-    // Chỉ hiển thị lên các cơ sở có dữ liệu hợp lệ tại ít nhất một trong các cột mục tiêu thuộc bảng chính
     if (typeof isTargetDataFilterEnabled !== 'undefined' && isTargetDataFilterEnabled && typeof activeTargetColIds !== 'undefined' && activeTargetColIds && activeTargetColIds.size > 0) {
       const mainColLimit = (typeof currentWorkspace !== 'undefined' && currentWorkspace === 'restaurant') ? 28 : 26;
       const applicableMainTargets = Array.from(activeTargetColIds).filter(colId =>
@@ -3193,12 +3179,37 @@ function applyFilters() {
 
     // 6. Smart Filter mode: "keep_only"
     if (hasSmartKeywordActive && smartFilterMode === 'keep_only') {
-      // In keep_only mode: only show items that are warned OR protected
       if (!item.isSmartWarned && !item.isSmartProtected) return false;
     }
 
     return true;
   });
+}
+
+// ========================================================
+// ÁP DỤNG TẤT CẢ BỘ LỌC (SMART KEYWORDS + TỈNH THÀNH + PILLS)
+// ========================================================
+function applyFilters() {
+  const staffElem = document.getElementById('filterStaff');
+  filterStaffVal = staffElem ? staffElem.value : '';
+  const catElem = document.getElementById('filterCategory');
+  filterCategoryVal = catElem ? catElem.value : '';
+  const searchElem = document.getElementById('searchInput');
+  if (searchElem) {
+    searchQuery = searchElem.value.trim().toLowerCase();
+  }
+
+  if (hotelDataset.length === 0) {
+    displayedDataset = [];
+    document.getElementById('emptyState').style.display = 'flex';
+    document.getElementById('dataTable').style.display = 'none';
+    document.getElementById('paginationBar').style.display = 'none';
+    document.getElementById('smartStatDisplay').textContent = '0';
+    if (typeof updateGeneralStats === 'function') updateGeneralStats();
+    return;
+  }
+
+  displayedDataset = getFilteredDatasetForContext();
 
   // Gom nhóm và sắp xếp các cơ sở trùng nhau kề sát nhau khi kiểm tra trùng dấu (-)
   if (activeWarningType === 'format' && formatActiveReasonFilter === 'dash' && dashDupsChecked) {
@@ -3239,6 +3250,9 @@ function applyFilters() {
 
   document.getElementById('smartStatDisplay').textContent = displayedDataset.length.toLocaleString();
   renderTable();
+  if (typeof updateGeneralStats === 'function') updateGeneralStats();
+  if (typeof populateCategoryDropdown === 'function') populateCategoryDropdown();
+  if (typeof populateProvinceDropdown === 'function') populateProvinceDropdown();
   if (typeof updateFilterHistoryButtons === 'function') updateFilterHistoryButtons();
 }
 
