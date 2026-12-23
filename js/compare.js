@@ -1295,11 +1295,24 @@ async function extractFullRowsFromCompareFile(file, expectedHeaders) {
       }
     }
 
+    const headerRow = rows[headerRowIdx] || [];
+    const headerPosMap = new Map();
+    headerRow.forEach((cell, colIdx) => {
+      const k = normalizeCompareColKey(cell);
+      if (k && !headerPosMap.has(k)) {
+        headerPosMap.set(k, colIdx);
+      }
+    });
+    const headerColIndices = expectedHeaders.map((h, idx) => {
+      const found = headerPosMap.get(normalizeCompareColKey(h));
+      return found !== undefined ? found : idx;
+    });
+
     const out = [];
     for (let i = headerRowIdx + 1; i < rows.length; i++) {
       const r = rows[i];
       if (Array.isArray(r) && r.some(cell => String(cell ?? '').trim() !== '')) {
-        out.push(expectedHeaders.map((_, idx) => r[idx] ?? ''));
+        out.push(headerColIndices.map(colIdx => r[colIdx] ?? ''));
       }
       if (i > 0 && i % 5000 === 0) await yieldMain();
     }
