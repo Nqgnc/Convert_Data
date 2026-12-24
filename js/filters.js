@@ -2935,6 +2935,9 @@ async function executePassiveFilter() {
       const catKeywords = (kwConfig.category && Array.isArray(kwConfig.category.keywords))
         ? kwConfig.category.keywords
         : [];
+      const protectedCatKeywords = (protectedConfig && protectedConfig.category && Array.isArray(protectedConfig.category.keywords))
+        ? protectedConfig.category.keywords
+        : [];
       const addrKeywords = (kwConfig.address && Array.isArray(kwConfig.address.keywords))
         ? kwConfig.address.keywords
         : [];
@@ -2946,11 +2949,13 @@ async function executePassiveFilter() {
       const preparedNameKws = prepareNormalizedKeywords(nameKeywords);
       const preparedProtectedKws = prepareNormalizedKeywords(protectedNameKeywords);
       const preparedCatKws = prepareNormalizedKeywords(catKeywords);
+      const preparedProtectedCatKws = prepareNormalizedKeywords(protectedCatKeywords);
       const preparedAddrKws = prepareNormalizedKeywords(addrKeywords);
 
       const nameWarnLabel = kwConfig.restaurant_name?.warning_label || 'Nhà cung cấp không phù hợp';
       const unprotectedWarnLabel = protectedConfig?.restaurant_name?.warning_label || 'Chưa nhận diện loại hình quán ăn (Ưu tiên 3)';
       const catWarnLabel = kwConfig.category?.warning_label || 'Loại hình không phù hợp';
+      const catNotFnbWarnLabel = protectedConfig?.category?.warning_label || 'Loại hình không thuộc nhóm F&B';
       const addrWarnLabel = kwConfig.address?.warning_label || 'Địa điểm không phù hợp';
 
       await overlay.runChunked(hotelDataset, {
@@ -2959,11 +2964,61 @@ async function executePassiveFilter() {
           item.passiveFilterReasons = [];
           item.isPassiveFiltered = false;
 
+          const rawCatVal = String(item.cells[3] || '').trim();
+          const catNameNorm = (rawCatVal === '-' || rawCatVal === '—') ? '' : normalizeVietnameseFast(rawCatVal);
           const resNameNorm = normalizeVietnameseFast(item.cells[0] || '');
-          const catNameNorm = normalizeVietnameseFast(item.cells[3] || '');
           const addrNameNorm = normalizeVietnameseFast(item.cells[24] || '');
 
-          // 1. Kiểm tra Cột 0: Tên nhà hàng theo 3 mức độ ưu tiên
+          // 1. ƯU TIÊN HÀNG ĐẦU — Cột 3: CategoryName
+          //    Thứ tự: Bỏ qua nếu trống -> Danh sách đen (gồm cả phân phối/bán lẻ có chữ F&B) -> Danh sách trắng F&B
+          let isCategoryValid = false;
+          if (catNameNorm) {
+            let matchedCatKw = null;
+            if (preparedCatKws.length > 0) {
+              for (let i = 0; i < preparedCatKws.length; i++) {
+                if (catNameNorm.includes(preparedCatKws[i].norm)) {
+                  matchedCatKw = preparedCatKws[i].raw;
+                  break;
+                }
+              }
+            }
+
+            if (matchedCatKw) {
+              catMatchCount++;
+              item.passiveFilterReasons.push({
+                type: 'category',
+                label: catWarnLabel,
+                title: `Loại hình khớp từ khóa cấm: "${matchedCatKw}"`,
+                keyword: matchedCatKw
+              });
+            } else if (preparedProtectedCatKws.length > 0) {
+              let matchedProtectedCatKw = null;
+              for (let i = 0; i < preparedProtectedCatKws.length; i++) {
+                if (catNameNorm.includes(preparedProtectedCatKws[i].norm)) {
+                  matchedProtectedCatKw = preparedProtectedCatKws[i].raw;
+                  break;
+                }
+              }
+              if (matchedProtectedCatKw) {
+                isCategoryValid = true;
+              } else {
+                catMatchCount++;
+                item.passiveFilterReasons.push({
+                  type: 'category',
+                  label: catNotFnbWarnLabel,
+                  title: `Loại hình "${rawCatVal}" không thuộc nhóm nhà hàng, quán ăn, cà phê, trà sữa hoặc mô hình F&B hợp lệ`,
+                  keyword: rawCatVal
+                });
+              }
+            } else {
+              isCategoryValid = true;
+            }
+          }
+
+          // 2. Cột 0: Tên nhà hàng (Phương án A)
+          //    - Luôn kiểm tra Ưu tiên 1 (từ khóa cấm)
+          //    - Nếu CategoryName đã hợp lệ F&B -> bỏ qua Ưu tiên 3 (tránh cảnh báo oan tên riêng)
+          //    - Nếu CategoryName trống / không hợp lệ -> chạy đủ Ưu tiên 2 & 3
           let matchedNameKw = null;
           if (resNameNorm && preparedNameKws.length > 0) {
             for (let i = 0; i < preparedNameKws.length; i++) {
@@ -2982,7 +3037,7 @@ async function executePassiveFilter() {
               title: `Ưu tiên 1 - Tên nhà hàng khớp từ khóa: "${matchedNameKw}"`,
               keyword: matchedNameKw
             });
-          } else if (preparedProtectedKws.length > 0) {
+          } else if (!isCategoryValid && preparedProtectedKws.length > 0) {
             let matchedProtectedKw = null;
             if (resNameNorm) {
               for (let i = 0; i < preparedProtectedKws.length; i++) {
@@ -3003,26 +3058,6 @@ async function executePassiveFilter() {
                 keyword: ''
               });
             }
-          }
-
-          // 2. Kiểm tra Cột 3: CategoryName
-          let matchedCatKw = null;
-          if (catNameNorm && preparedCatKws.length > 0) {
-            for (let i = 0; i < preparedCatKws.length; i++) {
-              if (catNameNorm.includes(preparedCatKws[i].norm)) {
-                matchedCatKw = preparedCatKws[i].raw;
-                break;
-              }
-            }
-          }
-          if (matchedCatKw) {
-            catMatchCount++;
-            item.passiveFilterReasons.push({
-              type: 'category',
-              label: catWarnLabel,
-              title: `Loại hình khớp từ khóa: "${matchedCatKw}"`,
-              keyword: matchedCatKw
-            });
           }
 
           // 3. Kiểm tra Cột 24: Address
